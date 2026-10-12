@@ -1,6 +1,6 @@
 package dev.ifair.luahud.api;
 
 /** Fabric entrypoint for adding values and functions to LuaHUD's {@code lh} table. */
-public interface LuaHudApiEntrypoint {
+public interface LuaHUDApiEntrypoint {
     void register(LuaApiRegistrar api);
 }

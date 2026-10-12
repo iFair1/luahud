@@ -100,7 +100,7 @@ public final class ApiRegistry {
 
     public void discoverAddons() {
         mutable();
-        for (EntrypointContainer<LuaHudApiEntrypoint> entry : FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT_KEY, LuaHudApiEntrypoint.class)) {
+        for (EntrypointContainer<LuaHUDApiEntrypoint> entry : FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT_KEY, LuaHUDApiEntrypoint.class)) {
             String provider = entry.getProvider().getMetadata().getId();
             try { registerAddon(provider, entry.getEntrypoint()::register); }
             catch (Throwable error) {
