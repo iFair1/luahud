@@ -64,7 +64,7 @@ class DeathModelTest {
         api.event("death", DeathModel.register(api, CoreModels.register(api)).type(), "Local player death");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         return runtime;
     }

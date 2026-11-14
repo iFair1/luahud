@@ -89,7 +89,7 @@ class CoreModelsTest {
         api.root().value("effect", models.statusEffect().type(), LuaDoc.NONE,
                 () -> new StatusEffectInstance(StatusEffects.SPEED, -1, 2));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         runtime.execute("lh.capture({id='minecraft:speed', durationInSeconds=3})", "seconds");
@@ -116,7 +116,7 @@ class CoreModelsTest {
         api.root().value("effect", models.statusEffect().type(), LuaDoc.NONE,
                 () -> new StatusEffectInstance(StatusEffects.SPEED, 200, 0, true, false, false));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         runtime.execute("assert(lh.effect.showParticles == false); lh.capture({id='minecraft:speed'})", "default-particles");
@@ -143,7 +143,7 @@ class CoreModelsTest {
         api.root().value("effect", models.statusEffect().type(), LuaDoc.NONE,
                 () -> new StatusEffectInstance(StatusEffects.SPEED, 200));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("effect=lh.effect; effect.durationInSeconds=3; lh.capture(effect)", "override");
         assertEquals(60, result.get().getDuration());
@@ -162,7 +162,7 @@ class CoreModelsTest {
         source.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Custom pickaxe"));
         api.root().value("stack", models.itemStack().type(), LuaDoc.NONE, () -> source);
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         runtime.execute("lh.capture({id='minecraft:stone'})", "minimal-stack");

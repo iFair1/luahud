@@ -37,7 +37,7 @@ class CoreApiTest {
 
     @Test
     void getTranslationUsesTheCurrentLanguageOnEveryCallAndFallsBackToTheKey() throws Exception {
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         Language original = Language.getInstance();
         try {
@@ -56,7 +56,7 @@ class CoreApiTest {
 
     @Test
     void getTranslationRequiresAKeyAndExposesItsSignatureInStubs() throws Exception {
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         assertThrows(LuaError.class, () -> runtime.execute("lh.getTranslation()", "missing-key"));
         assertThrows(LuaError.class, () -> runtime.execute("lh.getTranslation({})", "invalid-key"));

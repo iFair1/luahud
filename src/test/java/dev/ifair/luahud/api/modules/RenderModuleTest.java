@@ -39,7 +39,7 @@ class RenderModuleTest {
         var api = registry.registrar("luahud");
         RenderModule.register(api, CoreModels.register(api));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry, RenderModule::resetSection);
+        CobaltRuntime runtime = new CobaltRuntime(registry, RenderModule::resetSection, 0);
         runtime.start();
 
         try {
@@ -101,7 +101,7 @@ class RenderModuleTest {
         var api = registry.registrar("luahud");
         RenderModule.register(api, CoreModels.register(api));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         LuaError error = assertThrows(LuaError.class,
@@ -156,7 +156,7 @@ class RenderModuleTest {
         var api = registry.registrar("luahud");
         RenderModule.register(api, CoreModels.register(api));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         LuaError error = assertThrows(LuaError.class,
@@ -188,7 +188,7 @@ class RenderModuleTest {
         api.root().function("captureState", dev.ifair.luahud.api.LuaType.nil(), "Capture rendering state")
                 .call(args -> { states.add(RenderModule.currentSectionState()); return null; });
         registry.freeze();
-        var runtime = new CobaltRuntime(registry);
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         try {
             runtime.execute("""

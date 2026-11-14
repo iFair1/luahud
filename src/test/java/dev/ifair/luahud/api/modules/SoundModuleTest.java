@@ -39,7 +39,7 @@ class SoundModuleTest {
         AtomicReference<RecordTracker.PlayingRecord> current = new AtomicReference<>();
         api.root().value("testRecord", LuaType.optional(model.type()), LuaDoc.NONE, current::get);
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("assert(lh.testRecord == nil)", "empty-record");
         current.set(new RecordTracker.PlayingRecord("minecraft:music_disc_cat", "C418 - cat", 185, 25));

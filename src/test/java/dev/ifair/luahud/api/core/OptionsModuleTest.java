@@ -29,7 +29,7 @@ class OptionsModuleTest {
         GameOptions options = defaultOptions();
         AtomicReference<GameOptions> current = new AtomicReference<>(options);
         ApiRegistry registry = registry(current);
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 fov = lh.getOption('fov')
@@ -84,7 +84,7 @@ class OptionsModuleTest {
 
     @Test void rejectsMissingInvalidUnknownAndUnavailableOptions() throws Exception {
         ApiRegistry registry = registry(new AtomicReference<>());
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         assertThrows(LuaError.class, () -> runtime.execute("lh.getOption()", "missing"));
         assertThrows(LuaError.class, () -> runtime.execute("lh.getOption({})", "invalid"));

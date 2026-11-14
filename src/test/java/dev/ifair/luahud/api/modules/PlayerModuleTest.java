@@ -31,7 +31,7 @@ class PlayerModuleTest {
         registry.addEventFunctions();
         registry.freeze();
 
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("assert(lh.player.lastDeath == nil)", "before-death");
         runtime.execute("""
@@ -52,7 +52,7 @@ class PlayerModuleTest {
         runtime.fireEvent("death", first);
         runtime.execute("assert(receivedDeath)", "after-death");
 
-        CobaltRuntime reloaded = new CobaltRuntime(registry);
+        CobaltRuntime reloaded = new CobaltRuntime(registry, () -> {}, 0);
         reloaded.start();
         reloaded.execute("assert(lh.player.lastDeath.x == -12.5); "
                 + "assert(lh.player.lastDeath.dimension == 'minecraft:the_nether')", "reloaded-profile");

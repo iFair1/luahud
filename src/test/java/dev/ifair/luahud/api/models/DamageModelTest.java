@@ -80,7 +80,7 @@ class DamageModelTest {
     }
 
     private static CobaltRuntime runtime() throws org.squiddev.cobalt.LuaError {
-        CobaltRuntime runtime = new CobaltRuntime(registry());
+        CobaltRuntime runtime = new CobaltRuntime(registry(), () -> {}, 0);
         runtime.start();
         return runtime;
     }

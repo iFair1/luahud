@@ -44,7 +44,7 @@ class ColorModuleTest {
         var source = new AtomicInteger(0x78B4FF);
         api.root().model("sky", model, "Test biome color", () -> ColorModel.fromRgb(source.get()));
         registry.freeze();
-        var runtime = new CobaltRuntime(registry);
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("saved = lh.sky; saved.a = 128; saved.r = 0", "color-mutation");
         source.set(0x112233);
@@ -99,7 +99,7 @@ class ColorModuleTest {
         var api = registry.registrar("luahud");
         ColorModule.register(api, ColorModel.register(api));
         registry.freeze();
-        var runtime = new CobaltRuntime(registry);
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         return runtime;
     }

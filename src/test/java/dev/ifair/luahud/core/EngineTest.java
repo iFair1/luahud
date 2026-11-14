@@ -131,7 +131,7 @@ class EngineTest {
         ApiRegistry registry = registry();
         Engine engine = new Engine(() -> true, () -> {
             if (attempts.incrementAndGet() == 1) throw new IllegalStateException("Startup failed");
-            return new CobaltRuntime(registry);
+            return new CobaltRuntime(registry, () -> {}, 0);
         }, value -> value.runScript(profile), () -> reloadRequested.getAndSet(false));
 
         engine.checkForUpdates();
@@ -163,7 +163,7 @@ class EngineTest {
                 lh.setInterval(1, 'render', function() error('timer failed') end)
                 """);
         ApiRegistry registry = registry();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         Engine engine = new Engine(() -> true, () -> runtime, value -> {
             value.runScript(broken);
             value.runScript(observer);
@@ -223,7 +223,7 @@ class EngineTest {
         ApiRegistry registry = registry();
         return new Engine(inWorld::get, () -> {
             creations.incrementAndGet();
-            CobaltRuntime runtime = new CobaltRuntime(registry);
+            CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
             current.set(runtime);
             return runtime;
         }, value -> value.runScript(profile), () -> reloadRequested.getAndSet(false));

@@ -66,7 +66,7 @@ class BuiltinModelsTest {
             event.set(api.event("addon-item", itemStack, "Addon item"));
         });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 assert(lh.myaddon.item.id == 'minecraft:diamond')

@@ -20,7 +20,7 @@ class ItemPickupEventTest {
 
     @Test void pickupCallbackReceivesTheExistingItemStackModel() throws Exception {
         ApiRegistry registry = registry();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 lh.on('item-pickup', function(stack)

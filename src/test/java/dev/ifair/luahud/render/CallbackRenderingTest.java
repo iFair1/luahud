@@ -4,10 +4,13 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.core.CobaltRuntime;
+import dev.ifair.luahud.core.RuntimeTestSupport;
+import dev.ifair.luahud.api.LuaType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -15,6 +18,10 @@ class CallbackRenderingTest {
     @AfterEach void clear() { RenderBuffer.clear(); RenderModule.resetSection(); }
 
     private static CobaltRuntime runtime() throws Exception {
+        return runtime(null);
+    }
+
+    private static CobaltRuntime runtime(AtomicLong clock) throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         api.event("reload", "");
@@ -23,8 +30,16 @@ class CallbackRenderingTest {
         api.event("damage", "");
         registry.addEventFunctions();
         RenderModule.register(api, CoreModels.register(api));
+        if (clock != null) {
+            api.root().function("expire", LuaType.nil(), "").call(arguments -> {
+                clock.set(26_000_000L);
+                return null;
+            });
+        }
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = clock == null
+                ? new CobaltRuntime(registry, () -> {}, 0)
+                : RuntimeTestSupport.withWatchdog(registry, clock::get);
         runtime.start();
         return runtime;
     }
@@ -152,11 +167,13 @@ class CallbackRenderingTest {
     }
 
     @Test void timedOutCallbacksKeepTheirPartialOutputAndStopRunning() throws Exception {
-        CobaltRuntime runtime = runtime();
+        AtomicLong clock = new AtomicLong();
+        CobaltRuntime runtime = runtime(clock);
         runtime.execute("lh.on('damage', function() lh.draw('partial'); "
-                + "lh.section({duration=5}); lh.draw('timed'); while true do end end)", "timeout");
+                + "lh.section({duration=5}); lh.draw('timed'); lh.expire(); while true do end end)", "timeout");
         runtime.fireEvent("damage");
         assertEquals(List.of("partial", "timed"), texts());
+        clock.set(0);
         runtime.fireEvent("damage");
         assertEquals(List.of("partial", "timed"), texts());
     }

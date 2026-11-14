@@ -22,7 +22,7 @@ class CobaltRuntimeTest {
         api.event("reload", LuaType.list(dev.ifair.luahud.api.models.ProfileModel.register(api).type()), "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("first=0; lh.on('tick', function() first=first+1 end); "
                 + "lh.setInterval(1, 'tick', function() first=first+10 end)", "first");
@@ -68,7 +68,7 @@ class CobaltRuntimeTest {
         LuaParameter<Data> data = capture.parameter("data", model.inputType(), "");
         capture.call(args -> { captured.set(args.get(data)); return null; });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute("a=lh.nested.next; b=lh.nested.next; held=lh.nested.model; label=held.label; count=held.count; held.count=10; lh.capture(held); sum=lh.add(5,7); nullable=lh.nested.nullable; listv=lh.nested.list[2]; listed=lh.nested.modelList[1].label; zeroNil=lh.nested.modelList[0]==nil; mapv=lh.nested.map.yes; mapped=lh.nested.modelMap.entry.label", "test");
         assertEquals(1, runtime.global("a").checkInteger());
         assertEquals(2, runtime.global("b").checkInteger());
@@ -93,7 +93,7 @@ class CobaltRuntimeTest {
         echo.call(args -> args.get(input).string("name", ""));
         api.root().integer("boom", "", () -> { throw new IllegalStateException("bad supplier"); });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute("answer=lh.echo({name='hello'})", "ok");
         assertEquals("hello", runtime.global("answer").checkString());
         LuaError argument = assertThrows(LuaError.class, () -> runtime.execute("lh.echo({})", "bad"));
@@ -114,7 +114,7 @@ class CobaltRuntimeTest {
             return null;
         });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
 
         runtime.execute("lh.capture(0xFF00FF00)", "numeric-color");
 
@@ -142,7 +142,7 @@ class CobaltRuntimeTest {
         root.function("invalid", LuaType.union(LuaType.list(LuaType.string()), LuaType.map(LuaType.integer())), "")
                 .call(args -> true);
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         for (int i = 0; i < cases.size(); i++) {
             String assertion = cases.get(i).assertion();
             runtime.execute("local value=lh.result" + i + "(); assert(" + assertion + "); "
@@ -171,7 +171,7 @@ class CobaltRuntimeTest {
         registry.freeze();
         registry.validateEvent(event, "minecraft:stone");
         assertThrows(IllegalArgumentException.class, () -> registry.validateEvent(event, 1));
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute("assert(lh.echo(lh.id)=='minecraft:stone'); assert(lh.echo(42)==42)", "aliases");
         assertEquals(List.of("minecraft:stone", 42), captured);
         assertThrows(LuaError.class, () -> runtime.execute("lh.echo({})", "invalid-alias"));
@@ -195,7 +195,7 @@ class CobaltRuntimeTest {
             return null;
         });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
 
         runtime.execute("lh.capture('minecraft:stone'); lh.capture(lh.data)", "union-model");
 
@@ -214,7 +214,7 @@ class CobaltRuntimeTest {
         LuaParameter<Data> data = capture.parameter("data", model.inputType(), "");
         capture.call(arguments -> { captured.set(arguments.get(data)); return null; });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
 
         runtime.execute("lh.capture({label='plain'})", "plain-model");
         assertEquals(new Data("plain", 1), captured.get());
@@ -241,7 +241,7 @@ class CobaltRuntimeTest {
         LuaParameter<Data> data = capture.parameter("data", model.inputType(), "");
         capture.call(arguments -> { captured.set(arguments.get(data)); return null; });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
 
         runtime.execute("value=lh.data; label=value.label; value.count=10; lh.capture(value)", "lazy-model");
 
@@ -264,7 +264,7 @@ class CobaltRuntimeTest {
         capture.call(args -> { captured.set(args.get(argument)); return null; });
         api.root().value("data", model.type(), LuaDoc.NONE, () -> new Data("source", 5));
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("lh.capture({label='ok', counnt=2, display=false, [1]='extra'})", "wide-table");
         assertEquals(new Data("ok", 1), captured.get());
@@ -296,7 +296,7 @@ class CobaltRuntimeTest {
         AtomicReference<Data> captured = new AtomicReference<>();
         capture.call(args -> { captured.set(args.get(argument)); return null; });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         runtime.execute("lh.capture(lh.player)", "namespace-input");
@@ -327,7 +327,7 @@ class CobaltRuntimeTest {
         capture.parameter("options", options, "");
         capture.call(args -> null);
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         runtime.execute("lh.capture({count=2}); lh.capture({})", "valid-options");
@@ -351,7 +351,7 @@ class CobaltRuntimeTest {
         var argument = capture.parameter("data", model.inputType(), "");
         capture.call(args -> { captured.set(args.get(argument)); return null; });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("lh.capture(lh.data)", "reference");
         assertSame(original, captured.get());
@@ -378,7 +378,7 @@ class CobaltRuntimeTest {
             return null;
         });
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
 
         runtime.execute("lh.captureString('" + text + "'); lh.captureString(lh.localized); "
                 + "lh.captureAny('" + text + "'); lh.captureString(string.char(167) .. '2legacy')", "utf8");
@@ -393,7 +393,7 @@ class CobaltRuntimeTest {
         registry.registrar("luahud").event("render", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute("ticks=0; intervals=0; lh.on('tick', function() ticks=ticks+1 end); lh.setInterval(2,'tick',function() intervals=intervals+1 end); unsafe=(io~=nil or os~=nil or debug~=nil or luajava~=nil)", "callbacks");
         runtime.fireEvent("tick"); runtime.fireEvent("tick");
         assertEquals(2, runtime.global("ticks").checkInteger());
@@ -413,7 +413,7 @@ class CobaltRuntimeTest {
         var damage = api.event("damage", LuaType.integer(), "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 ticks = 0; renders = 0; damages = 0; lastDamage = 0
@@ -453,7 +453,7 @@ class CobaltRuntimeTest {
         registry.registrar("fixture").event("tick", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
         for (String event : List.of("missing", "ticks")) {
@@ -571,7 +571,7 @@ class CobaltRuntimeTest {
         registry.registrar("luahud").event("render", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute(new java.io.ByteArrayInputStream(
                         "lh.on('tick', function() error('target is nil') end)".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 "@Example.lua", "Example");
@@ -597,7 +597,7 @@ class CobaltRuntimeTest {
         registry.registrar("luahud").event("render", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute(new java.io.ByteArrayInputStream(
                         "lh.on('tick', function() lh.on('render', function() error('nested') end) end)"
                                 .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
@@ -618,7 +618,7 @@ class CobaltRuntimeTest {
         registry.registrar("luahud").event("render", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry); runtime.start();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
         runtime.execute(new java.io.ByteArrayInputStream(
                         "lh.on('tick', function() error('target is nil') end)"
                                 .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
@@ -651,7 +651,7 @@ class CobaltRuntimeTest {
         api.event("tick", "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("lh.on('damage', function(...) assert(select('#', ...)==1); "
                 + "local damage=...; first=damage.amount; damage.amount=999 end); "
@@ -672,7 +672,7 @@ class CobaltRuntimeTest {
         registry.registrar("fixture").event("count", LuaType.integer(), "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         LuaError error = assertThrows(LuaError.class,
                 () -> runtime.execute("lh.on('init', function() end)", "removed-event"));

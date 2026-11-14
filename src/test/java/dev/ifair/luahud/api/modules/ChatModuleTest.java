@@ -38,7 +38,7 @@ class ChatModuleTest {
     }
 
     private CobaltRuntime runtime() throws LuaError {
-        CobaltRuntime runtime = new CobaltRuntime(registry(), () -> {}, 100);
+        CobaltRuntime runtime = new CobaltRuntime(registry(), () -> {}, 0);
         runtime.start();
         return runtime;
     }
@@ -53,7 +53,7 @@ class ChatModuleTest {
                 dev.ifair.luahud.api.models.ProfileModel.register(api).type()), "");
         registry.addEventFunctions();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 100);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         try (var script = getClass().getResourceAsStream("/assets/luahud/system/notifications.lua")) {
             assertNotNull(script);

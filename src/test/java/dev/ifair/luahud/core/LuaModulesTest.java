@@ -219,7 +219,8 @@ class LuaModulesTest {
     private CobaltRuntime runtime() throws Exception {
         ApiRegistry registry = registry();
         registry.freeze();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        // Module semantics must not depend on runner speed; watchdog coverage uses a controlled clock above.
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start(directory);
         return runtime;
     }

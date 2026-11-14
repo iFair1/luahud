@@ -24,7 +24,7 @@ class ItemDropEventTest {
     @ValueSource(ints = {1, 3, 64})
     void dropCallbackReceivesItemStackWithPositiveCount(int count) throws Exception {
         ApiRegistry registry = registry();
-        CobaltRuntime runtime = new CobaltRuntime(registry);
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 lh.on('item-drop', function(stack)

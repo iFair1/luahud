@@ -53,7 +53,7 @@ class CanvasRenderingTest {
         registry.addEventFunctions();
         RenderModule.register(api, CoreModels.register(api));
         registry.freeze();
-        var runtime = new CobaltRuntime(registry);
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         return runtime;
     }
@@ -120,7 +120,7 @@ class CanvasRenderingTest {
         registry.addEventFunctions();
         RenderModule.register(api, CoreModels.register(api));
         registry.freeze();
-        holder[0] = new CobaltRuntime(registry);
+        holder[0] = new CobaltRuntime(registry, () -> {}, 0);
         holder[0].start();
         holder[0].execute("lh.on('nested',function() lh.canvas({width=5,height=5}); lh.draw('nested') end); "
                 + "lh.on('tick',function() lh.canvas({width=100,height=20}); lh.draw('before'); "
