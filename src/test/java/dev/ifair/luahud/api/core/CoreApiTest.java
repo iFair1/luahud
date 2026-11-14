@@ -77,6 +77,28 @@ class CoreApiTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"getTargetBlock, PlacedBlock", "getTargetEntity, Entity"})
+    void facingTargetsAreFunctionsWithOptionalBlockDistances(String name, String model) throws Exception {
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("function lh.facing." + name + "(maxDistance) end"));
+        assertTrue(stub.contains("---@param maxDistance? number"));
+        var facing = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("facing");
+        assertFalse(facing.children().containsKey("targetBlock"));
+        assertFalse(facing.children().containsKey("targetEntity"));
+        var function = (ApiRegistry.FunctionNode) facing.children().get(name);
+        assertEquals(LuaType.Kind.OPTIONAL, function.returnType().kind());
+        assertEquals(model, function.returnType().elementType().displayName());
+
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("assert(lh.facing." + name + "(0) == nil)", "zero-distance");
+        for (String distance : new String[]{"-1", "math.huge", "-math.huge", "0/0", "{}"}) {
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.facing." + name + "(" + distance + ")", "invalid-distance"), distance);
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({"reload, Profile[]", "tick, nil", "render, nil", "item-pickup, ItemStack", "item-drop, ItemStack",
             "damage, Damage", "attack, Damage", "death, Death", "kill, Death", "error, Error"})
     void builtInEventsHaveMatchingRegistryAndLuaOverloads(String name, String payload) {
