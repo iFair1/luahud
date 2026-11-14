@@ -5,7 +5,7 @@ import dev.ifair.luahud.api.ModelBuilder;
 import net.minecraft.registry.Registries;
 
 import dev.ifair.luahud.api.models.CoreModels.BlockView;
-import static dev.ifair.luahud.api.models.ModelRegistryValues.*;
+
 
 public final class PlacedBlockModel {
     static ModelBuilder<BlockView> register(LuaApiRegistrar api) {
