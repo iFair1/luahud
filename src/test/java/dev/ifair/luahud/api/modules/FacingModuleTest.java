@@ -100,4 +100,29 @@ class FacingModuleTest {
         assertNull(FacingModule.fluidAt(null, hit));
         assertNull(FacingModule.fluidAt(world, null));
     }
+
+    @Test void fluidXrayPassesThroughWallsButStillRespectsFluidShapesAndRange() {
+        FluidTestWorld world = new FluidTestWorld();
+        Vec3d start = new Vec3d(0.5, 64.1, 0.5);
+        Vec3d end = start.add(0, 0, 10);
+        world.set(new BlockPos(0, 64, 2), Blocks.STONE.getDefaultState());
+        BlockPos water = new BlockPos(0, 64, 4);
+        world.set(water, Fluids.FLOWING_WATER.getFlowing(3, false).getBlockState());
+        world.set(new BlockPos(0, 64, 6), Fluids.LAVA.getStill(false).getBlockState());
+
+        assertNull(FacingModule.fluidAt(world,
+                FacingModule.raycastFluid(world, start, end, ShapeContext.absent(), false)));
+        var hit = FacingModule.raycastFluid(world, start, end, ShapeContext.absent(), true);
+        assertEquals(water, FacingModule.fluidAt(world, hit).pos());
+        assertNull(FacingModule.fluidAt(world,
+                FacingModule.raycastFluid(world, start, start.add(0, 0, 3), ShapeContext.absent(), true)));
+
+        // The ray goes over the shallow water, then hits the taller lava surface.
+        Vec3d highStart = start.add(0, 0.5, 0);
+        var highHit = FacingModule.raycastFluid(world, highStart, highStart.add(0, 0, 10), ShapeContext.absent(), true);
+        assertEquals(new BlockPos(0, 64, 6), FacingModule.fluidAt(world, highHit).pos());
+        assertNull(FacingModule.fluidAt(world,
+                FacingModule.raycastFluid(world, start, start.add(10, 0, 0), ShapeContext.absent(), true)));
+    }
+
 }

@@ -35,7 +35,7 @@ class FluidModelTest {
                 assert(lh.fluid.id == 'minecraft:water')
                 assert(type(lh.fluid.name) == 'string' and #lh.fluid.name > 0)
                 assert(lh.fluid.x == 4 and lh.fluid.y == 64 and lh.fluid.z == -8)
-                assert(lh.fluid.isStill and not lh.fluid.isFalling)
+                assert(lh.fluid.isSource and not lh.fluid.isFalling)
                 assert(lh.fluid.level == 8)
                 assert(math.abs(lh.fluid.height - 8/9) < 0.00001)
                 """, "source-fluid");
@@ -45,13 +45,13 @@ class FluidModelTest {
         world.set(pos, Fluids.FLOWING_WATER.getFlowing(3, false).getBlockState());
         runtime.execute("""
                 assert(lh.fluid.id == 'minecraft:flowing_water')
-                assert(not lh.fluid.isStill and not lh.fluid.isFalling)
+                assert(not lh.fluid.isSource and not lh.fluid.isFalling)
                 assert(lh.fluid.level == 3)
                 """, "flowing-fluid");
         world.set(pos, Fluids.FLOWING_LAVA.getFlowing(8, true).getBlockState());
         runtime.execute("""
                 assert(lh.fluid.id == 'minecraft:flowing_lava')
-                assert(lh.fluid.isFalling and not lh.fluid.isStill)
+                assert(lh.fluid.isFalling and not lh.fluid.isSource)
                 """, "falling-fluid");
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@class Fluid"));

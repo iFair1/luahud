@@ -80,8 +80,9 @@ class CoreApiTest {
     @CsvSource({"getTargetBlock, PlacedBlock", "getTargetEntity, Entity", "getTargetFluid, Fluid"})
     void facingTargetsAreFunctionsWithOptionalBlockDistances(String name, String model) throws Exception {
         String stub = StubGenerator.generate(registry);
-        assertTrue(stub.contains("function lh.facing." + name + "(maxDistance) end"));
+        assertTrue(stub.contains("function lh.facing." + name + "(maxDistance, xray) end"));
         assertTrue(stub.contains("---@param maxDistance? number"));
+        assertTrue(stub.contains("---@param xray? boolean"));
         var facing = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("facing");
         assertFalse(facing.children().containsKey("targetBlock"));
         assertFalse(facing.children().containsKey("targetEntity"));
@@ -92,9 +93,15 @@ class CoreApiTest {
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("assert(lh.facing." + name + "(0) == nil)", "zero-distance");
+        for (String xray : new String[]{"nil", "false", "true"}) {
+            runtime.execute("assert(lh.facing." + name + "(0, " + xray + ") == nil)", "zero-distance-xray");
+        }
+        assertThrows(LuaError.class, () -> runtime.execute("lh.facing." + name + "(0, {})", "invalid-xray"));
         for (String distance : new String[]{"-1", "math.huge", "-math.huge", "0/0", "{}"}) {
             assertThrows(LuaError.class, () -> runtime.execute(
                     "lh.facing." + name + "(" + distance + ")", "invalid-distance"), distance);
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.facing." + name + "(" + distance + ", true)", "invalid-distance-xray"), distance);
         }
     }
 
