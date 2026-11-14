@@ -6,6 +6,11 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.models.CoreModels;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.state.property.Properties;
+import dev.ifair.luahud.test.FluidTestWorld;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.util.hit.BlockHitResult;
@@ -60,5 +65,39 @@ class FacingModuleTest {
         var field = Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
         return type.cast(((Unsafe) field.get(null)).allocateInstance(type));
+    }
+
+    @Test void fluidRaycastFindsSourcesAndFlowingFluidsAndRespectsDistanceAndSolidBlocks() {
+        FluidTestWorld world = new FluidTestWorld();
+        BlockPos pos = new BlockPos(0, 64, 4);
+        Vec3d start = new Vec3d(0.5, 64.1, 0.5);
+        Vec3d end = start.add(0, 0, 10);
+        for (var state : new net.minecraft.fluid.FluidState[]{
+                Fluids.WATER.getStill(false), Fluids.FLOWING_WATER.getFlowing(3, false),
+                Fluids.LAVA.getStill(false), Fluids.FLOWING_LAVA.getFlowing(8, true)}) {
+            world.set(pos, state.getBlockState());
+            var hit = FacingModule.raycastFluid(world, start, end, ShapeContext.absent());
+            var fluid = FacingModule.fluidAt(world, hit);
+            assertNotNull(fluid);
+            assertEquals(pos, fluid.pos());
+            assertEquals(state.getFluid(), fluid.state().getFluid());
+            assertNull(FacingModule.fluidAt(world,
+                    FacingModule.raycastFluid(world, start, start.add(0, 0, 2), ShapeContext.absent())));
+        }
+        world.set(new BlockPos(0, 64, 2), Blocks.STONE.getDefaultState());
+        assertNull(FacingModule.fluidAt(world, FacingModule.raycastFluid(world, start, end, ShapeContext.absent())));
+    }
+
+    @Test void fluidConversionIncludesWaterloggedBlocksAndRejectsMissesEntitiesAndEmptyBlocks() throws Exception {
+        FluidTestWorld world = new FluidTestWorld();
+        BlockPos pos = new BlockPos(0, 64, 4);
+        var hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.NORTH, pos, false);
+        assertNull(FacingModule.fluidAt(world, hit));
+        world.set(pos, Blocks.OAK_SLAB.getDefaultState().with(Properties.WATERLOGGED, true));
+        assertNotNull(FacingModule.fluidAt(world, hit));
+        assertNull(FacingModule.fluidAt(world, BlockHitResult.createMissed(Vec3d.ofCenter(pos), Direction.NORTH, pos)));
+        assertNull(FacingModule.fluidAt(world, new EntityHitResult(allocate(PigEntity.class), Vec3d.ZERO)));
+        assertNull(FacingModule.fluidAt(null, hit));
+        assertNull(FacingModule.fluidAt(world, null));
     }
 }

@@ -4,6 +4,8 @@ import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.CoreModels.BlockView;
+import dev.ifair.luahud.api.models.FluidModel.FluidView;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -12,6 +14,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 
 public final class FacingModule {
     private FacingModule() {}
@@ -37,10 +40,34 @@ public final class FacingModule {
             var entityDistance = entity.optionalParameter("maxDistance", LuaType.number(),
                     "Maximum distance in blocks (1 block = 1 metre); must be finite and non-negative. Omitted or nil uses the current crosshair target.");
             entity.call(args -> target(client, args.get(entityDistance)) instanceof EntityHitResult hit ? hit.getEntity() : null);
+
+            var fluid = facing.function("getTargetFluid", LuaType.optional(models.fluid().type()),
+                    "Fluid in the targeted block, including waterlogged blocks, or nil. With maxDistance, raycasts source and flowing fluids; blocks and entities obstruct the ray.");
+            var fluidDistance = fluid.optionalParameter("maxDistance", LuaType.number(),
+                    "Maximum distance in blocks (1 block = 1 metre); must be finite and non-negative. Omitted or nil uses the current crosshair target, which normally ignores fluids.");
+            fluid.call(args -> {
+                HitResult target = target(client, args.get(fluidDistance), true);
+                return target == null ? null : fluidAt(client.world, target);
+            });
         });
     }
 
     private static HitResult target(MinecraftClient client, Double maxDistance) {
+        return target(client, maxDistance, false);
+    }
+
+    static FluidView fluidAt(net.minecraft.world.BlockView world, HitResult target) {
+        return target instanceof BlockHitResult hit && hit.getType() != HitResult.Type.MISS
+                && world != null && !world.getFluidState(hit.getBlockPos()).isEmpty()
+                ? new FluidView(world, hit.getBlockPos()) : null;
+    }
+
+    static BlockHitResult raycastFluid(net.minecraft.world.BlockView world, Vec3d start, Vec3d end, ShapeContext context) {
+        return world.raycast(new RaycastContext(start, end,
+                RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.ANY, context));
+    }
+
+    private static HitResult target(MinecraftClient client, Double maxDistance, boolean includeFluids) {
         if (maxDistance == null) return client.crosshairTarget;
         if (!Double.isFinite(maxDistance) || maxDistance < 0) {
             throw new IllegalArgumentException("maxDistance must be finite and non-negative");
@@ -56,7 +83,11 @@ public final class FacingModule {
         /*float tickDelta = client.getRenderTickCounter().getTickProgress(true);
         *///?}
         Vec3d start = camera.getCameraPosVec(tickDelta);
-        HitResult block = camera.raycast(maxDistance, tickDelta, false);
+        HitResult block = includeFluids
+                ? raycastFluid(client.world, start,
+                        start.add(camera.getRotationVec(tickDelta).multiply(maxDistance)),
+                        ShapeContext.of(camera))
+                : camera.raycast(maxDistance, tickDelta, false);
         double squaredDistance = block.getType() == HitResult.Type.MISS
                 ? maxDistance * maxDistance : start.squaredDistanceTo(block.getPos());
         Vec3d offset = camera.getRotationVec(tickDelta).multiply(Math.sqrt(squaredDistance));

@@ -14,6 +14,8 @@ public final class RegistryIds {
             () -> Registries.ITEM.getIds().stream().map(Object::toString).toList());
     public static final LuaType<String> BLOCK = LuaType.stringAlias("BlockId", "Namespaced block registry ID.",
             () -> Registries.BLOCK.getIds().stream().map(Object::toString).toList());
+    public static final LuaType<String> FLUID = LuaType.stringAlias("FluidId", "Namespaced fluid registry ID.",
+            () -> Registries.FLUID.getIds().stream().map(Object::toString).toList());
     public static final LuaType<String> ENTITY_TYPE = LuaType.stringAlias("EntityTypeId", "Namespaced entity type registry ID.",
             () -> Registries.ENTITY_TYPE.getIds().stream().map(Object::toString).toList());
     public static final LuaType<String> STATUS_EFFECT = LuaType.stringAlias("StatusEffectId", "Namespaced status effect registry ID.",

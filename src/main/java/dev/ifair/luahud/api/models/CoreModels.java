@@ -12,6 +12,7 @@ import net.minecraft.util.math.BlockPos;
 /** Shared model descriptors used by LuaHUD's built-in modules. */
 public record CoreModels(
         ModelBuilder<BlockView> block,
+        ModelBuilder<FluidModel.FluidView> fluid,
         ModelBuilder<Entity> entity,
         ModelBuilder<ItemStack> itemStack,
         ModelBuilder<StatusEffectInstance> statusEffect,
@@ -28,6 +29,6 @@ public record CoreModels(
 
         ModelBuilder<BlockView> block = PlacedBlockModel.register(api);
 
-        return new CoreModels(block, entity, ItemStackModel.register(api), statusEffect, horse, ColorModel.register(api));
+        return new CoreModels(block, FluidModel.register(api), entity, ItemStackModel.register(api), statusEffect, horse, ColorModel.register(api));
     }
 }
