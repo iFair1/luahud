@@ -6,6 +6,7 @@
         "MinecraftClientMixin",
         "ClientDamageMixin",
         "ClientAttackMixin",
+        "ClientPlayerInteractionManagerAccessor",
         "ClientItemPickupMixin",
         "ClientItemDropMixin",
         "PlayerItemDropMixin",
