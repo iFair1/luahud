@@ -25,7 +25,7 @@ final class BlockPainter {
     static void paint(DrawContext context, RenderElement.Block block, float sectionScale, int x, int y) {
         GuiBlockDisplayEntity display = display(block);
         if (display == null) return;
-        EntityPainter.paint(context, display, block.scale(), block.yaw(), block.pitch(), block.fullBright(), false,
+        EntityPainter.paint(context, display, block.scale(), block.yaw(), block.pitch(), true, false,
                 sectionScale, x, y, (float) Math.toRadians(block.roll()));
     }
 
@@ -33,7 +33,7 @@ final class BlockPainter {
         GuiBlockDisplayEntity display = display(block);
         if (display == null) return;
         EntityPainter.paintCanvas(context, new RenderElement.Entity(display, 1, block.yaw(), block.pitch(),
-                block.fullBright(), false, 0, 0, 0), (float) Math.toRadians(block.roll()));
+                true, false, 0, 0, 0), (float) Math.toRadians(block.roll()));
     }
 
     private static GuiBlockDisplayEntity display(RenderElement.Block block) {
@@ -53,12 +53,11 @@ final class BlockPainter {
             return created;
         });
         var client = MinecraftClient.getInstance();
-        var pos = block.lightPos() != null ? block.lightPos()
+        var pos = block.sourcePos() != null ? block.sourcePos()
                 : client.player == null ? BlockPos.ORIGIN : client.player.getBlockPos();
         display.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         display.breakStage = block.breakStage();
-        display.icon = GuiBlockRenderData.create(world, state, pos, block.fullBright(), display.icon);
-        display.light = block.fullBright() ? 0xF000F0 : GuiBlockRenderData.surfaceLight(display.icon.view(), pos);
+        display.icon = GuiBlockRenderData.create(world, state, pos, display.icon);
         return display;
     }
 }

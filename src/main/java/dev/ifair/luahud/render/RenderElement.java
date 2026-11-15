@@ -67,8 +67,7 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
             float yaw,
             float pitch,
             float roll,
-            boolean fullBright,
-            BlockPos lightPos,
+            BlockPos sourcePos,
             int breakStage,
             int backgroundColor,
             int offsetX,
@@ -76,7 +75,7 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
             float opacity
     ) implements RenderElement {
         Block(BlockState value, float scale, int backgroundColor, int offsetX, int offsetY, float opacity) {
-            this(value, scale, 45, -30, 0, true, null, -1, backgroundColor, offsetX, offsetY, opacity);
+            this(value, scale, 45, -30, 0, null, -1, backgroundColor, offsetX, offsetY, opacity);
         }
     }
 

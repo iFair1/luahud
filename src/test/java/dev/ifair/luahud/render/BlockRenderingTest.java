@@ -45,7 +45,7 @@ class BlockRenderingTest {
                 lh.section({iconScale=2, opacity=0.5})
                 lh.drawBlock('minecraft:stone')
                 lh.drawBlock({id='minecraft:dirt'}, {scale=3, opacity=0.5, newLine=true})
-                lh.drawBlock(lh.block, {yaw=405, pitch=-390, roll=450, fullBright=false, showBreakOverlay=true})
+                lh.drawBlock(lh.block, {yaw=405, pitch=-390, roll=450, showBreakOverlay=true})
                 lh.canvas({width=30, height=30})
                 lh.drawBlock(lh.block, {x=4, y=5, rotation=20, yaw=0, pitch=0, roll=15})
                 lh.endCanvas()
@@ -61,7 +61,6 @@ class BlockRenderingTest {
         assertEquals(45, first.yaw());
         assertEquals(-30, first.pitch());
         assertEquals(0, first.roll());
-        assertTrue(first.fullBright());
         assertEquals(-1, first.breakStage());
         assertEquals(Blocks.DIRT.getDefaultState(), second.value());
         assertEquals(3, second.scale());
@@ -70,8 +69,7 @@ class BlockRenderingTest {
         assertEquals(45, placed.yaw());
         assertEquals(-30, placed.pitch());
         assertEquals(90, placed.roll());
-        assertFalse(placed.fullBright());
-        assertEquals(BlockPos.ORIGIN, placed.lightPos());
+        assertEquals(BlockPos.ORIGIN, placed.sourcePos());
         assertEquals(-1, placed.breakStage());
         assertEquals(24, RenderElementMeasurer.width(placed, null, 1));
         assertEquals(0, RenderElementMeasurer.height(
@@ -88,6 +86,9 @@ class BlockRenderingTest {
         assertFalse(stub.contains("PlacedBlock"));
         assertTrue(stub.contains("---@param block BlockId | Block | BlockInput"));
         assertTrue(stub.contains("---@param options? BlockOptions"));
+        String blockOptions = stub.substring(stub.indexOf("---@class BlockOptions"));
+        blockOptions = blockOptions.substring(0, blockOptions.indexOf("\n\n"));
+        assertFalse(blockOptions.contains("fullBright"));
     }
 
     @Test void invalidBlocksAndOptionsSurfaceAsLuaErrors() throws Exception {

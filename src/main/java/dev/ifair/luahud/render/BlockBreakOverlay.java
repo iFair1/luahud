@@ -19,7 +19,7 @@ public final class BlockBreakOverlay {
         *///?}
     }
 
-    public static void paint(GuiBlockRenderData icon, int stage, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
+    public static void paint(GuiBlockRenderData icon, int stage, MatrixStack matrices, VertexConsumerProvider consumers) {
         if (stage < 0 || icon.state().getRenderType() != BlockRenderType.MODEL) return;
         var vertices = new OverlayVertexConsumer(consumers.getBuffer(layer(stage)), matrices.peek(), 1);
         // Project cracks from the block's coordinates instead of reusing its atlas UVs.
@@ -28,7 +28,7 @@ public final class BlockBreakOverlay {
 
     //? if >=1.21.9 {
     /*public static void submit(GuiBlockRenderData icon, int stage, MatrixStack matrices,
-                              net.minecraft.client.render.command.OrderedRenderCommandQueue queue, int light) {
+                              net.minecraft.client.render.command.OrderedRenderCommandQueue queue) {
         if (stage < 0 || icon.state().getRenderType() != BlockRenderType.MODEL) return;
         queue.submitCustom(matrices, layer(stage), (entry, vertices) -> {
             MatrixStack pose = new MatrixStack();

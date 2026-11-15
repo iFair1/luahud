@@ -81,7 +81,6 @@ public final class RenderModule {
             fields.optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
                     .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
                     .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
-                    .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true; false uses the block position or player position")
                     .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false");
         });
         LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", color, false, false, false, true);
@@ -129,7 +128,7 @@ public final class RenderModule {
         });
 
         FunctionBuilder<Void> drawBlock = api.root().function(
-                "drawBlock", LuaType.nil(), "Draw a block model by namespaced ID or Block model, preserving its block state.");
+                "drawBlock", LuaType.nil(), "Draw a full-bright block model by namespaced ID or Block model, preserving its block state.");
         LuaParameter<Object> blockId = drawBlock.parameter(
                 "block", LuaType.union(RegistryIds.BLOCK, models.block().inputType()), "Namespaced block ID or Block model");
         LuaParameter<LuaTableValue> blockOpts = drawBlock.optionalParameter("options", blockOptions, "Rendering options");
@@ -461,7 +460,7 @@ public final class RenderModule {
         double progress = block != null && options.bool("showBreakOverlay", false)
                 ? BlockModel.breakProgress(block, MinecraftClient.getInstance()) : 0;
         RenderBuffer.addBlock(state, iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
-                angle(options, "roll"), options.bool("fullBright", true), block == null ? null : block.pos(),
+                angle(options, "roll"), block == null ? null : block.pos(),
                 breakStage(progress), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
                 offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
     }

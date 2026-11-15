@@ -19,8 +19,8 @@ public abstract class GuiBlockDisplayRendererMixin {
     private void luahud$renderIcon(BlockDisplayEntity entity, BlockDisplayEntity.Data data, MatrixStack matrices,
                                net.minecraft.client.render.VertexConsumerProvider consumers, int light, float progress, CallbackInfo ci) {
         if (entity instanceof GuiBlockDisplayEntity icon && icon.icon != null) {
-            GuiBlockModels.paint(icon.icon, matrices, consumers, light);
-            BlockBreakOverlay.paint(icon.icon, icon.breakStage, matrices, consumers, light);
+            GuiBlockModels.paint(icon.icon, matrices, consumers);
+            BlockBreakOverlay.paint(icon.icon, icon.breakStage, matrices, consumers);
             ci.cancel();
         }
     }
@@ -38,8 +38,8 @@ public abstract class GuiBlockDisplayRendererMixin {
                                net.minecraft.client.render.VertexConsumerProvider consumers, int light, float progress, CallbackInfo ci) {
         var icon = ((GuiBlockBreaking) state).luahud$getBlockIcon();
         if (icon == null) return;
-        GuiBlockModels.paint(icon, matrices, consumers, light);
-        BlockBreakOverlay.paint(icon, ((GuiBlockBreaking) state).luahud$getBreakStage(), matrices, consumers, light);
+        GuiBlockModels.paint(icon, matrices, consumers);
+        BlockBreakOverlay.paint(icon, ((GuiBlockBreaking) state).luahud$getBreakStage(), matrices, consumers);
         ci.cancel();
     }
     //?} else {
@@ -48,8 +48,8 @@ public abstract class GuiBlockDisplayRendererMixin {
                                net.minecraft.client.render.command.OrderedRenderCommandQueue queue, int light, float progress, CallbackInfo ci) {
         var icon = ((GuiBlockBreaking) state).luahud$getBlockIcon();
         if (icon == null) return;
-        GuiBlockModels.submit(icon, matrices, queue, light);
-        BlockBreakOverlay.submit(icon, ((GuiBlockBreaking) state).luahud$getBreakStage(), matrices, queue, light);
+        GuiBlockModels.submit(icon, matrices, queue);
+        BlockBreakOverlay.submit(icon, ((GuiBlockBreaking) state).luahud$getBreakStage(), matrices, queue);
         ci.cancel();
     }
     //?}

@@ -141,10 +141,10 @@ public final class RenderBuffer {
     }
 
     public static void addBlock(BlockState state, float scale, float yaw, float pitch, float roll,
-                                boolean fullBright, BlockPos lightPos, int breakStage,
+                                BlockPos sourcePos, int breakStage,
                                 int backgroundColor, int offsetX, int offsetY, boolean newLine) {
-        QUEUE.add(new RenderElement.Block(state, scale, yaw, pitch, roll, fullBright,
-                lightPos, breakStage, backgroundColor, offsetX, offsetY, 1), newLine);
+        QUEUE.add(new RenderElement.Block(state, scale, yaw, pitch, roll,
+                sourcePos, breakStage, backgroundColor, offsetX, offsetY, 1), newLine);
         invalidateLayout();
     }
 

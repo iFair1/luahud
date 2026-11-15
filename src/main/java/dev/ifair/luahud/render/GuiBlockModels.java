@@ -9,7 +9,6 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
 
 /** Renders blocks as world models, including their BlockEntity parts, rather than as items. */
 public final class GuiBlockModels {
@@ -26,40 +25,51 @@ public final class GuiBlockModels {
     }
 
     static void model(GuiBlockRenderData icon, MatrixStack matrices, VertexConsumer vertices) {
-        var manager = MinecraftClient.getInstance().getBlockRenderManager();
-        Random random = Random.create(icon.state().getRenderingSeed(icon.pos()));
-        // Show every face of the isolated HUD model; retain actual face light,
-        // biome colors, model offsets and ambient occlusion from its location.
+        var client = MinecraftClient.getInstance();
+        var manager = client.getBlockRenderManager();
+        int tint = client.getBlockColors().getColor(icon.state(), icon.view(), icon.pos(), 0);
+        float red = ((tint >> 16) & 255) / 255f;
+        float green = ((tint >> 8) & 255) / 255f;
+        float blue = (tint & 255) / 255f;
+        // Flat model rendering bypasses world face light and ambient occlusion.
+        // Preserve the block's state, biome tint and deterministic model offset.
         matrices.push();
         try {
-            //? if <1.21.5 {
-            manager.renderBlock(icon.state(), icon.pos(), icon.view(), matrices, vertices, false, random);
+            //? if <1.21.2 {
+            Vec3d offset = icon.state().getModelOffset(icon.view(), icon.pos());
             //?} else {
-            /*manager.renderBlock(icon.state(), icon.pos(), icon.view(), matrices, vertices, false,
-                    manager.getModel(icon.state()).getParts(random));
+            /*Vec3d offset = icon.state().getModelOffset(icon.pos());
+            *///?}
+            matrices.translate(offset.x, offset.y, offset.z);
+            //? if <1.21.5 {
+            manager.getModelRenderer().render(matrices.peek(), vertices, icon.state(), manager.getModel(icon.state()),
+                    red, green, blue, 0xF000F0, OverlayTexture.DEFAULT_UV);
+            //?} else {
+            /*net.minecraft.client.render.block.BlockModelRenderer.render(matrices.peek(), vertices, manager.getModel(icon.state()),
+                    red, green, blue, 0xF000F0, OverlayTexture.DEFAULT_UV);
             *///?}
         } finally { matrices.pop(); }
     }
 
     //? if <1.21.9 {
-    public static void paint(GuiBlockRenderData icon, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
+    public static void paint(GuiBlockRenderData icon, MatrixStack matrices, VertexConsumerProvider consumers) {
         if (icon.state().getRenderType() == BlockRenderType.MODEL) model(icon, matrices, consumers.getBuffer(layer(icon)));
-        if (icon.blockEntity() != null) blockEntity(icon.blockEntity(), matrices, consumers, light);
+        if (icon.blockEntity() != null) blockEntity(icon.blockEntity(), matrices, consumers);
     }
 
-    private static <T extends BlockEntity> void blockEntity(T entity, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
+    private static <T extends BlockEntity> void blockEntity(T entity, MatrixStack matrices, VertexConsumerProvider consumers) {
         var renderer = MinecraftClient.getInstance().getBlockEntityRenderDispatcher().get(entity);
         if (renderer == null) return;
         // Use the actual BlockState (and sign text/chest animation where present).
         //? if <1.21.5 {
-        renderer.render(entity, 1, matrices, consumers, light, OverlayTexture.DEFAULT_UV);
+        renderer.render(entity, 1, matrices, consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
         //?} else {
-        /*renderer.render(entity, 1, matrices, consumers, light, OverlayTexture.DEFAULT_UV, Vec3d.ofCenter(entity.getPos()));
+        /*renderer.render(entity, 1, matrices, consumers, 0xF000F0, OverlayTexture.DEFAULT_UV, Vec3d.ofCenter(entity.getPos()));
         *///?}
     }
     //?} else {
     /*public static void submit(GuiBlockRenderData icon, MatrixStack matrices,
-                              net.minecraft.client.render.command.OrderedRenderCommandQueue queue, int light) {
+                              net.minecraft.client.render.command.OrderedRenderCommandQueue queue) {
         if (icon.state().getRenderType() == BlockRenderType.MODEL) {
             queue.submitCustom(matrices, layer(icon), (entry, vertices) -> {
                 MatrixStack pose = new MatrixStack();
@@ -67,18 +77,18 @@ public final class GuiBlockModels {
                 model(icon, pose, vertices);
             });
         }
-        if (icon.blockEntity() != null) blockEntity(icon.blockEntity(), matrices, queue, light);
+        if (icon.blockEntity() != null) blockEntity(icon.blockEntity(), matrices, queue);
     }
 
     private static <T extends BlockEntity, S extends net.minecraft.client.render.block.entity.state.BlockEntityRenderState> void blockEntity(
-            T entity, MatrixStack matrices, net.minecraft.client.render.command.OrderedRenderCommandQueue queue, int light) {
+            T entity, MatrixStack matrices, net.minecraft.client.render.command.OrderedRenderCommandQueue queue) {
         net.minecraft.client.render.block.entity.BlockEntityRenderer<T, S> renderer =
                 MinecraftClient.getInstance().getBlockEntityRenderDispatcher().get(entity);
         if (renderer == null) return;
         S state = renderer.createRenderState();
         Vec3d cameraPos = Vec3d.ofCenter(entity.getPos()).add(0, 0, 2);
         renderer.updateRenderState(entity, state, 1, cameraPos, null);
-        state.lightmapCoordinates = light;
+        state.lightmapCoordinates = 0xF000F0;
         var camera = new net.minecraft.client.render.state.CameraRenderState();
         camera.pos = cameraPos;
         renderer.render(state, matrices, queue, camera);

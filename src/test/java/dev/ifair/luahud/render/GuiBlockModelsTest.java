@@ -29,45 +29,34 @@ class GuiBlockModelsTest {
         Bootstrap.initialize();
     }
 
-    @Test void opaqueBlockUsesExteriorLightAndPreservesEachFacesActualLight() {
+    @Test void blockIconsAreAlwaysBrightAndIgnoreSurroundingBlocksWhileKeepingBiomeTint() {
         var source = new View();
-        source.states.put(BlockPos.ORIGIN, Blocks.STONE.getDefaultState());
-        var icon = GuiBlockRenderData.create(source, Blocks.STONE.getDefaultState(), BlockPos.ORIGIN, false, null);
-        assertEquals(0, net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(icon.view(), BlockPos.ORIGIN));
-        assertEquals(0xF000C0, GuiBlockRenderData.surfaceLight(icon.view(), BlockPos.ORIGIN));
-        assertEquals(15, icon.view().getLightLevel(LightType.SKY, BlockPos.ORIGIN.up()));
-        assertEquals(0, icon.view().getLightLevel(LightType.SKY, BlockPos.ORIGIN.east()));
-        assertEquals(12, icon.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN.east()));
-        assertEquals(0.8f, icon.view().getBrightness(Direction.NORTH, true));
-    }
-
-    @Test void fullBrightAndBiomeColorsRemainIndependent() {
-        var source = new View();
+        source.states.put(BlockPos.ORIGIN.up(), Blocks.STONE.getDefaultState());
+        source.states.put(BlockPos.ORIGIN.east(), Blocks.STONE.getDefaultState());
         var state = Blocks.SHORT_GRASS.getDefaultState();
-        var normal = GuiBlockRenderData.create(source, state, BlockPos.ORIGIN, false, null);
-        var bright = GuiBlockRenderData.create(source, state, BlockPos.ORIGIN, true, null);
-        assertEquals(0, normal.view().getLightLevel(LightType.SKY, BlockPos.ORIGIN));
-        assertEquals(15, bright.view().getLightLevel(LightType.SKY, BlockPos.ORIGIN));
-        assertEquals(15, bright.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN));
-        assertEquals(0xF000F0, GuiBlockRenderData.surfaceLight(bright.view(), BlockPos.ORIGIN));
-        assertEquals(0x448822, normal.view().getColor(BlockPos.ORIGIN, null));
-        assertEquals(0x448822, bright.view().getColor(BlockPos.ORIGIN, null));
-        assertSame(state, bright.view().getBlockState(BlockPos.ORIGIN));
-        assertSame(Blocks.AIR.getDefaultState(), bright.view().getBlockState(BlockPos.ORIGIN.up()));
+        var icon = GuiBlockRenderData.create(source, state, BlockPos.ORIGIN, null);
+        assertEquals(15, icon.view().getLightLevel(LightType.SKY, BlockPos.ORIGIN));
+        assertEquals(15, icon.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN));
+        assertEquals(15, icon.view().getBaseLightLevel(BlockPos.ORIGIN, 11));
+        assertEquals(1, icon.view().getBrightness(Direction.NORTH, true));
+        assertEquals(0x448822, icon.view().getColor(BlockPos.ORIGIN, null));
+        assertSame(state, icon.view().getBlockState(BlockPos.ORIGIN));
+        assertSame(Blocks.AIR.getDefaultState(), icon.view().getBlockState(BlockPos.ORIGIN.up()));
+        assertSame(Blocks.AIR.getDefaultState(), icon.view().getBlockState(BlockPos.ORIGIN.east()));
     }
 
     @Test void chestAndSignModelsUseBlockEntitiesWithTheirActualState() {
         var source = new View();
         var chest = Blocks.CHEST.getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.EAST);
-        var icon = GuiBlockRenderData.create(source, chest, BlockPos.ORIGIN, true, null);
+        var icon = GuiBlockRenderData.create(source, chest, BlockPos.ORIGIN, null);
         assertInstanceOf(ChestBlockEntity.class, icon.blockEntity());
         assertSame(chest, icon.blockEntity().getCachedState());
         assertEquals(Direction.EAST, icon.blockEntity().getCachedState().get(Properties.HORIZONTAL_FACING));
-        var reused = GuiBlockRenderData.create(source, chest, BlockPos.ORIGIN, false, icon);
+        var reused = GuiBlockRenderData.create(source, chest, BlockPos.ORIGIN, icon);
         assertSame(icon.blockEntity(), reused.blockEntity());
 
         var sign = Blocks.OAK_SIGN.getDefaultState().with(Properties.ROTATION, 4);
-        var signIcon = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN, true, null);
+        var signIcon = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN, null);
         assertInstanceOf(SignBlockEntity.class, signIcon.blockEntity());
         assertSame(sign, signIcon.blockEntity().getCachedState());
         assertEquals(BlockRenderType.MODEL, Blocks.FURNACE.getDefaultState().getRenderType());
@@ -79,13 +68,13 @@ class GuiBlockModelsTest {
         var entity = new SignBlockEntity(BlockPos.ORIGIN, sign);
         source.states.put(BlockPos.ORIGIN, sign);
         source.entities.put(BlockPos.ORIGIN, entity);
-        var first = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN, false, null);
-        var second = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN.up(), true, first);
+        var first = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN, null);
+        var second = GuiBlockRenderData.create(source, sign, BlockPos.ORIGIN.up(), first);
         assertSame(entity, first.blockEntity());
         assertNotSame(first.blockEntity(), second.blockEntity());
         assertEquals(BlockPos.ORIGIN, first.pos());
         assertEquals(BlockPos.ORIGIN.up(), second.pos());
-        assertEquals(0, first.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN));
+        assertEquals(15, first.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN));
         assertEquals(15, second.view().getLightLevel(LightType.BLOCK, BlockPos.ORIGIN));
     }
 
@@ -101,9 +90,7 @@ class GuiBlockModelsTest {
         @Override public LightingProvider getLightingProvider() { throw new AssertionError("Use per-position light"); }
         @Override public int getColor(BlockPos pos, ColorResolver resolver) { return 0x448822; }
         @Override public int getLightLevel(LightType type, BlockPos pos) {
-            if (type == LightType.SKY && pos.equals(BlockPos.ORIGIN.up())) return 15;
-            if (type == LightType.BLOCK && pos.equals(BlockPos.ORIGIN.east())) return 12;
-            return 0;
+            throw new AssertionError("HUD icons must not sample world lighting");
         }
     }
 }

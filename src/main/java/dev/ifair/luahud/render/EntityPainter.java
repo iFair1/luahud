@@ -157,7 +157,7 @@ final class EntityPainter {
 
     private static int light(Entity entity, boolean fullBright) {
         if (fullBright) return 0xF000F0;
-        if (entity instanceof GuiBlockDisplayEntity icon) return icon.light;
+        if (entity instanceof GuiBlockDisplayEntity) return 0xF000F0;
         return MinecraftClient.getInstance().getEntityRenderDispatcher().getLight(entity, 1);
     }
 
