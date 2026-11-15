@@ -293,7 +293,7 @@ public final class RenderModule {
                                 "Default item, stack, entity, and texture scale relative to the section")
                         .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
-                        .optional("lineSpacing", LuaType.integer(),
+                        .optional("rowSpacing", LuaType.integer(),
                                 "Unscaled background spacing around each row, favoring the top; defaults to 2")
                         .optional("inlineSpacing", LuaType.integer(),
                                 "Unscaled background spacing between visible elements; defaults to 0");
@@ -362,7 +362,7 @@ public final class RenderModule {
         SectionLayout layout = new SectionLayout(
                 anchor, offsetX, offsetY, rowAlignment, inlineAlignment, inlineDirection, rowDirection,
                 scale(options, "scale", defaultLayout.scale()), rowHeight.value(), rowHeight.auto(),
-                options.integer("lineSpacing", defaultLayout.lineSpacing()),
+                options.integer("rowSpacing", defaultLayout.rowSpacing()),
                 options.integer("inlineSpacing", defaultLayout.inlineSpacing()));
         return new SectionState(
                 layout,

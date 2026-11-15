@@ -82,7 +82,7 @@ final class RenderLayoutEngine {
     }
 
     private static int occupiedHeight(MeasuredRow row, SectionLayout options) {
-        return row.height() + options.scaledLineSpacing();
+        return row.height() + options.scaledRowSpacing();
     }
 
     private static int alignRow(int sectionX, int sectionWidth, int rowWidth, RowAlignment alignment) {
@@ -136,7 +136,7 @@ final class RenderLayoutEngine {
                     backgroundX + leftPadding,
                     backgroundWidth,
                     options.scale(),
-                    rowHeight + options.scaledLineSpacing()
+                    rowHeight + options.scaledRowSpacing()
             ));
             if (options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT) cursor += backgroundWidth;
         }

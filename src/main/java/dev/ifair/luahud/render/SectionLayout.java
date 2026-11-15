@@ -13,7 +13,7 @@ public record SectionLayout(
         float scale,
         int rowHeight,
         boolean autoRowHeight,
-        int lineSpacing,
+        int rowSpacing,
         int inlineSpacing
 ) {
     public SectionLayout {
@@ -26,17 +26,17 @@ public record SectionLayout(
             throw new IllegalArgumentException("Scale must be finite and greater than zero");
         }
         if (rowHeight <= 0) throw new IllegalArgumentException("Row height must be greater than zero");
-        if (lineSpacing < 0) throw new IllegalArgumentException("Line spacing cannot be negative");
+        if (rowSpacing < 0) throw new IllegalArgumentException("Row spacing cannot be negative");
         if (inlineSpacing < 0) throw new IllegalArgumentException("Inline spacing cannot be negative");
     }
 
     public SectionLayout(
             Anchor anchor, int offsetX, int offsetY, RowAlignment rowAlignment,
             InlineAlignment inlineAlignment, InlineDirection inlineDirection, RowDirection rowDirection,
-            float scale, int rowHeight, boolean autoRowHeight, int lineSpacing
+            float scale, int rowHeight, boolean autoRowHeight, int rowSpacing
     ) {
         this(anchor, offsetX, offsetY, rowAlignment, inlineAlignment, inlineDirection, rowDirection,
-                scale, rowHeight, autoRowHeight, lineSpacing, 0);
+                scale, rowHeight, autoRowHeight, rowSpacing, 0);
     }
 
     public static SectionLayout defaults(Anchor anchor, int offsetX, int offsetY) {
@@ -51,7 +51,7 @@ public record SectionLayout(
                 1.0f,
                 RenderDimensions.DEFAULT_ROW_HEIGHT,
                 true,
-                RenderDimensions.DEFAULT_LINE_SPACING,
+                RenderDimensions.DEFAULT_ROW_SPACING,
                 0
         );
     }
@@ -65,16 +65,16 @@ public record SectionLayout(
     }
 
     public int spacingAbove() {
-        int unscaled = Math.min(lineSpacing, lineSpacing / 2 + 1);
+        int unscaled = Math.min(rowSpacing, rowSpacing / 2 + 1);
         return RenderDimensions.scaleLength(unscaled, scale);
     }
 
     public int spacingBelow() {
-        int unscaled = lineSpacing - Math.min(lineSpacing, lineSpacing / 2 + 1);
+        int unscaled = rowSpacing - Math.min(rowSpacing, rowSpacing / 2 + 1);
         return RenderDimensions.scaleLength(unscaled, scale);
     }
 
-    public int scaledLineSpacing() {
+    public int scaledRowSpacing() {
         return spacingAbove() + spacingBelow();
     }
 }

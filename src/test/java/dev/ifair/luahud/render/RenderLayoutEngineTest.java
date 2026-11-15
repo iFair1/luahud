@@ -186,7 +186,7 @@ class RenderLayoutEngineTest {
         assertEquals(28, elements.get(1).rowY());
     }
 
-    @Test void lineSpacingFavorsTheTopWithoutChangingTheDistanceBetweenRows() {
+    @Test void rowSpacingFavorsTheTopWithoutChangingTheDistanceBetweenRows() {
         RenderSection section = new RenderSection(new SectionLayout(
                 Anchor.TOP_LEFT, 2, 2, RowAlignment.LEFT, InlineAlignment.CENTER,
                 InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM, 1f, 12, false, 3));
@@ -201,7 +201,7 @@ class RenderLayoutEngineTest {
         assertEquals(15, elements.get(1).backgroundY());
     }
 
-    @Test void defaultLineSpacingMovesBothPixelsAboveTheRow() {
+    @Test void defaultRowSpacingMovesBothPixelsAboveTheRow() {
         RenderSection section = section(Anchor.TOP_LEFT, RowAlignment.LEFT,
                 InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM);
         section.add(text("x"), true);

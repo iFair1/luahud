@@ -76,7 +76,7 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field textScale? number Default text scale relative to the section; defaults to 1"));
         assertFalse(stub.contains("Canvas-only text scale"));
         assertTrue(stub.contains("---@field rowHeight? integer | \"auto\" Fixed unscaled row height"));
-        assertTrue(stub.contains("---@field lineSpacing? integer Unscaled background spacing around each row, favoring the top; defaults to 2"));
+        assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the top; defaults to 2"));
         assertTrue(stub.contains("---@field inlineSpacing? integer "
                 + "Unscaled background spacing between visible elements; defaults to 0"));
         assertTrue(stub.contains("---@field inlineAlign? \"top\" | \"center\" | \"bottom\" "
@@ -250,7 +250,7 @@ class RenderModuleTest {
         assertEquals(InlineAlignment.CENTER, state.layout().inlineAlignment());
         assertEquals(RowDirection.TOP_TO_BOTTOM, state.layout().rowDirection());
         assertTrue(state.layout().autoRowHeight());
-        assertEquals(2, state.layout().lineSpacing());
+        assertEquals(2, state.layout().rowSpacing());
         assertEquals(0, state.layout().inlineSpacing());
         assertEquals(0, state.layout().scaledInlineSpacing());
     }
@@ -290,7 +290,7 @@ class RenderModuleTest {
                 "scale", 2,
                 "iconScale", 1.5,
                 "rowHeight", 10,
-                "lineSpacing", 3,
+                "rowSpacing", 3,
                 "inlineSpacing", 2
         )));
 
@@ -299,10 +299,10 @@ class RenderModuleTest {
         assertEquals(10, state.layout().rowHeight());
         assertFalse(state.layout().autoRowHeight());
         assertEquals(20, state.layout().scaledRowHeight());
-        assertEquals(3, state.layout().lineSpacing());
+        assertEquals(3, state.layout().rowSpacing());
         assertEquals(4, state.layout().spacingAbove());
         assertEquals(2, state.layout().spacingBelow());
-        assertEquals(6, state.layout().scaledLineSpacing());
+        assertEquals(6, state.layout().scaledRowSpacing());
         assertEquals(2, state.layout().inlineSpacing());
         assertEquals(4, state.layout().scaledInlineSpacing());
     }
@@ -323,12 +323,12 @@ class RenderModuleTest {
         assertEquals(12, explicit.layout().rowHeight());
     }
 
-    @Test void iconScaleAndRowHeightMustBePositiveAndLineSpacingCannotBeNegative() {
+    @Test void iconScaleAndRowHeightMustBePositiveAndRowSpacingCannotBeNegative() {
         assertThrows(IllegalArgumentException.class,
                 () -> RenderModule.sectionState(new LuaTableValue(Map.of("iconScale", 0))));
         assertThrows(IllegalArgumentException.class,
                 () -> RenderModule.sectionState(new LuaTableValue(Map.of("rowHeight", 0))));
         assertThrows(IllegalArgumentException.class,
-                () -> RenderModule.sectionState(new LuaTableValue(Map.of("lineSpacing", -1))));
+                () -> RenderModule.sectionState(new LuaTableValue(Map.of("rowSpacing", -1))));
     }
 }
