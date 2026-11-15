@@ -1,5 +1,7 @@
 package dev.ifair.luahud.render;
 
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.Entity;
@@ -135,6 +137,14 @@ public final class RenderBuffer {
     ) {
         QUEUE.add(new RenderElement.Item(
                 itemStack, scale, backgroundColor, offsetX, offsetY), newLine);
+        invalidateLayout();
+    }
+
+    public static void addBlock(BlockState state, float scale, float yaw, float pitch, float roll,
+                                boolean fullBright, BlockPos lightPos, int breakStage,
+                                int backgroundColor, int offsetX, int offsetY, boolean newLine) {
+        QUEUE.add(new RenderElement.Block(state, scale, yaw, pitch, roll, fullBright,
+                lightPos, breakStage, backgroundColor, offsetX, offsetY, 1), newLine);
         invalidateLayout();
     }
 

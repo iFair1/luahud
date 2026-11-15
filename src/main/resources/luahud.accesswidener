@@ -3,3 +3,5 @@ accessible class net/minecraft/client/gui/DrawContext$ScissorStack
 accessible class net/minecraft/client/option/GameOptions$OptionVisitor
 accessible class net/minecraft/client/option/GameOptions$Visitor
 accessible method net/minecraft/client/option/GameOptions accept (Lnet/minecraft/client/option/GameOptions$Visitor;)V
+accessible method net/minecraft/entity/decoration/DisplayEntity setTransformation (Lnet/minecraft/util/math/AffineTransformation;)V
+accessible method net/minecraft/entity/decoration/DisplayEntity$BlockDisplayEntity setBlockState (Lnet/minecraft/block/BlockState;)V

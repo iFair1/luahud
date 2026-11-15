@@ -14,6 +14,7 @@ final class RenderElementMeasurer {
             case RenderElement.Stack stack -> stackWidth(
                     stack.value(), stack.scale(), sectionScale, stack.drawAir());
             case RenderElement.Item item -> stackWidth(item.value(), item.scale(), sectionScale, false);
+            case RenderElement.Block block -> block.value().isAir() ? 0 : scaledIconSize(block.scale(), sectionScale);
             case RenderElement.Entity entity -> scaledIconSize(entity.scale(), sectionScale);
             case RenderElement.Texture texture -> scaledIconSize(texture.scale(), sectionScale);
         };
@@ -28,6 +29,7 @@ final class RenderElementMeasurer {
                     stack.value(), stack.scale(), sectionScale, stack.drawAir());
             case RenderElement.Item item -> stackHeight(
                     item.value(), item.scale(), sectionScale, false);
+            case RenderElement.Block block -> block.value().isAir() ? 0 : scaledIconSize(block.scale(), sectionScale);
             case RenderElement.Entity entity -> scaledIconSize(entity.scale(), sectionScale);
             case RenderElement.Texture texture -> scaledIconSize(texture.scale(), sectionScale);
         };

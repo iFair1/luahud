@@ -20,9 +20,13 @@ final class EntityPainter {
     private EntityPainter() {}
 
     static void paintCanvas(DrawContext context, RenderElement.Entity entity) {
+        paintCanvas(context, entity, 0);
+    }
+
+    static void paintCanvas(DrawContext context, RenderElement.Entity entity, float roll) {
         //? if <1.21.6 {
         paint(context, entity.value(), 1, entity.yaw(), entity.pitch(), entity.fullBright(),
-                entity.useEntityRotation(), 1, 0, 0);
+                entity.useEntityRotation(), 1, 0, 0, roll);
         //?} else {
         /*var pose = context.getMatrices();
         float scale = (float) Math.hypot(pose.m00(), pose.m01());
@@ -30,7 +34,7 @@ final class EntityPainter {
         var center = pose.transformPosition(size / 2, size / 2, new org.joml.Vector2f());
         paint(context, entity.value(), scale, entity.yaw(), entity.pitch(), entity.fullBright(),
                 entity.useEntityRotation(), 1, Math.round(center.x - size * scale / 2),
-                Math.round(center.y - size * scale / 2), (float) Math.atan2(pose.m01(), pose.m00()));
+                Math.round(center.y - size * scale / 2), (float) Math.atan2(pose.m01(), pose.m00()) + roll);
         *///?}
     }
 
@@ -57,7 +61,11 @@ final class EntityPainter {
         if (entity == null || entity.isRemoved()) return;
 
         int size = RenderElementMeasurer.scaledIconSize(iconScale, sectionScale);
-        float extent = Math.max(entity.getWidth(), entity.getHeight());
+        // Block displays have a zero-sized hitbox. Their model occupies a unit cube,
+        // centered by BlockPainter; use its diagonal to fit the isometric view.
+        boolean blockDisplay = entity instanceof GuiBlockDisplayEntity;
+        float modelHeight = blockDisplay ? 0 : entity.getHeight();
+        float extent = blockDisplay ? (float) Math.sqrt(3) : Math.max(entity.getWidth(), modelHeight);
         if (!Float.isFinite(extent) || extent <= 0) return;
         float scale = size / extent;
 
@@ -81,9 +89,9 @@ final class EntityPainter {
             Quaternionf verticalRotation = new Quaternionf().rotateX(pitchRadians);
             matrices.translate(x + size / 2f, y + size / 2f, 50);
             matrices.scale(scale, scale, -scale);
-            matrices.translate(0, entity.getHeight() / 2f, 0);
+            matrices.translate(0, modelHeight / 2f, 0);
             matrices.multiply(new Quaternionf()
-                    .rotateZ((float) Math.PI)
+                    .rotateZ((float) Math.PI + screenRotation)
                     .mul(verticalRotation)
                     .rotateY(yawRadians));
             //? if <1.21.5 {
@@ -94,7 +102,7 @@ final class EntityPainter {
             dispatcher.setRotation(new Quaternionf(verticalRotation).conjugate().rotateY((float) Math.PI));
             dispatcher.setRenderShadows(false);
             float entityYaw = useEntityRotation ? originalYaw : 0;
-            int light = fullBright ? 0xF000F0 : dispatcher.getLight(entity, 1);
+            int light = light(entity, fullBright);
             //? if <1.21.2 {
             RenderSystem.runAsFancy(() -> dispatcher.render(
                     entity, 0, 0, 0, entityYaw, 1, matrices, context.getVertexConsumers(), light));
@@ -125,11 +133,11 @@ final class EntityPainter {
         state.onFire = false;
         // Lighting is read by the deferred entity renderer in 1.21.9+.
         //? if >=1.21.9 {
-        state.light = fullBright ? 0xF000F0 : dispatcher.getLight(entity, 1);
+        state.light = light(entity, fullBright);
         state.shadowPieces.clear();
         state.outlineColor = 0;
         //?} else {
-        ((GuiEntityLight) state).luahud$setGuiLight(fullBright ? 0xF000F0 : dispatcher.getLight(entity, 1));
+        ((GuiEntityLight) state).luahud$setGuiLight(light(entity, fullBright));
         state.hitbox = null;
         state.debugInfo = null;
         //?}
@@ -142,9 +150,15 @@ final class EntityPainter {
         int viewportWidth = context.getScaledWindowWidth();
         int viewportHeight = context.getScaledWindowHeight();
         context.addEntity(state, scale,
-                viewportTranslation(x, y, size, entity.getHeight(), scale, viewportWidth, viewportHeight),
+                viewportTranslation(x, y, size, modelHeight, scale, viewportWidth, viewportHeight),
                 rotation, vertical, 0, 0, viewportWidth, viewportHeight);
         *///?}
+    }
+
+    private static int light(Entity entity, boolean fullBright) {
+        if (fullBright) return 0xF000F0;
+        if (entity instanceof GuiBlockDisplayEntity icon) return icon.light;
+        return MinecraftClient.getInstance().getEntityRenderDispatcher().getLight(entity, 1);
     }
 
     static Entity renderEntity(Entity entity) {

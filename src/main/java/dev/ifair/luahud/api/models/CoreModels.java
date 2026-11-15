@@ -2,6 +2,8 @@ package dev.ifair.luahud.api.models;
 
 import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.ModelBuilder;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -19,7 +21,20 @@ public record CoreModels(
         ModelBuilder<AbstractHorseEntity> horse,
         ModelBuilder<ColorModel.Color> color
 ) {
-    public record BlockView(ClientWorld world, BlockPos pos) {}
+    public record BlockView(ClientWorld world, BlockPos pos, BlockState snapshot) {
+        public BlockView {
+            pos = pos == null ? null : pos.toImmutable();
+        }
+
+        public BlockView(ClientWorld world, BlockPos pos) {
+            this(world, pos, null);
+        }
+
+        public BlockState state() {
+            if (snapshot != null) return snapshot;
+            return world == null || pos == null ? Blocks.AIR.getDefaultState() : world.getBlockState(pos);
+        }
+    }
 
     public static CoreModels register(LuaApiRegistrar api) {
         ModelBuilder<StatusEffectInstance> statusEffect = StatusEffectModel.register(api);
@@ -27,7 +42,7 @@ public record CoreModels(
         ModelBuilder<AbstractHorseEntity> horse = HorseModel.register(api, entity);
         EntityModel.register(entity, statusEffect, horse);
 
-        ModelBuilder<BlockView> block = PlacedBlockModel.register(api);
+        ModelBuilder<BlockView> block = BlockModel.register(api);
 
         return new CoreModels(block, FluidModel.register(api), entity, ItemStackModel.register(api), statusEffect, horse, ColorModel.register(api));
     }

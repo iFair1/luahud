@@ -47,6 +47,7 @@ final class RenderPainter {
             case RenderElement.Item item -> paintItem(
                     context, textRenderer, item.value(), item.scale(), positioned.sectionScale(),
                     x, y - 1);
+            case RenderElement.Block block -> BlockPainter.paint(context, block, positioned.sectionScale(), x, y);
             case RenderElement.Entity entity -> EntityPainter.paint(
                     context, entity.value(), entity.scale(), entity.yaw(), entity.pitch(),
                     entity.fullBright(), entity.useEntityRotation(), positioned.sectionScale(),

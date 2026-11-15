@@ -77,7 +77,7 @@ class CoreApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"getTargetBlock, PlacedBlock", "getTargetEntity, Entity", "getTargetFluid, Fluid"})
+    @CsvSource({"getTargetBlock, Block", "getTargetEntity, Entity", "getTargetFluid, Fluid"})
     void facingTargetsAreFunctionsWithOptionalBlockDistances(String name, String model) throws Exception {
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("function lh.facing." + name + "(maxDistance, xray) end"));

@@ -41,7 +41,8 @@ final class CanvasPainter {
                             CanvasCompat.push(context, content.transform());
                             try {
                                 content(context, textRenderer, content.element());
-                                if (content.element() instanceof RenderElement.Entity
+                                if (content.element() instanceof RenderElement.Block
+                                        || content.element() instanceof RenderElement.Entity
                                         || content.element() instanceof RenderElement.Item
                                         || content.element() instanceof RenderElement.Stack) {
                                     CanvasCompat.finishModel(context);
@@ -73,6 +74,7 @@ final class CanvasPainter {
             case RenderElement.Text text -> context.drawText(textRenderer, text.value(), 0, 0, text.textColor(), text.shadow());
             case RenderElement.Item item -> item(context, textRenderer, item.value());
             case RenderElement.Stack stack -> item(context, textRenderer, stack.value());
+            case RenderElement.Block block -> BlockPainter.paintCanvas(context, block);
             case RenderElement.Entity entity -> EntityPainter.paintCanvas(context, entity);
             default -> throw new IllegalStateException("Unsupported canvas content");
         }

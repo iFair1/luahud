@@ -2,6 +2,7 @@ package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.CoreModels;
+import dev.ifair.luahud.api.models.BlockModel;
 import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
 import dev.ifair.luahud.render.CanvasTransform;
@@ -12,6 +13,7 @@ import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.SectionLayout;
 import dev.ifair.luahud.render.SectionState;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
@@ -73,6 +75,15 @@ public final class RenderModule {
         LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", color, false, false, false, false);
         LuaType<LuaTableValue> textureOptions = textureOptions(color);
         LuaType<LuaTableValue> stackOptions = optionsType("StackOptions", color, false, false, true, false);
+        LuaType<LuaTableValue> blockOptions = LuaType.inputTable("BlockOptions", fields -> {
+            optionsType("BlockBase", color, false, false, false, false).inputFields().values()
+                    .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
+            fields.optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
+                    .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
+                    .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
+                    .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true; false uses the block position or player position")
+                    .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false");
+        });
         LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", color, false, false, false, true);
 
         registerCanvas(api, color);
@@ -114,6 +125,16 @@ public final class RenderModule {
         LuaParameter<LuaTableValue> itemOpts = drawItem.optionalParameter("options", iconOptions, "Rendering options");
         drawItem.call(arguments -> {
             drawItem(arguments.get(itemId), arguments.get(itemOpts));
+            return null;
+        });
+
+        FunctionBuilder<Void> drawBlock = api.root().function(
+                "drawBlock", LuaType.nil(), "Draw a block model by namespaced ID or Block model, preserving its block state.");
+        LuaParameter<Object> blockId = drawBlock.parameter(
+                "block", LuaType.union(RegistryIds.BLOCK, models.block().inputType()), "Namespaced block ID or Block model");
+        LuaParameter<LuaTableValue> blockOpts = drawBlock.optionalParameter("options", blockOptions, "Rendering options");
+        drawBlock.call(arguments -> {
+            drawBlock(arguments.get(blockId), arguments.get(blockOpts));
             return null;
         });
 
@@ -290,7 +311,7 @@ public final class RenderModule {
                         .optional("textScale", LuaType.number(),
                                 "Default text scale relative to the section; defaults to 1")
                         .optional("iconScale", LuaType.number(),
-                                "Default item, stack, entity, and texture scale relative to the section")
+                                "Default item, stack, block, entity, and texture scale relative to the section")
                         .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
                         .optional("rowSpacing", LuaType.integer(),
@@ -423,6 +444,28 @@ public final class RenderModule {
                 offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
     }
 
+    private static void drawBlock(Object reference, LuaTableValue options) {
+        options = LuaTableValue.orEmpty(options);
+        prepareDraw(options);
+        BlockState state;
+        if (reference instanceof CoreModels.BlockView block) {
+            state = block.state();
+        } else {
+            String id = (String) reference;
+            Identifier identifier = Identifier.tryParse(id);
+            if (identifier == null) throw new IllegalArgumentException("Invalid block ID: " + id);
+            if (!Registries.BLOCK.containsId(identifier)) throw new IllegalArgumentException("Block not found: " + id);
+            state = Registries.BLOCK.get(identifier).getDefaultState();
+        }
+        CoreModels.BlockView block = reference instanceof CoreModels.BlockView value ? value : null;
+        double progress = block != null && options.bool("showBreakOverlay", false)
+                ? BlockModel.breakProgress(block, MinecraftClient.getInstance()) : 0;
+        RenderBuffer.addBlock(state, iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
+                angle(options, "roll"), options.bool("fullBright", true), block == null ? null : block.pos(),
+                breakStage(progress), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
+                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
+    }
+
     static Identifier itemIdentifier(String id, Predicate<Identifier> itemExists) {
         Identifier identifier = Identifier.tryParse(id);
         if (identifier == null) {
@@ -507,8 +550,16 @@ public final class RenderModule {
         return RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.iconScale());
     }
 
+    public static int breakStage(double progress) {
+        return !Double.isFinite(progress) || progress <= 0 ? -1 : Math.min(9, (int) (progress * 10));
+    }
+
     static float angle(LuaTableValue options, String key) {
-        double requested = LuaTableValue.orEmpty(options).number(key, 0);
+        return angle(options, key, 0);
+    }
+
+    private static float angle(LuaTableValue options, String key, double fallback) {
+        double requested = LuaTableValue.orEmpty(options).number(key, fallback);
         if (!Double.isFinite(requested)) throw new IllegalArgumentException("Angle must be finite");
         return (float) (requested % 360);
     }

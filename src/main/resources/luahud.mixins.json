@@ -12,6 +12,8 @@
         "PlayerItemDropMixin",
         "SoundManagerMixin",
         "ClientWorldSoundMixin",
+        "GuiBlockDisplayRendererMixin",
+        ${block_mixins}
         ${canvas_mixins}
         ${entity_lighting_mixins}
         "WorldRendererMixin"

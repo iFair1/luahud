@@ -91,6 +91,8 @@ tasks.register('generateApiDocs', JavaExec) {
 }
 
 processResources {
+    def blockMixins = stonecutter.eval(stonecutter.current.version, '>=1.21.2') ? '"GuiBlockDisplayStateMixin",' : ''
+    inputs.property 'block_mixins', blockMixins
     def entityLightingMixins = (stonecutter.eval(stonecutter.current.version, '>=1.21.6') && stonecutter.eval(stonecutter.current.version, '<1.21.9'))
             ? '"EntityRenderStateMixin", "EntityGuiLightingMixin",' : ''
     def canvasMixins = stonecutter.eval(stonecutter.current.version, '>=1.21.6')
@@ -100,7 +102,7 @@ processResources {
     inputs.property 'canvas_mixins', canvasMixins
     inputs.property 'entity_lighting_mixins', entityLightingMixins
     filesMatching('luahud.mixins.json') {
-        expand 'entity_lighting_mixins': entityLightingMixins, 'canvas_mixins': canvasMixins
+        expand 'entity_lighting_mixins': entityLightingMixins, 'canvas_mixins': canvasMixins, 'block_mixins': blockMixins
     }
 
 	def version = project.version
