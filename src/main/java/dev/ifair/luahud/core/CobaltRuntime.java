@@ -297,7 +297,7 @@ public final class CobaltRuntime {
             } catch (LuaError error) {
                 throw error;
             } catch (Throwable error) {
-                throw LuaValueConverter.providerError(path, definition.providerId(), error);
+                throw LuaValueConverter.providerError(path, error);
             }
         });
     }

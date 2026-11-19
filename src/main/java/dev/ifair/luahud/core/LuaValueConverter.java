@@ -40,12 +40,13 @@ final class LuaValueConverter {
             return toLua(supplier.get(), type, path, provider);
         }
         catch (LuaError error) { throw error; }
-        catch (Throwable error) { throw providerError(path, provider, error); }
+        catch (Throwable error) { throw providerError(path, error); }
     }
 
-    static LuaError providerError(String path, String provider, Throwable error) {
+    static LuaError providerError(String path, Throwable error) {
         String detail = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-        return new LuaError("Lua API provider '" + provider + "' failed at " + path + ": " + detail);
+
+        return new LuaError("Error at " + path + ": " + detail);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -107,7 +108,7 @@ final class LuaValueConverter {
                 Object instance = model.isMutableTable() ? modelFromLua(table, model.inputType()) : object.get();
                 Object value = instance == null ? null : field.accessor().apply(instance);
                 return toLua(value, field.type(), path + "." + field.name(), provider);
-            } catch (Throwable error) { throw providerError(path + "." + field.name(), provider, error); }
+            } catch (Throwable error) { throw providerError(path + "." + field.name(), error); }
         }));
         table.setMetatable(state, metatable);
         return table;
