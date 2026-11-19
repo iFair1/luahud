@@ -103,6 +103,25 @@ class CoreApiTest {
         assertTrue(stub.contains("function lh.keys.getKeybind(id) end"));
     }
 
+    @Test
+    void stubSuggestsPhysicalKeysForFunctionsModelsAndEvents() {
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@alias KeyId\n"));
+        assertTrue(stub.contains("---| \"key.keyboard.x\""));
+        assertTrue(stub.contains("---| \"key.mouse.left\""));
+        assertTrue(stub.contains("---| \"key.keyboard.unknown\""));
+        assertTrue(stub.contains("---@field key KeyId"));
+        assertTrue(stub.contains("---@field defaultKey KeyId"));
+        for (String function : new String[]{"isDown", "getKeyName"}) {
+            int end = stub.indexOf("function lh.keys." + function + "(key) end");
+            assertTrue(end >= 0);
+            int start = stub.lastIndexOf("\n\n", end);
+            assertTrue(stub.substring(start + 2, end).contains("---@param key KeyId"));
+        }
+        assertTrue(stub.contains("fun(event: \"key-press\", callback: fun(event: KeyId))"));
+        assertTrue(stub.contains("fun(event: \"key-release\", callback: fun(event: KeyId))"));
+    }
+
     private static Language language(String greeting) {
         return new Language() {
             @Override public String get(String key, String fallback) {

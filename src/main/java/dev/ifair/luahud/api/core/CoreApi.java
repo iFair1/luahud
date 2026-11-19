@@ -4,11 +4,7 @@ import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.BuiltinModels;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.ModelBuilder;
-import dev.ifair.luahud.api.models.CoreModels;
-import dev.ifair.luahud.api.models.DamageModel;
-import dev.ifair.luahud.api.models.DeathModel;
-import dev.ifair.luahud.api.models.ErrorModel;
-import dev.ifair.luahud.api.models.ProfileModel;
+import dev.ifair.luahud.api.models.*;
 import dev.ifair.luahud.api.modules.*;
 import net.minecraft.client.MinecraftClient;
 import dev.ifair.luahud.core.DamageEvent;
@@ -55,10 +51,10 @@ public final class CoreApi {
                 "Runs when a profile or profiles are loaded or reloaded.");
         api.event("tick", "Runs at the end of each client tick.");
         api.event("render", "Runs before each HUD frame is drawn.");
-        api.event("key-press", LuaType.string(),
+        api.event("key-press", RegistryIds.KEY,
                 "Runs when a key is pressed.");
-        api.event("key-release", LuaType.string(),
-                " Runs when a key is released.");
+        api.event("key-release", RegistryIds.KEY,
+                "Runs when a key is released.");
         api.event("item-pickup", models.itemStack().type(),
                 "Runs when the local player picks up an item.");
         api.event("item-drop", models.itemStack().type(),

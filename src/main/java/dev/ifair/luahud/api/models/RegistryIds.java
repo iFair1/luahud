@@ -1,12 +1,15 @@
 package dev.ifair.luahud.api.models;
 
 import dev.ifair.luahud.api.LuaType;
+import dev.ifair.luahud.mixin.InputKeyAccessor;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.registry.BuiltinRegistries;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /** Registry-backed ID annotations. Registry contents are read when the stub is generated. */
 public final class RegistryIds {
@@ -22,6 +25,11 @@ public final class RegistryIds {
             () -> Registries.STATUS_EFFECT.getIds().stream().map(Object::toString).toList());
 
     public static final LuaType<String> ENCHANTMENT = LuaType.stringAlias("EnchantmentId", "Namespaced enchantment registry ID. Available IDs depend on the loaded world and its data packs.", RegistryIds::enchantmentIds);
+
+    // This is not actually a "Registry" ID, but i couldnt find a better place
+    public static final LuaType<String> KEY = LuaType.stringAlias("KeyId", "Minecraft input ID, such as key.keyboard.k or key.mouse.left",
+            () -> Stream.concat(Stream.of(InputUtil.UNKNOWN_KEY.getTranslationKey()),
+                    InputKeyAccessor.luahud$getKeysById().keySet().stream()).toList());
 
     private static List<String> enchantmentIds() {
         MinecraftClient client = MinecraftClient.getInstance();

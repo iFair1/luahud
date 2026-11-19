@@ -17,9 +17,9 @@ public final class KeybindModel {
         var model = api.model("Keybind", KeyBinding.class);
         model.field("id", ID, "Registered keybind ID", KeybindModel::id);
         model.string("name", "Localized action name", binding -> Text.translatable(id(binding)).getString());
-        model.string("key", "Assigned input ID, or key.keyboard.unknown when unbound", KeyBinding::getBoundKeyTranslationKey);
+        model.field("key", RegistryIds.KEY, "Assigned input ID, or key.keyboard.unknown when unbound", KeyBinding::getBoundKeyTranslationKey);
         model.string("keyName", "Assigned input label as shown in Controls", binding -> binding.getBoundKeyLocalizedText().getString());
-        model.string("defaultKey", "Default input ID, or key.keyboard.unknown when unbound",
+        model.field("defaultKey", RegistryIds.KEY, "Default input ID, or key.keyboard.unknown when unbound",
                 binding -> binding.getDefaultKey().getTranslationKey());
         model.bool("isDefault", "Whether the current assignment equals the default", KeyBinding::isDefault);
         model.string("categoryId", "Minecraft category ID or legacy category translation key", KeybindModel::categoryId);
