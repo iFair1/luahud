@@ -30,6 +30,7 @@ public final class Engine {
     private boolean worldActive;
     private boolean reloadPending = true;
     private final FileWatcher fileWatcher = new FileWatcher();
+    final KeyInputEvents keyInputEvents = new KeyInputEvents();
     private CobaltRuntime runtime;
     private final Map<String, Boolean> knownProfiles = new LinkedHashMap<>();
     private final List<Profile> loadedProfiles = new ArrayList<>();
@@ -153,6 +154,7 @@ public final class Engine {
     /** Updates the world lifecycle even when no Lua runtime is ready yet. */
     public void checkForUpdates() {
         if (!inWorld.getAsBoolean()) {
+            keyInputEvents.clear();
             ErrorManager.drainEvents();
             if (worldActive || runtime != null) {
                 runtime = null;
@@ -180,6 +182,7 @@ public final class Engine {
         for (ErrorEntry error : ErrorManager.drainEvents()) {
             if (isReady()) runtime.fireEvent("error", error);
         }
+        keyInputEvents.dispatch(this::fireEvent);
     }
 
     public boolean isReady() { return inWorld.getAsBoolean() && runtime != null && runtime.isReady(); }

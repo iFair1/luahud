@@ -54,6 +54,10 @@ public final class CoreApi {
                 "Runs when a profile or profiles are loaded or reloaded.");
         api.event("tick", "Runs at the end of each client tick.");
         api.event("render", "Runs before each HUD frame is drawn.");
+        api.event("key-press", LuaType.string(),
+                "Runs when a key is pressed.");
+        api.event("key-release", LuaType.string(),
+                " Runs when a key is released.");
         api.event("item-pickup", models.itemStack().type(),
                 "Runs when the local player picks up an item.");
         api.event("item-drop", models.itemStack().type(),

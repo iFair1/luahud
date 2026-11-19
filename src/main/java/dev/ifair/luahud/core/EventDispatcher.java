@@ -2,12 +2,27 @@ package dev.ifair.luahud.core;
 
 import dev.ifair.luahud.api.EventType;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 
 /** Java-side dispatch adapter. Use the public api.Events facade from addons. */
 public final class EventDispatcher {
     private static volatile Engine engine;
     private EventDispatcher() {}
     public static void attach(Engine value) { engine = value; }
+
+    public static void recordKeyInput(long window, InputUtil.Key key, int action) {
+        Engine target = engine;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (target != null && target.isReady() && window == client.getWindow().getHandle()
+                && client.isWindowFocused() && !key.equals(InputUtil.UNKNOWN_KEY)) {
+            target.keyInputEvents.record(key.getTranslationKey(), action);
+        }
+    }
+
+    public static void releaseKeysOnFocusLoss() {
+        Engine target = engine;
+        if (target != null) target.keyInputEvents.releaseAll();
+    }
 
     public static void fireEvent(String eventName) { fireEvent(eventName, null); }
 
