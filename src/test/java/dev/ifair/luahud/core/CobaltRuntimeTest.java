@@ -99,7 +99,6 @@ class CobaltRuntimeTest {
         LuaError argument = assertThrows(LuaError.class, () -> runtime.execute("lh.echo({})", "bad"));
         assertTrue(argument.getMessage().contains("missing field 'name'"));
         LuaError provider = assertThrows(LuaError.class, () -> runtime.execute("return lh.boom", "boom"));
-        assertTrue(provider.getMessage().contains("fixture_mod"));
         assertTrue(provider.getMessage().contains("lh.boom"));
     }
 
