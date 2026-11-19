@@ -1,8 +1,6 @@
 lh.on("reload", function()
     lh.section({
         backgroundColor = 0,
-        rowHeight = "auto",
-        offsetX = 0,
     })
 
     lh.drawTexture("luahud:icon.png", { scale = 10, newLine = true })
