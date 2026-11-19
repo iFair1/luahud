@@ -114,9 +114,20 @@ class RenderQueueTest {
             queue.endInvocation();
         }
         assertTrue(queue.sections().isEmpty());
+        Object owner = new Object();
+        queue.beginInvocation(owner);
+        draw(queue, "untimed");
         queue.beginSection(LAYOUT, "timed", 1.0);
+        draw(queue, "timed");
+        queue.endInvocation();
         queue.clear();
         assertTrue(queue.sections().isEmpty());
+
+        queue.beginInvocation(owner);
+        draw(queue, "new");
+        queue.endInvocation();
+        assertEquals(1, queue.sections().size());
+        assertEquals("new", text(queue, 0));
     }
 
     @Test void nestedInvocationsRestoreTheOuterSection() {

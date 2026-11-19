@@ -7,10 +7,10 @@ import dev.ifair.luahud.gui.GuiUtils;
 import dev.ifair.luahud.gui.LuaHUDErrorsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;
 import dev.ifair.luahud.gui.components.HeaderWidget;
+import dev.ifair.luahud.render.RenderBuffer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
 
 import static com.mojang.brigadier.arguments.LongArgumentType.getLong;
 import static com.mojang.brigadier.arguments.LongArgumentType.longArg;
@@ -41,6 +41,11 @@ public final class LuaHUDCommands {
                                                 getLong(context, "entry")))))
                         .then(literal("reload")
                                 .executes(context -> reload(context.getSource(), engine)))
+                        .then(literal("clear")
+                                .executes(context -> {
+                                    RenderBuffer.clear();
+                                    return 1;
+                                }))
                         .then(literal("help")
                                 .executes(context -> GuiUtils.openInBrowser(HeaderWidget.DOCS_URL)))
                         .then(literal("report")

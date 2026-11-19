@@ -21,6 +21,11 @@ class LuaHUDCommandsTest {
     }
 
     @Test
+    void clearRunsWithoutALoadedEngine() throws CommandSyntaxException {
+        assertEquals(1, dispatcher.execute("luahud clear", null));
+    }
+
+    @Test
     void systemReportPreservesQuotedPhaseAndMessageWithSpaces() throws Exception {
         assertEquals(1, dispatcher.execute("luahud report system \"command test\" Test system error", null));
 
