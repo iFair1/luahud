@@ -51,36 +51,25 @@ public final class CoreApi {
         OptionsModule.register(api, client == null ? () -> null : () -> client.options);
         var profile = ProfileModel.register(api);
         api.event("reload", LuaType.list(profile.type()),
-                "Reports the profiles loaded by this reload, including first world entry.");
+                "Runs when a profile or profiles are loaded or reloaded.");
         api.event("tick", "Runs at the end of each client tick.");
-        api.event("render", "Runs immediately before each HUD frame is painted.");
+        api.event("render", "Runs before each HUD frame is drawn.");
         api.event("item-pickup", models.itemStack().type(),
-                "Reports a server-confirmed ground item pickup by the local player. "
-                        + "The ItemStack contains the picked-up count and preserves the item's components.");
+                "Runs when the local player picks up an item.");
         api.event("item-drop", models.itemStack().type(),
-                "Reports a client-observed item drop by the local player, including inventory drops. "
-                        + "The ItemStack contains the positive dropped count and preserves the item's components; "
-                        + "server acceptance is not confirmed.");
+                "Runs when the local player drops an item.");
         var damage = DamageModel.register(api, models);
         api.event("damage", damage.type(),
-                "Reports local-player damage with observed health loss including absorption. Nearby updates are combined using the latest damage source; "
-                        + "unmatched health loss uses minecraft:generic. Notification matching waits up to two client ticks.");
+                "Runs when the local player takes damage.");
         api.event("attack", damage.type(),
-                "Reports server-observed damage dealt by the local player, including projectiles. "
-                        + "Uses the Damage model with victim and observed health/absorption loss, matched over two client ticks. "
-                        + "Nearby hits on each victim are combined using the latest source; unavailable loss is 0.");
+                "Runs when the local player deals damage, including with projectiles.");
         api.event("kill", death.type(),
-                "Reports a tracked living entity death whose latest client-observed damage source names the local player as attacker. "
-                        + "Uses the Death model with victim; message is generated from the observed source. "
-                        + "Limited to entities and damage sources visible to the client; this is not the server kill-credit statistic.");
+                "Runs when the client detects a living entity killed by the local player.");
         api.event("death", death.type(),
-                "Reports the server's local-player death notification with position, dimension, death message and available damage source. "
-                        + "Also runs when the death screen is disabled (immediate respawn).");
+                "Runs when the local player dies.");
         var error = ErrorModel.register(api);
         api.event("error", error.type(),
-                "Reports each recorded error occurrence on the next client lifecycle tick, after profiles load. "
-                        + "Repeated errors keep their ID and increment count; isNew is true only for the first occurrence. "
-                        + "Errors raised by error handlers are recorded without producing another error event.");
+                "Runs when an error is recorded.");
         registry.addEventFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);
