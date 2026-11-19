@@ -24,6 +24,11 @@ public final class EventDispatcher {
         if (target != null) target.keyInputEvents.releaseAll();
     }
 
+    public static boolean isKeyDown(String key) {
+        Engine target = engine;
+        return target != null && target.keyInputEvents.isDown(key);
+    }
+
     public static void fireEvent(String eventName) { fireEvent(eventName, null); }
 
     public static void fireEvent(String eventName, Object payload) {

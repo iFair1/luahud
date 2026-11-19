@@ -48,6 +48,7 @@ public final class CoreApi {
         FunctionsModule.register(api, client, models);
         ChatModule.register(api, client);
         DisplayModule.register(api, client);
+        KeysModule.register(api);
         OptionsModule.register(api, client == null ? () -> null : () -> client.options);
         var profile = ProfileModel.register(api);
         api.event("reload", LuaType.list(profile.type()),

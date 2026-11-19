@@ -15,6 +15,10 @@ final class KeyInputEvents {
     private final Set<String> down = new LinkedHashSet<>();
     private final Deque<Transition> pending = new ArrayDeque<>();
 
+    boolean isDown(String key) {
+        return down.contains(key);
+    }
+
     void record(String key, int action) {
         if (action == GLFW.GLFW_PRESS && down.add(key)) {
             pending.addLast(new Transition("key-press", key));

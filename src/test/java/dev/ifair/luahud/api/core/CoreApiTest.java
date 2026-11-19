@@ -4,6 +4,8 @@ import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.core.CobaltRuntime;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.util.Language;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.lwjgl.glfw.GLFW;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,6 +64,43 @@ class CoreApiTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.getTranslation()", "missing-key"));
         assertThrows(LuaError.class, () -> runtime.execute("lh.getTranslation({})", "invalid-key"));
         assertTrue(StubGenerator.generate(registry).contains("function lh.getTranslation(key) end"));
+    }
+
+    @Test
+    void keybindLookupAndStubIncludeRegisteredActions() throws Exception {
+        String id = "key.luahud.test";
+        KeyBinding binding = new KeyBinding(id, InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT,
+                //? if <1.21.9 {
+                KeyBinding.INVENTORY_CATEGORY
+                //?} else {
+                /*KeyBinding.Category.INVENTORY
+                *///?}
+        );
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                local binding = assert(lh.keys.getKeybind("key.luahud.test"))
+                assert(binding.id == "key.luahud.test" and binding.name == lh.getTranslation(binding.id))
+                assert(binding.key == "key.mouse.left" and binding.defaultKey == binding.key and binding.isDefault)
+                assert(binding.keyName == lh.keys.getKeyName(binding.key))
+                assert(#binding.categoryId > 0 and #binding.categoryName > 0)
+                assert(lh.keys.getKeybind("key.luahud.missing") == nil)
+                assert(lh.keys.getKeyName("key.keyboard") == nil)
+                assert(not lh.keys.isDown(binding.key))
+                """, "keybind");
+
+        binding.setBoundKey(InputUtil.UNKNOWN_KEY);
+        runtime.execute("""
+                local binding = assert(lh.keys.getKeybind("key.luahud.test"))
+                assert(binding.key == "key.keyboard.unknown")
+                assert(binding.defaultKey == "key.mouse.left" and not binding.isDefault)
+                """, "unbound-keybind");
+
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@alias KeybindId"));
+        assertTrue(stub.contains("---| \"key.luahud.test\""));
+        assertTrue(stub.contains("---@param id KeybindId"));
+        assertTrue(stub.contains("function lh.keys.getKeybind(id) end"));
     }
 
     private static Language language(String greeting) {

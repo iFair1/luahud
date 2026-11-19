@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
 import static org.lwjgl.glfw.GLFW.GLFW_RELEASE;
 import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
@@ -33,7 +35,10 @@ class KeyInputEventsTest {
         events.record(KEY, GLFW_PRESS);
         events.record(KEY, GLFW_REPEAT);
         events.record(BUTTON, GLFW_PRESS);
+        assertTrue(events.isDown(KEY));
+        assertTrue(events.isDown(BUTTON));
         events.record(KEY, GLFW_RELEASE);
+        assertFalse(events.isDown(KEY));
         events.record(BUTTON, GLFW_RELEASE);
         events.dispatch(runtime::fireEvent);
 
@@ -50,6 +55,8 @@ class KeyInputEventsTest {
         received.clear();
 
         events.releaseAll();
+        assertFalse(events.isDown(KEY));
+        assertFalse(events.isDown(BUTTON));
         events.releaseAll();
         events.record(KEY, GLFW_RELEASE);
         events.record(KEY, GLFW_PRESS);
