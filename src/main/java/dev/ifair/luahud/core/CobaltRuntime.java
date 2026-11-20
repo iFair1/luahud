@@ -4,6 +4,7 @@ import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.VanillaHudElement;
 import dev.ifair.luahud.error.ErrorManager;
 import org.squiddev.cobalt.*;
 import org.squiddev.cobalt.compiler.LoadState;
@@ -37,6 +38,7 @@ public final class CobaltRuntime {
     private final Map<String, List<Callback>> listeners = new HashMap<>();
     private final List<Timer> timers = new ArrayList<>();
     private final Map<String, Object> loadOwners = new HashMap<>();
+    private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
     private LuaState state;
     private LuaValueConverter converter;
     private String currentProfile;
@@ -73,6 +75,7 @@ public final class CobaltRuntime {
 
     public void start(Path scriptsDirectory) throws LuaError {
         listeners.clear(); timers.clear(); loadOwners.clear();
+        hudHideRequests.clear();
         RenderBuffer.clear();
         RenderModule.resetSection();
         state = new LuaState();
@@ -109,6 +112,7 @@ public final class CobaltRuntime {
                 throwIfTimedOut();
                 return result;
             } catch (LuaError error) {
+                clearHudHideRequests(profile);
                 if (watchdogTimedOut) removeProfileRegistrations(profile);
                 throw error;
             } finally {
@@ -219,7 +223,25 @@ public final class CobaltRuntime {
         return new LuaError("Lua execution exceeded " + timeoutMs + " ms and was stopped");
     }
 
+    boolean isHudElementHidden(VanillaHudElement element) {
+        return !hudHideRequests.getOrDefault(element, Set.of()).isEmpty();
+    }
+
+    private void setHudElementHidden(VanillaHudElement element, boolean hidden) {
+        if (hidden) {
+            hudHideRequests.computeIfAbsent(element, ignored -> new HashSet<>()).add(currentProfile);
+        } else {
+            Set<String> profiles = hudHideRequests.get(element);
+            if (profiles != null) profiles.remove(currentProfile);
+        }
+    }
+
+    private void clearHudHideRequests(String profile) {
+        hudHideRequests.values().forEach(profiles -> profiles.remove(profile));
+    }
+
     void unloadProfile(String profile) {
+        clearHudHideRequests(profile);
         Object owner = loadOwners.remove(profile);
         if (owner != null) RenderBuffer.removeOwner(owner);
         listeners.values().forEach(callbacks -> callbacks.stream()
@@ -290,6 +312,10 @@ public final class CobaltRuntime {
                     LuaParameter<?> parameter = definition.parameters().get(i);
                     try { converted.add(converter.fromLua(args.arg(i + 1), parameter.type())); }
                     catch (LuaError error) { throw new LuaError("bad argument #" + (i + 1) + " ('" + parameter.name() + "'): " + error.getMessage()); }
+                }
+                if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
+                    setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
+                    return Constants.NIL;
                 }
                 LuaArguments arguments = new Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);

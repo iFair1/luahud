@@ -10,6 +10,7 @@ import dev.ifair.luahud.config.FileWatcher;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.VanillaHudElement;
 import net.minecraft.client.MinecraftClient;
 
 import java.io.InputStream;
@@ -186,6 +187,10 @@ public final class Engine {
     }
 
     public boolean isReady() { return inWorld.getAsBoolean() && runtime != null && runtime.isReady(); }
+    boolean isHudElementHidden(VanillaHudElement element) {
+        return isReady() && runtime.isHudElementHidden(element);
+    }
+
     public void fireEvent(String event) { fireEvent(event, null); }
     public void fireEvent(String event, Object payload) {
         if (registry != null) registry.validateEvent(registry.event(event), payload);

@@ -1,6 +1,7 @@
 package dev.ifair.luahud.core;
 
 import dev.ifair.luahud.api.EventType;
+import dev.ifair.luahud.render.VanillaHudElement;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
 
@@ -27,6 +28,11 @@ public final class EventDispatcher {
     public static boolean isKeyDown(String key) {
         Engine target = engine;
         return target != null && target.keyInputEvents.isDown(key);
+    }
+
+    public static boolean isHudElementHidden(VanillaHudElement element) {
+        Engine target = engine;
+        return target != null && target.isHudElementHidden(element);
     }
 
     public static void fireEvent(String eventName) { fireEvent(eventName, null); }

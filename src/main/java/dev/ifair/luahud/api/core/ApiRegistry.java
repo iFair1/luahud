@@ -3,6 +3,7 @@ package dev.ifair.luahud.api.core;
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.render.VanillaHudElement;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 
@@ -13,7 +14,7 @@ import java.util.function.Supplier;
 /** Engine-neutral, frozen definition of the complete {@code lh} API. */
 public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
-    public enum SpecialFunction { NONE, EVENT, INTERVAL }
+    public enum SpecialFunction { NONE, EVENT, INTERVAL, SET_HUD_HIDDEN }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
         String name(); String providerId(); LuaDoc doc();
@@ -106,6 +107,19 @@ public final class ApiRegistry {
         param(interval, "number", LuaType.integer(), "Number of event occurrences between callbacks");
         param(interval, "event", LuaType.string(), "Registered event name, such as tick or render");
         param(interval, "callback", LuaType.function(), "Callback receives the registered event payload, if any");
+    }
+
+    void addHudFunctions() {
+        NamespaceNode display = (NamespaceNode) root.children.get("display");
+        FunctionNode setHidden = new FunctionNode("setHidden", "luahud",
+                LuaDoc.of("Control whether this profile hides a vanilla HUD element. The element stays hidden "
+                        + "while any active profile hides it. Vanilla HUD spacing is preserved."),
+                LuaType.nil(), SpecialFunction.SET_HUD_HIDDEN);
+        leaf(display, setHidden, "lh.display.setHidden");
+        param(setHidden, "element", LuaType.stringAlias("VanillaHudElement",
+                "Vanilla HUD element that can be hidden individually.", VanillaHudElement::ids),
+                "Element to hide or restore. The experience bar and level number are separate elements");
+        param(setHidden, "hidden", LuaType.bool(), "Whether this profile wants the element hidden");
     }
 
     public void freeze() {

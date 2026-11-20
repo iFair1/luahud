@@ -22,6 +22,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+//? if >=1.21.6 {
+/*import dev.ifair.luahud.render.VanillaHudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.util.Identifier;
+*///?}
 
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -58,6 +63,16 @@ public class LuaHUD implements ClientModInitializer {
 		Engine engine = new Engine(api);
 		EventDispatcher.attach(engine);
 		engine.init();
+
+		//? if >=1.21.6 {
+		/*for (VanillaHudElement element : VanillaHudElement.values()) {
+			// XP progress shares Fabric's info-bar layer with mount jump and the locator bar.
+			if (element == VanillaHudElement.EXPERIENCE_BAR) continue;
+			HudElementRegistry.replaceElement(Identifier.ofVanilla(element.id()), original -> (context, ticks) -> {
+				if (!EventDispatcher.isHudElementHidden(element)) original.render(context, ticks);
+			});
+		}
+		*///?}
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES)
                 .registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
                     @Override public net.minecraft.util.Identifier getFabricId() {
