@@ -9,7 +9,6 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -29,8 +28,6 @@ public final class LuaHUDErrorsScreen extends Screen {
 
     @Nullable
     private final Screen parent;
-    @Nullable
-    private final Long requestedErrorId;
     private ErrorListWidget.Filter filter = ErrorListWidget.Filter.ALL;
     private String query = "";
     @Nullable
@@ -47,7 +44,6 @@ public final class LuaHUDErrorsScreen extends Screen {
     public LuaHUDErrorsScreen(@Nullable Screen parent, @Nullable Long selectedErrorId) {
         super(Text.literal("LuaHUD Errors"));
         this.parent = parent;
-        this.requestedErrorId = selectedErrorId;
         this.selectedErrorId = selectedErrorId;
     }
 
@@ -89,7 +85,6 @@ public final class LuaHUDErrorsScreen extends Screen {
                 browserHeight,
                 errors,
                 initialSelection,
-                this.requestedErrorId != null,
                 this::selectError
         ));
         this.errorBrowser.setFilter(this.filter, this.query);
@@ -135,22 +130,6 @@ public final class LuaHUDErrorsScreen extends Screen {
         int errorCount = ErrorManager.snapshot().size();
         String status = errorCount == 1 ? "1 error" : errorCount + " errors";
         context.drawCenteredTextWithShadow(this.textRenderer, status, this.width / 2, 27, 0xFFAAAAAA);
-    }
-
-    @Override
-    //? if <1.21.9 {
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-    //?} else {
-    /*public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
-        int keyCode = input.key();
-    *///?}
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.errorBrowser != null
-                && this.errorBrowser.backToMobileList()) return true;
-        //? if <1.21.9 {
-        return super.keyPressed(keyCode, scanCode, modifiers);
-        //?} else {
-        /*return super.keyPressed(input);
-        *///?}
     }
 
     @Override

@@ -22,15 +22,12 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 final class ErrorListWidget extends ClickableWidget {
-    // when enabled, it switches to single-pane layout if the screen width is low
-    private static final boolean ENABLE_COMPACT_LAYOUT = false;
     enum Filter {
         ALL,
         PROFILES,
         SYSTEM
     }
 
-    private static final int MOBILE_BREAKPOINT = 560;
     private static final int PANEL_GAP = 8;
     private static final int ROW_HEIGHT = 36;
     private static final int ROW_GAP = 1;
@@ -47,7 +44,6 @@ final class ErrorListWidget extends ClickableWidget {
     private List<ErrorEntry> filteredErrors = List.of();
     @Nullable
     private Long selectedErrorId;
-    private boolean mobileDetailVisible;
     private double listScroll;
     private double detailScroll;
     private int listContentsHeight;
@@ -61,17 +57,12 @@ final class ErrorListWidget extends ClickableWidget {
             int height,
             List<ErrorEntry> errors,
             @Nullable Long selectedErrorId,
-            boolean openedFromNotification,
             Consumer<Long> selectionListener
     ) {
         super(x, y, width, height, Text.literal("LuaHUD errors"));
         this.textRenderer = client.textRenderer;
         this.allErrors = List.copyOf(errors);
         this.selectedErrorId = selectedErrorId;
-        this.mobileDetailVisible = ENABLE_COMPACT_LAYOUT
-                && openedFromNotification
-                && selectedErrorId != null
-                && width < MOBILE_BREAKPOINT;
         this.selectionListener = selectionListener;
         this.rebuildFilteredErrors();
     }
@@ -90,17 +81,6 @@ final class ErrorListWidget extends ClickableWidget {
         return this.selectedErrorId;
     }
 
-    boolean isMobileDetailVisible() {
-        return usesCompactLayout() && this.mobileDetailVisible;
-    }
-
-    boolean backToMobileList() {
-        if (!isMobileDetailVisible()) return false;
-        this.mobileDetailVisible = false;
-        this.detailScroll = 0;
-        return true;
-    }
-
     @Override
     protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
         if (this.filteredErrors.isEmpty()) {
@@ -108,19 +88,10 @@ final class ErrorListWidget extends ClickableWidget {
             return;
         }
 
-        if (usesCompactLayout()) {
-            if (this.mobileDetailVisible && currentSelection() != null) {
-                renderMobileDetail(context, mouseX, mouseY);
-            } else {
-                renderList(context, getX(), getY(), getWidth(), getHeight(), mouseX, mouseY);
-            }
-            return;
-        }
-
         int listWidth = listWidth();
         renderList(context, getX(), getY(), listWidth, getHeight(), mouseX, mouseY);
         renderDetail(context, getX() + listWidth + PANEL_GAP, getY(),
-                getWidth() - listWidth - PANEL_GAP, getHeight(), mouseX, mouseY, false);
+                getWidth() - listWidth - PANEL_GAP, getHeight());
     }
 
     @Override
@@ -131,32 +102,17 @@ final class ErrorListWidget extends ClickableWidget {
         double mouseX = click.x();
         double mouseY = click.y();
     *///?}
-        if (isMobileDetailVisible()) {
-            if (mouseY < getY() + 27) backToMobileList();
-            return;
-        }
-
-        int listWidth = usesCompactLayout()
-                ? getWidth()
-                : listWidth();
-        if (mouseX >= getX() + listWidth) return;
+        if (mouseX >= getX() + listWidth()) return;
 
         ListRow row = rowAt(mouseY);
         if (row == null) return;
         select(row.error().id());
-        if (usesCompactLayout()) this.mobileDetailVisible = true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (!this.isMouseOver(mouseX, mouseY)) return false;
         double movement = -verticalAmount * 34;
-
-        if (usesCompactLayout()) {
-            if (this.mobileDetailVisible) scrollDetail(movement, getHeight() - 27);
-            else scrollList(movement, getHeight());
-            return true;
-        }
 
         int listWidth = listWidth();
         if (mouseX < getX() + listWidth) scrollList(movement, getHeight());
@@ -171,10 +127,6 @@ final class ErrorListWidget extends ClickableWidget {
     /*public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
         int keyCode = input.key();
     *///?}
-        if (keyCode == GLFW.GLFW_KEY_ENTER && usesCompactLayout() && this.selectedErrorId != null) {
-            this.mobileDetailVisible = true;
-            return true;
-        }
         if (keyCode != GLFW.GLFW_KEY_UP && keyCode != GLFW.GLFW_KEY_DOWN) return false;
         if (this.filteredErrors.isEmpty()) return true;
 
@@ -207,7 +159,6 @@ final class ErrorListWidget extends ClickableWidget {
         if (this.selectedErrorId == null
                 || this.filteredErrors.stream().noneMatch(error -> error.id() == this.selectedErrorId)) {
             this.selectedErrorId = this.filteredErrors.isEmpty() ? null : this.filteredErrors.getFirst().id();
-            this.mobileDetailVisible = false;
             this.selectionListener.accept(this.selectedErrorId);
         }
         rebuildRows();
@@ -282,28 +233,15 @@ final class ErrorListWidget extends ClickableWidget {
         context.disableScissor();
     }
 
-    private void renderMobileDetail(DrawContext context, int mouseX, int mouseY) {
-        drawPanel(context, getX(), getY(), getWidth(), getHeight());
-        boolean hovered = mouseX >= getX() && mouseX < getRight()
-                && mouseY >= getY() && mouseY < getY() + 27;
-        if (hovered) context.fill(getX() + 1, getY() + 1, getRight() - 1, getY() + 27, 0x552F3138);
-        context.drawTextWithShadow(this.textRenderer, "‹  All errors", getX() + 10, getY() + 9, 0xFFE0E0E4);
-        context.fill(getX() + 1, getY() + 27, getRight() - 1, getY() + 28, 0xFF444444);
-        renderDetail(context, getX(), getY() + 28, getWidth(), getHeight() - 28, mouseX, mouseY, true);
-    }
-
     private void renderDetail(
             DrawContext context,
             int x,
             int y,
             int width,
-            int height,
-            int mouseX,
-            int mouseY,
-            boolean panelAlreadyDrawn
+            int height
     ) {
         ErrorEntry selected = currentSelection();
-        if (!panelAlreadyDrawn) drawPanel(context, x, y, width, height);
+        drawPanel(context, x, y, width, height);
         if (selected == null) return;
 
         context.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
@@ -421,10 +359,6 @@ final class ErrorListWidget extends ClickableWidget {
 
     private int maxDetailScroll(int viewportHeight) {
         return Math.max(0, this.detailContentsHeight - viewportHeight);
-    }
-
-    private boolean usesCompactLayout() {
-        return ENABLE_COMPACT_LAYOUT && getWidth() < MOBILE_BREAKPOINT;
     }
 
     private int listWidth() {
