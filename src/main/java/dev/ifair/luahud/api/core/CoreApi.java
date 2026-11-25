@@ -72,6 +72,7 @@ public final class CoreApi {
         api.event("error", error.type(),
                 "Runs when an error is recorded.");
         registry.addEventFunctions();
+        registry.addKeyFunctions();
         registry.addHudFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);

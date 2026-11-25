@@ -28,7 +28,7 @@ public final class CobaltRuntime {
     private static final int DEFAULT_TIMEOUT_MS = 25;
     private static final int WATCHDOG_HOOK_INTERVAL = 1000;
 
-    private record Callback(LuaFunction function, String profile) {}
+    private record Callback(LuaFunction function, String profile, String key) {}
     private record Timer(int interval, String event, Callback callback, int[] elapsed) {}
 
     private final ApiRegistry registry;
@@ -156,6 +156,7 @@ public final class CobaltRuntime {
             }
         }
         for (Callback callback : callbackSnapshot) {
+            if (callback.key != null && !callback.key.equals(payload)) continue;
             if (invokeCallback(callback, event.name(), event, payload)) {
                 callbacks.removeIf(candidate -> candidate == callback);
             }
@@ -172,7 +173,7 @@ public final class CobaltRuntime {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
             try {
-                Varargs arguments = event != null && event.hasPayload()
+                Varargs arguments = callback.key == null && event != null && event.hasPayload()
                         ? converter.toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
                         : Constants.NONE;
                 LuaThread.run(new LuaThread(state, callback.function), arguments);
@@ -295,7 +296,15 @@ public final class CobaltRuntime {
                     try { registry.event(event); }
                     catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
                     listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
-                            .add(new Callback(args.arg(2).checkFunction(), currentProfile));
+                            .add(new Callback(args.arg(2).checkFunction(), currentProfile, null));
+                    return Constants.NIL;
+                }
+                if (definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS
+                        || definition.special() == ApiRegistry.SpecialFunction.KEY_RELEASE) {
+                    String event = definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS ? "key-press" : "key-release";
+                    String key = (String) converter.fromLua(args.arg(1), definition.parameters().getFirst().type());
+                    listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
+                            .add(new Callback(args.arg(2).checkFunction(), currentProfile, key));
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.INTERVAL) {
@@ -303,7 +312,7 @@ public final class CobaltRuntime {
                     String event = args.arg(2).checkString();
                     try { registry.event(event); }
                     catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
-                    timers.add(new Timer(interval, event, new Callback(args.arg(3).checkFunction(), currentProfile), new int[]{0}));
+                    timers.add(new Timer(interval, event, new Callback(args.arg(3).checkFunction(), currentProfile, null), new int[]{0}));
                     return Constants.NIL;
                 }
 

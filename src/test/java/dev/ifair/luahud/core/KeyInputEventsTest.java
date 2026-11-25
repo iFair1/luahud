@@ -26,8 +26,19 @@ class KeyInputEventsTest {
         runtime.start();
         runtime.execute("""
                 inputs = ""
+                filtered = ""
                 lh.on("key-press", function(key) inputs = inputs .. "+" .. key end)
                 lh.on("key-release", function(key) inputs = inputs .. "-" .. key end)
+                lh.keys.onPress("key.keyboard.k", function(...)
+                    assert(select("#", ...) == 0)
+                    filtered = filtered .. "K"
+                end)
+                lh.keys.onPress("key.mouse.left", function() filtered = filtered .. "M" end)
+                lh.keys.onRelease("key.keyboard.k", function(...)
+                    assert(select("#", ...) == 0)
+                    filtered = filtered .. "k"
+                end)
+                lh.keys.onRelease("key.mouse.left", function() filtered = filtered .. "m" end)
                 """, "input");
 
         KeyInputEvents events = new KeyInputEvents();
@@ -44,6 +55,7 @@ class KeyInputEventsTest {
 
         assertEquals("+" + KEY + "+" + BUTTON + "-" + KEY + "-" + BUTTON,
                 runtime.global("inputs").checkString());
+        assertEquals("KMkm", runtime.global("filtered").checkString());
     }
 
     @Test void focusLossReleasesHeldKeysOnceAndAllowsNewPresses() {

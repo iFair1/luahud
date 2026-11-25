@@ -135,6 +135,11 @@ public final class StubGenerator {
                                 : parameter(value.type(), function.providerId(), context)).toList(), "nil"));
             }
         }
+        if (function.special() == ApiRegistry.SpecialFunction.KEY_PRESS || function.special() == ApiRegistry.SpecialFunction.KEY_RELEASE) {
+            signatures.add(new Signature(List.of(
+                    parameter(function.parameters().get(0).type(), function.providerId(), context),
+                    new ParameterInfo("fun()", false)), "nil"));
+        }
         if (signatures.isEmpty()) {
             signatures.add(new Signature(function.parameters().stream()
                     .map(value -> parameter(value.type(), function.providerId(), context)).toList(),

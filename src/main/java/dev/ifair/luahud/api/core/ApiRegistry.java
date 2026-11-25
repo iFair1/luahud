@@ -2,6 +2,7 @@ package dev.ifair.luahud.api.core;
 
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.api.*;
+import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.render.VanillaHudElement;
 import net.fabricmc.loader.api.FabricLoader;
@@ -14,7 +15,7 @@ import java.util.function.Supplier;
 /** Engine-neutral, frozen definition of the complete {@code lh} API. */
 public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
-    public enum SpecialFunction { NONE, EVENT, INTERVAL, SET_HUD_HIDDEN }
+    public enum SpecialFunction { NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
         String name(); String providerId(); LuaDoc doc();
@@ -107,6 +108,19 @@ public final class ApiRegistry {
         param(interval, "number", LuaType.integer(), "Number of event occurrences between callbacks");
         param(interval, "event", LuaType.string(), "Registered event name, such as tick or render");
         param(interval, "callback", LuaType.function(), "Callback receives the registered event payload, if any");
+    }
+
+    void addKeyFunctions() {
+        addKeyFunction("onPress", "Run a callback when the specified input is pressed.", SpecialFunction.KEY_PRESS);
+        addKeyFunction("onRelease", "Run a callback when the specified input is released.", SpecialFunction.KEY_RELEASE);
+    }
+
+    private void addKeyFunction(String name, String doc, SpecialFunction kind) {
+        NamespaceNode keys = (NamespaceNode) root.children.get("keys");
+        FunctionNode function = new FunctionNode(name, "luahud", LuaDoc.of(doc), LuaType.nil(), kind);
+        leaf(keys, function, "lh.keys." + name);
+        param(function, "key", RegistryIds.KEY, "Input ID, such as key.keyboard.k or key.mouse.left");
+        param(function, "callback", LuaType.function(), "Callback invoked without arguments");
     }
 
     void addHudFunctions() {

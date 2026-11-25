@@ -118,6 +118,14 @@ class CoreApiTest {
             int start = stub.lastIndexOf("\n\n", end);
             assertTrue(stub.substring(start + 2, end).contains("---@param key KeyId"));
         }
+        for (String function : new String[]{"onPress", "onRelease"}) {
+            int end = stub.indexOf("function lh.keys." + function + "(key, callback) end");
+            assertTrue(end >= 0);
+            int start = stub.lastIndexOf("\n\n", end);
+            String signature = stub.substring(start + 2, end);
+            assertTrue(signature.contains("---@param key KeyId"));
+            assertTrue(signature.contains("---@param callback fun()"));
+        }
         assertTrue(stub.contains("fun(event: \"key-press\", callback: fun(event: KeyId))"));
         assertTrue(stub.contains("fun(event: \"key-release\", callback: fun(event: KeyId))"));
     }
