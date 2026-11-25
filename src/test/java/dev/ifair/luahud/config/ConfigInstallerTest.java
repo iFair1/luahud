@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ConfigInstallerTest {
-    private static final String EXAMPLE_PROFILE = "/assets/luahud/lua/Welcome Profile.lua";
+    private static final String EXAMPLE_PROFILE = "/assets/luahud/lua/profiles/Welcome Profile.lua";
 
     @TempDir
     Path tempDir;

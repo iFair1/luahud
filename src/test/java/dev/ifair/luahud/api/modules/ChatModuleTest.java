@@ -55,7 +55,7 @@ class ChatModuleTest {
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        try (var script = getClass().getResourceAsStream("/assets/luahud/system/notifications.lua")) {
+        try (var script = getClass().getResourceAsStream("/assets/luahud/lua/system/notifications.lua")) {
             assertNotNull(script);
             runtime.execute(script, "notifications.lua");
         }

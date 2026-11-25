@@ -11,8 +11,9 @@ import java.nio.file.Path;
 import static dev.ifair.luahud.config.ConfigManager.*;
 
 public class ConfigInstaller {
-    private static final String ASSETS_SOURCE = "/assets/luahud/";
-    private static final String PROFILES_SOURCE = ASSETS_SOURCE + "lua/";
+    private static final String LUA_SOURCE = "/assets/luahud/lua/";
+    private static final String PROFILES_SOURCE = LUA_SOURCE + "profiles/";
+    private static final String SYSTEM_SOURCE = LUA_SOURCE + "system/";
 
     public static void generateDefaults() {
 
@@ -25,7 +26,7 @@ public class ConfigInstaller {
             return;
         }
 
-        copyFromResourceIfAbsent(ASSETS_SOURCE + "system/notifications.lua", SYSTEM_DIR);
+        copyFromResourceIfAbsent(SYSTEM_SOURCE + "notifications.lua", SYSTEM_DIR);
 
         if (ConfigManager.isGenerateExampleProfilesEnabled()) {
             generateExampleProfile("Welcome Profile", true, false, "key.keyboard.j");
@@ -35,8 +36,7 @@ public class ConfigInstaller {
             ConfigManager.setGenerateExampleProfiles(false);
         }
 
-        // The API stub is generated from the frozen registry. Only install LuaLS settings here.
-        copyFromResourceIfAbsent(ASSETS_SOURCE + "lua/.luarc.json", MOD_CONFIG_DIR);
+        copyFromResourceIfAbsent(LUA_SOURCE + "api/.luarc.json", MOD_CONFIG_DIR);
     }
 
     static void copyFromResourceIfAbsent(String resourcePath, Path targetDir) {

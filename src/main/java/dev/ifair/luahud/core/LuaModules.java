@@ -15,7 +15,7 @@ import java.nio.file.Path;
 
 /** Host filesystem bindings for the Lua 5.2 package library. */
 final class LuaModules {
-    private static final String RESOURCE = "/assets/luahud/runtime/package.lua";
+    private static final String RESOURCE = "/assets/luahud/lua/runtime/package.lua";
 
     private LuaModules() {}
 
