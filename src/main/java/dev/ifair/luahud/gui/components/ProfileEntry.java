@@ -56,11 +56,11 @@ public class ProfileEntry extends ProfileListEntry {
 
         this.activeButton = iconButton(
                 profile.isActive() ? GuiTextures.ENABLED : GuiTextures.DISABLED,
-                active ? "Disable this profile" : "Enable this profile",
+                Text.translatable(active ? "gui.luahud.profile.disable" : "gui.luahud.profile.enable"),
                 ignored -> toggleActive()
         );
 
-        this.nameField = new TextFieldWidget(client.textRenderer, 0, 0, Text.literal("Something's wrong if you're seeing this")) {
+        this.nameField = new TextFieldWidget(client.textRenderer, 0, 0, Text.translatable("gui.luahud.profile.name")) {
             @Override
             //? if <1.21.9 {
             public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -94,35 +94,35 @@ public class ProfileEntry extends ProfileListEntry {
             }
         };
 
-        this.nameField.setTooltip(Tooltip.of(Text.literal("Click to rename this profile")));
+        this.nameField.setTooltip(Tooltip.of(Text.translatable("gui.luahud.profile.rename")));
         this.nameField.setText(profileName);
         this.nameField.setVisible(false);
 
         this.visibilityButton = iconButton(
                 hidden ? GuiTextures.HIDDEN : GuiTextures.SHOWN,
-                hidden ? "Show this profile" : "Hide this profile",
+                Text.translatable(hidden ? "gui.luahud.profile.show" : "gui.luahud.profile.hide"),
                 ignored -> toggleHidden()
         );
 
         this.keybindButton = ButtonWidget.builder(getKeybindText(), ignored -> list.selectKeybind(this))
-                .tooltip(Tooltip.of(Text.literal("Keybind to toggle this profile")))
+                .tooltip(Tooltip.of(Text.translatable("gui.luahud.profile.keybind")))
                 .dimensions(0, 0, KEYBIND_WIDTH, BUTTON_SIZE)
                 .build();
 
         this.moveUpButton = iconButton(
                 GuiTextures.MOVE_UP,
-                "Move up",
+                Text.translatable("gui.luahud.profile.move_up"),
                 ignored -> list.moveProfile(profileName, -1)
         );
 
         this.moveDownButton = iconButton(
                 GuiTextures.MOVE_DOWN,
-                "Move down",
+                Text.translatable("gui.luahud.profile.move_down"),
                 ignored -> list.moveProfile(profileName, 1)
         );
 
         this.deleteButton = iconButton(
-                GuiTextures.DELETE, "Delete this profile", ignored -> deleteProfile()
+                GuiTextures.DELETE, Text.translatable("gui.luahud.profile.delete"), ignored -> deleteProfile()
         );
     }
 
@@ -235,7 +235,7 @@ public class ProfileEntry extends ProfileListEntry {
         if (!deleteConfirmation) {
             deleteConfirmation = true;
             deleteButton.setIcon(GuiTextures.DELETE_CONFIRM);
-            deleteButton.setLabel("Click again to confirm");
+            deleteButton.setLabel(Text.translatable("gui.luahud.profile.delete.confirm"));
             return;
         }
 
@@ -271,7 +271,7 @@ public class ProfileEntry extends ProfileListEntry {
         return InputUtil.fromTranslationKey(this.keybind).getLocalizedText();
     }
 
-    private static IconButtonWidget iconButton(Identifier icon, String tooltip, ButtonWidget.PressAction onPress) {
+    private static IconButtonWidget iconButton(Identifier icon, Text tooltip, ButtonWidget.PressAction onPress) {
         return new IconButtonWidget(
                 0,
                 0,

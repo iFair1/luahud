@@ -59,7 +59,7 @@ final class ErrorListWidget extends ClickableWidget {
             @Nullable Long selectedErrorId,
             Consumer<Long> selectionListener
     ) {
-        super(x, y, width, height, Text.literal("LuaHUD errors"));
+        super(x, y, width, height, Text.translatable("gui.luahud.errors.title"));
         this.textRenderer = client.textRenderer;
         this.allErrors = List.copyOf(errors);
         this.selectedErrorId = selectedErrorId;
@@ -253,9 +253,12 @@ final class ErrorListWidget extends ClickableWidget {
         context.drawTextWithShadow(this.textRenderer, title, contentX, cursor, 0xFFFFFFFF);
         cursor += 15;
 
-        String location = selected.line().equals("—") ? "Location unavailable" : "Line " + selected.line();
-        String kind = selected.system() ? "LuaHUD" : "Profile";
-        String metadata = kind + " · " + selected.phase() + " · " + location;
+        Text location = selected.line().equals("—")
+                ? Text.translatable("gui.luahud.errors.location_unavailable")
+                : Text.translatable("gui.luahud.errors.line", selected.line());
+        Text kind = Text.translatable(selected.system() ? "gui.luahud.title" : "gui.luahud.errors.profile");
+        String metadata = Text.translatable("gui.luahud.errors.metadata", kind, selected.phase(), location)
+                .getString();
         context.drawTextWithShadow(this.textRenderer,
                 this.textRenderer.trimToWidth(metadata, contentWidth), contentX, cursor, 0xFFAAAAAA);
         cursor += 18;
@@ -272,15 +275,18 @@ final class ErrorListWidget extends ClickableWidget {
 
         context.fill(contentX, cursor, contentX + contentWidth, cursor + 1, 0xFF555555);
         cursor += 10;
-        context.drawTextWithShadow(this.textRenderer, "Occurrences: " + selected.count(),
+        context.drawTextWithShadow(this.textRenderer,
+                Text.translatable("gui.luahud.errors.occurrences", selected.count()),
                 contentX, cursor, 0xFFAAAAAA);
         cursor += 13;
         context.drawTextWithShadow(this.textRenderer,
-                "First seen: " + TIME_FORMAT.format(Instant.ofEpochMilli(selected.firstSeen())),
+                Text.translatable("gui.luahud.errors.first_seen",
+                        TIME_FORMAT.format(Instant.ofEpochMilli(selected.firstSeen()))),
                 contentX, cursor, 0xFFAAAAAA);
         cursor += 13;
         context.drawTextWithShadow(this.textRenderer,
-                "Last seen: " + TIME_FORMAT.format(Instant.ofEpochMilli(selected.lastSeen())),
+                Text.translatable("gui.luahud.errors.last_seen",
+                        TIME_FORMAT.format(Instant.ofEpochMilli(selected.lastSeen()))),
                 contentX, cursor, 0xFFAAAAAA);
         cursor += 20;
 
@@ -296,10 +302,12 @@ final class ErrorListWidget extends ClickableWidget {
         int centerX = getX() + getWidth() / 2;
         int centerY = getY() + getHeight() / 2 - 6;
         boolean trulyEmpty = this.allErrors.isEmpty();
-        String title = trulyEmpty ? "No errors reported" : "No matching errors";
-        String detail = trulyEmpty ? "" : "Try another filter or search.";
+        Text title = Text.translatable(trulyEmpty ? "gui.luahud.errors.empty" : "gui.luahud.errors.no_matches");
         context.drawCenteredTextWithShadow(this.textRenderer, title, centerX, centerY, 0xFFDDDDDD);
-        context.drawCenteredTextWithShadow(this.textRenderer, detail, centerX, centerY + 15, 0xFF888888);
+        if (!trulyEmpty) {
+            context.drawCenteredTextWithShadow(this.textRenderer,
+                    Text.translatable("gui.luahud.errors.no_matches.hint"), centerX, centerY + 15, 0xFF888888);
+        }
     }
 
     private void select(long id) {

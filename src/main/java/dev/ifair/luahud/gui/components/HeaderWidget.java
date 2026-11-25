@@ -6,6 +6,7 @@ import dev.ifair.luahud.gui.GuiTextures;
 import dev.ifair.luahud.gui.GuiUtils;
 import dev.ifair.luahud.gui.IconButtonWidget;
 import dev.ifair.luahud.gui.LuaHUDScreen;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class HeaderWidget {
@@ -45,7 +46,7 @@ public class HeaderWidget {
                         BUTTON_SIZE,
                         BUTTON_SIZE,
                         GuiTextures.GITHUB,
-                        "GitHub",
+                        Text.literal("GitHub"),
                         ignored -> GuiUtils.openInBrowser(GITHUB_URL)
                 )
         );
@@ -56,7 +57,7 @@ public class HeaderWidget {
                         BUTTON_SIZE,
                         BUTTON_SIZE,
                         GuiTextures.MODRINTH,
-                        "Modrinth",
+                        Text.literal("Modrinth"),
                         ignored -> GuiUtils.openInBrowser(MODRINTH_URL)
                 )
         );
@@ -68,7 +69,7 @@ public class HeaderWidget {
                         BUTTON_SIZE,
                         BUTTON_SIZE,
                         GuiTextures.DISCORD,
-                        "Discord",
+                        Text.literal("Discord"),
                         ignored -> GuiUtils.openInBrowser(DISCORD_URL)
                 )
         );
@@ -80,7 +81,7 @@ public class HeaderWidget {
                 BUTTON_SIZE,
                 BUTTON_SIZE,
                 GuiTextures.DOCUMENTATION,
-                "Documentation",
+                Text.translatable("gui.luahud.documentation"),
                 ignored -> GuiUtils.openInBrowser(DOCS_URL)
                 )
         );
@@ -129,13 +130,15 @@ public class HeaderWidget {
         }
     }
 
-    private static String visibilityLabel() {
-        return ConfigManager.isShowHiddenFilesEnabled() ? "Hide hidden profiles" : "Show hidden profiles";
+    private static Text visibilityLabel() {
+        return Text.translatable(ConfigManager.isShowHiddenFilesEnabled()
+                ? "gui.luahud.profiles.hide_hidden" : "gui.luahud.profiles.show_hidden");
     }
 
-    private static String errorLabel() {
+    private static Text errorLabel() {
         int count = ErrorManager.distinctCount();
-        return count == 0 ? "Errors" : "Errors (" + count + ")";
+        return count == 0 ? Text.translatable("gui.luahud.errors")
+                : Text.translatable("gui.luahud.errors.with_count", count);
     }
 
     private static Identifier errorIcon() {

@@ -16,11 +16,9 @@ public class NewProfileEntry extends ProfileListEntry {
     private final ButtonWidget button;
 
     public NewProfileEntry(ProfileListWidget list) {
-        // Text label = Text.literal("+ ").formatted(Formatting.GREEN).
-           //     append(Text.literal("New").formatted(Formatting.WHITE));
         Text label = Text.empty()
                 .append(Text.literal("+ ").formatted(Formatting.GREEN))
-                .append(Text.literal("New"));
+                .append(Text.translatable("gui.luahud.profile.new"));
         this.button = ButtonWidget.builder(label, ignored -> list.createProfile())
                 .dimensions(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT)
                 .build();

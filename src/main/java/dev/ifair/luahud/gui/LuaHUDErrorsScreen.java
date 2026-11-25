@@ -6,6 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.Nullable;
@@ -42,7 +43,7 @@ public final class LuaHUDErrorsScreen extends Screen {
     private long displayedRevision;
 
     public LuaHUDErrorsScreen(@Nullable Screen parent, @Nullable Long selectedErrorId) {
-        super(Text.literal("LuaHUD Errors"));
+        super(Text.translatable("gui.luahud.errors.title"));
         this.parent = parent;
         this.selectedErrorId = selectedErrorId;
     }
@@ -60,18 +61,20 @@ public final class LuaHUDErrorsScreen extends Screen {
         int searchWidth = Math.max(54, contentX + contentWidth - searchX);
 
         this.allButton = this.addDrawableChild(filterButton(
-                Text.literal("All"), contentX, toolbarY, filterWidth, ErrorListWidget.Filter.ALL));
+                Text.translatable("gui.luahud.errors.filter.all"), contentX, toolbarY, filterWidth,
+                ErrorListWidget.Filter.ALL));
         this.profileButton = this.addDrawableChild(filterButton(
-                Text.literal("Profiles"), contentX + filterWidth, toolbarY, filterWidth,
+                Text.translatable("gui.luahud.errors.filter.profiles"), contentX + filterWidth, toolbarY, filterWidth,
                 ErrorListWidget.Filter.PROFILES));
         this.systemButton = this.addDrawableChild(filterButton(
-                Text.literal("LuaHUD"), contentX + filterWidth * 2, toolbarY, filterWidth,
+                Text.translatable("gui.luahud.title"), contentX + filterWidth * 2, toolbarY, filterWidth,
                 ErrorListWidget.Filter.SYSTEM));
 
         this.searchField = this.addDrawableChild(new TextFieldWidget(
-                this.textRenderer, searchX, toolbarY, searchWidth, 20, Text.literal("Search errors")));
+                this.textRenderer, searchX, toolbarY, searchWidth, 20, Text.translatable("gui.luahud.errors.search")));
         this.searchField.setMaxLength(160);
-        this.searchField.setPlaceholder(Text.literal("Search messages...").formatted(Formatting.DARK_GRAY));
+        this.searchField.setPlaceholder(
+                Text.translatable("gui.luahud.errors.search").formatted(Formatting.DARK_GRAY));
         this.searchField.setText(this.query);
 
         int browserY = toolbarY + TOOLBAR_HEIGHT;
@@ -100,14 +103,14 @@ public final class LuaHUDErrorsScreen extends Screen {
         int footerY = this.height - 28;
         int buttonWidth = Math.clamp((contentWidth - 16) / 3, 1, 126);
         this.copyButton = this.addDrawableChild(ButtonWidget.builder(
-                        Text.literal("Copy details"), button -> copySelectedError())
+                        Text.translatable("gui.luahud.errors.copy"), button -> copySelectedError())
                 .dimensions(contentX, footerY, buttonWidth, 20)
                 .build());
         this.dismissButton = this.addDrawableChild(ButtonWidget.builder(
-                        Text.literal("Dismiss"), button -> dismissSelectedError())
+                        Text.translatable("gui.luahud.errors.dismiss"), button -> dismissSelectedError())
                 .dimensions(contentX + buttonWidth + 8, footerY, buttonWidth, 20)
                 .build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Done"), button -> this.close())
+        this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> this.close())
                 .dimensions(contentX + contentWidth - buttonWidth, footerY, buttonWidth, 20)
                 .build());
 
@@ -128,7 +131,9 @@ public final class LuaHUDErrorsScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 14, 0xFFFFFFFF);
 
         int errorCount = ErrorManager.snapshot().size();
-        String status = errorCount == 1 ? "1 error" : errorCount + " errors";
+        Text status = errorCount == 1
+                ? Text.translatable("gui.luahud.errors.count.single")
+                : Text.translatable("gui.luahud.errors.count", errorCount);
         context.drawCenteredTextWithShadow(this.textRenderer, status, this.width / 2, 27, 0xFFAAAAAA);
     }
 
@@ -151,7 +156,7 @@ public final class LuaHUDErrorsScreen extends Screen {
 
     private void selectError(@Nullable Long id) {
         this.selectedErrorId = id;
-        if (this.copyButton != null) this.copyButton.setMessage(Text.literal("Copy details"));
+        if (this.copyButton != null) this.copyButton.setMessage(Text.translatable("gui.luahud.errors.copy"));
         updateSelectionButtons();
     }
 
@@ -182,7 +187,7 @@ public final class LuaHUDErrorsScreen extends Screen {
                 + "Message: " + error.displayMessage() + "\n"
                 + "Count: " + error.count();
         this.client.keyboard.setClipboard(details);
-        this.copyButton.setMessage(Text.literal("Copied!"));
+        this.copyButton.setMessage(Text.translatable("gui.luahud.errors.copied"));
     }
 
     @Nullable

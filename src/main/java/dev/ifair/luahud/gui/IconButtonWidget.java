@@ -7,9 +7,9 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.util.Identifier;
 
 public class IconButtonWidget extends ButtonWidget {
-    // Qualify text factories because ButtonWidget.Text shadows Text since 1.21.11.
+    // Qualify Minecraft text because ButtonWidget.Text shadows Text since 1.21.11.
     private Identifier icon;
-    private String label;
+    private net.minecraft.text.Text label;
 
     public IconButtonWidget(
             int x,
@@ -17,7 +17,7 @@ public class IconButtonWidget extends ButtonWidget {
             int width,
             int height,
             Identifier icon,
-            String tooltip,
+            net.minecraft.text.Text tooltip,
             PressAction onPress
     ) {
         super(
@@ -32,7 +32,7 @@ public class IconButtonWidget extends ButtonWidget {
 
         this.icon = icon;
         this.label = tooltip;
-        setTooltip(Tooltip.of(net.minecraft.text.Text.literal(tooltip)));
+        setTooltip(Tooltip.of(tooltip));
     }
 
     @Override
@@ -66,10 +66,10 @@ public class IconButtonWidget extends ButtonWidget {
         );
     }
 
-    public void setLabel(String label) {
+    public void setLabel(net.minecraft.text.Text label) {
         if (this.label.equals(label)) return;
         this.label = label;
-        setTooltip(Tooltip.of(net.minecraft.text.Text.literal(label)));
+        setTooltip(Tooltip.of(label));
     }
 
     public void setIcon(Identifier icon) {

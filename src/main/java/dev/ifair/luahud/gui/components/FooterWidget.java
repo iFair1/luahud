@@ -3,6 +3,7 @@ package dev.ifair.luahud.gui.components;
 import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.gui.LuaHUDScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
@@ -24,7 +25,7 @@ public class FooterWidget {
         int x2 = x1 + BUTTON_WIDTH + GAP;
 
         screen.addWidget(
-                ButtonWidget.builder(Text.literal("Open Folder"), ignored -> {
+                ButtonWidget.builder(Text.translatable("gui.luahud.open_folder"), ignored -> {
                             Util.getOperatingSystem().open(ConfigManager.getScriptsDir());
                         })
                         .dimensions(x1, y, BUTTON_WIDTH, BUTTON_HEIGHT)
@@ -32,7 +33,7 @@ public class FooterWidget {
         );
 
         screen.addWidget(
-                ButtonWidget.builder(Text.literal("Done"), ignored -> { screen.close(); })
+                ButtonWidget.builder(ScreenTexts.DONE, ignored -> { screen.close(); })
                         .dimensions(x2,y,BUTTON_WIDTH, BUTTON_HEIGHT)
                         .build()
         );
