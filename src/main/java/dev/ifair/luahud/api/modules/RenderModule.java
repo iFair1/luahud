@@ -89,6 +89,7 @@ public final class RenderModule {
             fields.optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
                     .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
                     .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
+                    .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
                     .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false");
         });
         LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", color, false, false, false, true);
@@ -470,7 +471,7 @@ public final class RenderModule {
         RenderBuffer.addBlock(state, iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
                 angle(options, "roll"), block == null ? null : block.pos(),
                 breakStage(progress), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
+                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options), options.bool("drawAir", false));
     }
 
     static Identifier itemIdentifier(String id, Predicate<Identifier> itemExists) {

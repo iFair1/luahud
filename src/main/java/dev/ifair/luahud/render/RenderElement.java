@@ -69,13 +69,14 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
             float roll,
             BlockPos sourcePos,
             int breakStage,
+            boolean drawAir,
             int backgroundColor,
             int offsetX,
             int offsetY,
             float opacity
     ) implements RenderElement {
         Block(BlockState value, float scale, int backgroundColor, int offsetX, int offsetY, float opacity) {
-            this(value, scale, 45, -30, 0, null, -1, backgroundColor, offsetX, offsetY, opacity);
+            this(value, scale, 45, -30, 0, null, -1, false, backgroundColor, offsetX, offsetY, opacity);
         }
     }
 

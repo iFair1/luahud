@@ -43,6 +43,7 @@ class BlockRenderingTest {
         runtime.start();
         runtime.execute("""
                 lh.section({iconScale=2, opacity=0.5})
+                lh.drawBlock('minecraft:air', {drawAir=true})
                 lh.drawBlock('minecraft:stone')
                 lh.drawBlock({id='minecraft:dirt'}, {scale=3, opacity=0.5, newLine=true})
                 lh.drawBlock(lh.block, {yaw=405, pitch=-390, roll=450, showBreakOverlay=true})
@@ -52,8 +53,11 @@ class BlockRenderingTest {
                 """, "draw-block");
 
         var section = RenderBuffer.sections().getFirst();
-        var first = (RenderElement.Block) section.rows().getFirst().elements().getFirst();
-        var second = (RenderElement.Block) section.rows().getFirst().elements().get(1);
+        var air = (RenderElement.Block) section.rows().getFirst().elements().getFirst();
+        assertEquals(24, RenderElementMeasurer.width(air, null, 1));
+        assertEquals(24, RenderElementMeasurer.height(air, null, 1));
+        var first = (RenderElement.Block) section.rows().getFirst().elements().get(1);
+        var second = (RenderElement.Block) section.rows().getFirst().elements().get(2);
         var placed = (RenderElement.Block) section.rows().get(1).elements().getFirst();
         assertEquals(Blocks.STONE.getDefaultState(), first.value());
         assertEquals(2, first.scale());
