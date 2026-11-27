@@ -48,7 +48,7 @@ public class LuaHUD implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		openScreenKey = registerScreenKey("Open Config Screen", GLFW.GLFW_KEY_H);
+		openScreenKey = registerScreenKey("key.luahud.open_config", GLFW.GLFW_KEY_H);
 		openErrorsKey = registerScreenKey("key.luahud.open_errors", GLFW.GLFW_KEY_UNKNOWN);
 		openErrorsOrConfigKey = registerScreenKey("key.luahud.open_errors_or_config", GLFW.GLFW_KEY_UNKNOWN);
 
