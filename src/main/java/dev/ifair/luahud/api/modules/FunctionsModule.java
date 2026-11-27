@@ -24,11 +24,11 @@ public final class FunctionsModule {
         getTranslation.call(arguments -> Text.translatable(arguments.get(key)).getString());
 
         FunctionBuilder<BlockView> getBlock = api.root().function(
-                "getBlockAt", LuaType.optional(models.block().type()), "Get the block at absolute, ~, or ^ coordinates.");
+                "getBlockAt", models.block().type(), "Get the block at absolute, ~, or ^ coordinates.");
         LuaParameter<String> coordinate = getBlock.parameter("coordinate", LuaType.string(), "Minecraft coordinate expression");
         getBlock.call(arguments -> {
             BlockPos pos = resolveCoordinates(arguments.get(coordinate), client.player);
-            return pos == null ? null : new BlockView(client.world, pos);
+            return new BlockView(client.world, pos);
         });
 
         FunctionBuilder<Void> runCommand = api.root().function(
