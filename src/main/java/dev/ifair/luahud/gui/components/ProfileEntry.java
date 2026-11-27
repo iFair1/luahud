@@ -10,6 +10,7 @@ import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
@@ -17,13 +18,14 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ProfileEntry extends ProfileListEntry {
     public static final int ROW_HEIGHT = 20;
-    private static final int BUTTON_SIZE = 16;
+    public static final int BUTTON_SIZE = 16;
     private static final int GAP = ROW_HEIGHT - BUTTON_SIZE;
-    private static final int LABEL_Y_OFFSET = 1;
+    public static final int LABEL_Y_OFFSET = 1;
 
     private static final int KEYBIND_WIDTH = 72;
 
@@ -33,6 +35,8 @@ public class ProfileEntry extends ProfileListEntry {
     private final IconButtonWidget activeButton;
     private final TextFieldWidget nameField;
     private final ButtonWidget keybindButton;
+    private final IconButtonWidget settingsButton;
+    private final List<ClickableWidget> widgets;
     private final IconButtonWidget visibilityButton;
     private final IconButtonWidget moveUpButton;
     private final IconButtonWidget moveDownButton;
@@ -109,6 +113,11 @@ public class ProfileEntry extends ProfileListEntry {
                 .dimensions(0, 0, KEYBIND_WIDTH, BUTTON_SIZE)
                 .build();
 
+        this.settingsButton = ConfigManager.isHudPack(profileName)
+                ? iconButton(GuiTextures.SETTINGS, Text.translatable("gui.luahud.settings.button"),
+                        ignored -> list.openPackSettings(profileName))
+                : null;
+
         this.moveUpButton = iconButton(
                 GuiTextures.MOVE_UP,
                 Text.translatable("gui.luahud.profile.move_up"),
@@ -124,6 +133,11 @@ public class ProfileEntry extends ProfileListEntry {
         this.deleteButton = iconButton(
                 GuiTextures.DELETE, Text.translatable("gui.luahud.profile.delete"), ignored -> deleteProfile()
         );
+
+        List<ClickableWidget> controls = new ArrayList<>(List.of(activeButton, nameField));
+        if (settingsButton != null) controls.add(settingsButton);
+        controls.addAll(List.of(visibilityButton, keybindButton, moveUpButton, moveDownButton, deleteButton));
+        widgets = List.copyOf(controls);
     }
 
     @Override
@@ -153,10 +167,12 @@ public class ProfileEntry extends ProfileListEntry {
         int keybindX = upX - GAP - KEYBIND_WIDTH;
         int visibilityX = keybindX - GAP - BUTTON_SIZE;
         int nameX = x + BUTTON_SIZE + GAP;
-        int nameWidth = visibilityX - GAP - nameX;
+        int settingsX = visibilityX - GAP - BUTTON_SIZE;
+        int nameWidth = (settingsButton == null ? visibilityX : settingsX) - GAP - nameX;
 
         activeButton.setPosition(x, y);
         nameField.setDimensionsAndPosition(nameWidth, BUTTON_SIZE, nameX, y);
+        if (settingsButton != null) settingsButton.setPosition(settingsX, y);
         visibilityButton.setPosition(visibilityX, y);
         keybindButton.setPosition(keybindX, y);
         moveUpButton.setPosition(upX, y);
@@ -182,6 +198,7 @@ public class ProfileEntry extends ProfileListEntry {
             int textY = y + (BUTTON_SIZE - client.textRenderer.fontHeight) / 2 + LABEL_Y_OFFSET;
             context.drawTextWithShadow(client.textRenderer, name, nameX + 4, textY, 0xFFFFFFFF);
         }
+        if (settingsButton != null) settingsButton.render(context, mouseX, mouseY, tickDelta);
         visibilityButton.render(context, mouseX, mouseY, tickDelta);
         keybindButton.render(context, mouseX, mouseY, tickDelta);
         moveUpButton.render(context, mouseX, mouseY, tickDelta);
@@ -191,12 +208,12 @@ public class ProfileEntry extends ProfileListEntry {
 
     @Override
     public List<? extends Element> children() {
-        return List.of(activeButton, nameField, visibilityButton, keybindButton, moveUpButton,moveDownButton, deleteButton);
+        return widgets;
     }
 
     @Override
     public List<? extends Selectable> selectableChildren() {
-        return List.of(activeButton, nameField, visibilityButton, keybindButton, moveUpButton,moveDownButton, deleteButton);
+        return widgets;
     }
 
     public void setKeybind(InputUtil.Key key) {

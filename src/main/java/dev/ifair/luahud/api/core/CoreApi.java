@@ -74,6 +74,7 @@ public final class CoreApi {
         registry.addEventFunctions();
         registry.addKeyFunctions();
         registry.addHudFunctions();
+        registry.addSettingsFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);
         registry.builtinModels(new ModelTypes(models.block().type(), models.entity().type(), models.itemStack().type(),

@@ -1,14 +1,15 @@
 package dev.ifair.luahud.gui.components;
 
 import dev.ifair.luahud.config.ConfigManager;
+import dev.ifair.luahud.gui.HudPackSettingsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.ElementListWidget;
 
 public class ProfileListWidget extends ElementListWidget<ProfileListEntry> {
-    private static final int MAX_ROW_WIDTH = 400;
-    private static final int TOP_MARGIN = HeaderWidget.MARGIN * 2 + HeaderWidget.BUTTON_SIZE;
-    private static final int BOTTOM_MARGIN = FooterWidget.MARGIN * 2 + HeaderWidget.BUTTON_SIZE;
+    public static final int MAX_ROW_WIDTH = 400;
+    public static final int TOP_MARGIN = HeaderWidget.MARGIN * 2 + HeaderWidget.BUTTON_SIZE;
+    public static final int BOTTOM_MARGIN = FooterWidget.MARGIN * 2 + FooterWidget.BUTTON_HEIGHT;
 
     private final LuaHUDScreen screen;
     private long profileRevision = -1;
@@ -49,6 +50,10 @@ public class ProfileListWidget extends ElementListWidget<ProfileListEntry> {
 
     public void refreshIfChanged() {
         if (profileRevision != ConfigManager.getProfileRevision()) reloadProfiles();
+    }
+
+    public void openPackSettings(String profile) {
+        MinecraftClient.getInstance().setScreen(new HudPackSettingsScreen(screen, profile));
     }
 
     public void selectKeybind(ProfileEntry entry) {

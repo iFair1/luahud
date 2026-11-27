@@ -1,5 +1,6 @@
 package dev.ifair.luahud.core;
 
+import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
@@ -41,6 +42,7 @@ public final class CobaltRuntime {
     private final List<Timer> timers = new ArrayList<>();
     private final Map<String, Object> loadOwners = new HashMap<>();
     private final Map<String, HudPackTextures> packTextures = new HashMap<>();
+    private final Map<String, Map<String, Object>> packSettings = new HashMap<>();
     private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
     private LuaState state;
     private LuaValueConverter converter;
@@ -78,6 +80,7 @@ public final class CobaltRuntime {
 
     public void start(Path scriptsDirectory) throws LuaError {
         closePackTextures();
+        packSettings.clear();
         listeners.clear(); timers.clear(); loadOwners.clear();
         hudHideRequests.clear();
         RenderBuffer.clear();
@@ -108,13 +111,23 @@ public final class CobaltRuntime {
         return execute(source, name, profile, state.globals());
     }
 
-    void executePack(Path file, String profile) throws IOException, LuaError, CompileException {
+    void executePack(Path file, String profile, JsonObject overrides) throws IOException, LuaError, CompileException {
         ready();
         HudPack pack = new HudPack(file);
         try (InputStream source = pack.open(HudPack.ENTRYPOINT)) {
             if (source == null) throw new IOException("Hudpack is missing " + HudPack.ENTRYPOINT);
             LuaTable environment = LuaModules.packEnvironment(state, pack);
             packTextures.put(profile, new HudPackTextures(pack));
+            Map<String, Object> settings = new HashMap<>();
+            for (HudPack.Setting setting : pack.settings()) {
+                var value = setting.value(overrides);
+                settings.put(setting.key(), switch (setting.type()) {
+                    case BOOLEAN -> value.getAsBoolean();
+                    case NUMBER -> value.getAsDouble();
+                    case STRING -> value.getAsString();
+                });
+            }
+            packSettings.put(profile, settings);
             execute(LuaModules.skipBom(source), "@" + file.getFileName() + "/" + HudPack.ENTRYPOINT,
                     profile, environment);
         } catch (IOException | LuaError | CompileException | RuntimeException error) {
@@ -274,6 +287,7 @@ public final class CobaltRuntime {
         timers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
                 .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
         removeProfileRegistrations(profile);
+        packSettings.remove(profile);
         HudPackTextures textures = packTextures.remove(profile);
         if (textures != null) textures.close();
     }
@@ -356,6 +370,10 @@ public final class CobaltRuntime {
                 if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
                     setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
                     return Constants.NIL;
+                }
+                if (definition.special() == ApiRegistry.SpecialFunction.GET_PACK_SETTING) {
+                    Object value = packSettings.getOrDefault(currentProfile, Map.of()).get((String) converted.getFirst());
+                    return converter.toLua(value, definition.returnType(), path, definition.providerId());
                 }
                 LuaArguments arguments = new Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);

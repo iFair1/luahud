@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 /** Engine-neutral, frozen definition of the complete {@code lh} API. */
 public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
-    public enum SpecialFunction { NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN }
+    public enum SpecialFunction { NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
         String name(); String providerId(); LuaDoc doc();
@@ -134,6 +134,18 @@ public final class ApiRegistry {
                 "Vanilla HUD element that can be hidden individually.", VanillaHudElement::ids),
                 "Element to hide or restore. The experience bar and level number are separate elements");
         param(setHidden, "hidden", LuaType.bool(), "Whether this profile wants the element hidden");
+    }
+
+    void addSettingsFunctions() {
+        NamespaceNode settings = new NamespaceNode("settings", "luahud", LuaDoc.NONE);
+        leaf(root, settings, "lh.settings");
+        var value = LuaType.optional(LuaType.union(LuaType.bool(), LuaType.number(), LuaType.string()));
+        FunctionNode get = new FunctionNode("get", "luahud",
+                LuaDoc.of("Return the saved value or manifest default for a hudpack setting. "
+                        + "Returns nil when the setting is not declared by the current hudpack."),
+                value, SpecialFunction.GET_PACK_SETTING);
+        leaf(settings, get, "lh.settings.get");
+        param(get, "key", LuaType.string(), "Setting key declared in pack.json");
     }
 
     public void freeze() {

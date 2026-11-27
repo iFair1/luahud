@@ -37,5 +37,12 @@
   "gui.luahud.profile.move_down": "Move down",
   "gui.luahud.profile.delete": "Delete this profile",
   "gui.luahud.profile.delete.confirm": "Click again to confirm",
+  "gui.luahud.settings.button": "Settings",
+  "gui.luahud.settings.title": "%s Settings",
+  "gui.luahud.settings.empty": "This hudpack has no settings.",
+  "gui.luahud.settings.invalid_number": "Enter a valid number for %s.",
+  "gui.luahud.settings.load_failed": "Could not read settings. See LuaHUD Errors for details.",
+  "gui.luahud.settings.changed": "Settings changed on disk. Reopen this screen to edit them.",
+  "gui.luahud.settings.save_failed": "Could not save settings. Check that the hudpack still exists.",
   "key.category.luahud.main": "LuaHUD"
 }

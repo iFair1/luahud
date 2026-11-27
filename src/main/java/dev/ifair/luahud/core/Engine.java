@@ -1,5 +1,6 @@
 package dev.ifair.luahud.core;
 
+import com.google.gson.JsonObject;
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.api.EventType;
 import dev.ifair.luahud.api.core.ApiRegistry;
@@ -33,7 +34,14 @@ public final class Engine {
     private final FileWatcher fileWatcher = new FileWatcher();
     final KeyInputEvents keyInputEvents = new KeyInputEvents();
     private CobaltRuntime runtime;
-    private final Map<String, Boolean> knownProfiles = new LinkedHashMap<>();
+    private record ProfileState(boolean active, JsonObject settings) {
+        ProfileState(ConfigData.ProfileData profile) {
+            this(profile.isActive(), profile.getSettings());
+        }
+    }
+
+    private static final ProfileState SYSTEM_PROFILE = new ProfileState(true, new JsonObject());
+    private final Map<String, ProfileState> knownProfiles = new LinkedHashMap<>();
     private final Set<String> loadedProfiles = new HashSet<>();
 
     public Engine(ApiRegistry registry) {
@@ -99,7 +107,7 @@ public final class Engine {
         if (ConfigManager.isHudPack(name)) {
             if (!isReady()) return;
             try {
-                runtime.executePack(file, name);
+                runtime.executePack(file, name, ConfigManager.getHudPackSettings(name));
                 LuaHUD.LOGGER.info("Hudpack loaded successfully at {}", file.toAbsolutePath());
             } catch (Exception error) {
                 ErrorManager.reportProfile(name, "load", error);
@@ -123,19 +131,19 @@ public final class Engine {
 
     private void rememberProfiles() {
         knownProfiles.clear();
-        ConfigManager.getProfiles().forEach(profile -> knownProfiles.put(profile.getName(), profile.isActive()));
-        if (registry != null) ConfigManager.getSystemScripts().forEach(name -> knownProfiles.put(name, true));
+        ConfigManager.getProfiles().forEach(profile -> knownProfiles.put(profile.getName(), new ProfileState(profile)));
+        if (registry != null) ConfigManager.getSystemScripts().forEach(name -> knownProfiles.put(name, SYSTEM_PROFILE));
     }
 
     private void reloadChangedProfiles() {
         Set<String> changed = fileWatcher.consumeChangedProfiles();
         List<ConfigData.ProfileData> profiles = ConfigManager.getProfiles();
-        Map<String, Boolean> current = new LinkedHashMap<>();
-        profiles.forEach(profile -> current.put(profile.getName(), profile.isActive()));
+        Map<String, ProfileState> current = new LinkedHashMap<>();
+        profiles.forEach(profile -> current.put(profile.getName(), new ProfileState(profile)));
         java.util.List<String> systemScripts = ConfigManager.getSystemScripts();
-        systemScripts.forEach(name -> current.put(name, true));
-        current.forEach((name, active) -> {
-            if (!Objects.equals(knownProfiles.get(name), active)) changed.add(name);
+        systemScripts.forEach(name -> current.put(name, SYSTEM_PROFILE));
+        current.forEach((name, profile) -> {
+            if (!Objects.equals(knownProfiles.get(name), profile)) changed.add(name);
         });
         knownProfiles.keySet().stream().filter(name -> !current.containsKey(name)).forEach(changed::add);
         loadedProfiles.removeAll(changed);

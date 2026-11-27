@@ -18,6 +18,7 @@ public class GuiTextures {
     public static final Identifier SHOWN = id("textures/16/eye.png");
     public static final Identifier MOVE_UP = id("textures/16/up.png");
     public static final Identifier MOVE_DOWN = id("textures/16/down.png");
+    public static final Identifier SETTINGS = id("textures/16/settings.png");
     public static final Identifier DELETE = id("textures/16/trash.png");
     public static final Identifier DELETE_CONFIRM = id("textures/16/trash_red.png");
 

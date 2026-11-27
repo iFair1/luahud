@@ -1,5 +1,7 @@
 package dev.ifair.luahud.config;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
@@ -47,6 +49,7 @@ public final class ConfigData {
         private boolean active = true;
         private String keybind = "key.keyboard.unknown";
         private boolean hidden = false;
+        private JsonElement settings;
 
         public ProfileData(String name) {
             this.name = name;
@@ -66,6 +69,14 @@ public final class ConfigData {
 
         public boolean isHidden() {
             return this.hidden;
+        }
+
+        public JsonObject getSettings() {
+            return settings != null && settings.isJsonObject() ? settings.getAsJsonObject().deepCopy() : new JsonObject();
+        }
+
+        void setSettings(JsonObject values) {
+            settings = values.size() == 0 ? null : values.deepCopy();
         }
 
         void setActive(boolean active) {
@@ -116,6 +127,7 @@ public final class ConfigData {
             copy.active = this.active;
             copy.keybind = this.keybind;
             copy.hidden = this.hidden;
+            copy.settings = settings == null ? null : settings.deepCopy();
             return copy;
         }
     }

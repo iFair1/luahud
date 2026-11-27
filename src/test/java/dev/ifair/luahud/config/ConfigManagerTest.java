@@ -1,6 +1,7 @@
 package dev.ifair.luahud.config;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -478,6 +479,31 @@ class ConfigManagerTest {
         } finally {
             watcher.stop();
         }
+    }
+
+    @Test void packSettingsPersistIndependentlyAndRetainTheirValuesOnRename() throws Exception {
+        String id = "pack/First";
+        Path folder = Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("First"));
+        Files.writeString(folder.resolve("pack.json"), "{\"packFormat\":1}");
+        Files.writeString(folder.resolve("main.lua"), "");
+        ConfigManager.addDiscoveredProfile(id);
+        ConfigManager.consumeProfileReloadSignal();
+
+        JsonObject overrides = new JsonObject();
+        overrides.addProperty("enabled", false);
+        assertTrue(ConfigManager.saveHudPackSettings(id, overrides));
+        assertTrue(ConfigManager.consumeProfileReloadSignal());
+        overrides.addProperty("enabled", true);
+        assertFalse(ConfigManager.getHudPackSettings(id).get("enabled").getAsBoolean());
+        assertTrue(ConfigManager.getHudPackSettings("First").isEmpty());
+        assertFalse(ConfigManager.saveHudPackSettings("First", overrides));
+
+        ConfigManager.load();
+        ConfigManager.renameProfile(id, "Renamed");
+        assertFalse(ConfigManager.getHudPackSettings("pack/Renamed").get("enabled").getAsBoolean());
+        assertTrue(ConfigManager.saveHudPackSettings("pack/Renamed", new JsonObject()));
+        ConfigManager.load();
+        assertTrue(ConfigManager.getHudPackSettings("pack/Renamed").isEmpty());
     }
 
     @Test void durationClockIsPersistedWhenMissingAndPreservedByOtherSettingChanges() throws Exception {

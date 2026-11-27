@@ -3,6 +3,7 @@ package dev.ifair.luahud.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import dev.ifair.luahud.core.HudPack;
@@ -357,6 +358,20 @@ public class ConfigManager {
 
         updateConfig(candidate -> Collections.swap(candidate.profiles, index, target),
                 Change.RELOAD, Change.PROFILES);
+    }
+
+    public static synchronized JsonObject getHudPackSettings(String id) {
+        ConfigData.ProfileData profile = findProfile(id);
+        return profile == null ? new JsonObject() : profile.getSettings();
+    }
+
+    public static synchronized boolean saveHudPackSettings(String id, JsonObject overrides) {
+        int index = indexOfProfile(id);
+        if (!isHudPack(id) || index < 0) return false;
+        if (config.profiles.get(index).getSettings().equals(overrides)) return true;
+        ConfigData candidate = copyConfig();
+        candidate.profiles.get(index).setSettings(overrides);
+        return commit(candidate, Change.RELOAD);
     }
 
     public static synchronized void setProfileActive(String name, boolean active) {

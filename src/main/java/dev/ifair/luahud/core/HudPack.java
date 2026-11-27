@@ -1,8 +1,10 @@
 package dev.ifair.luahud.core;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 
 import java.io.File;
 import java.io.FilterInputStream;
@@ -14,6 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -22,10 +28,32 @@ public final class HudPack {
     public static final String ENTRYPOINT = "main.lua";
     public static final String MANIFEST = "pack.json";
 
+    public enum SettingType {
+        BOOLEAN, NUMBER, STRING;
+
+        public boolean accepts(JsonElement value) {
+            if (value == null || !value.isJsonPrimitive()) return false;
+            JsonPrimitive primitive = value.getAsJsonPrimitive();
+            return switch (this) {
+                case BOOLEAN -> primitive.isBoolean();
+                case NUMBER -> primitive.isNumber() && Double.isFinite(primitive.getAsDouble());
+                case STRING -> primitive.isString();
+            };
+        }
+    }
+
+    public record Setting(String key, String label, SettingType type, JsonPrimitive defaultValue) {
+        public JsonPrimitive value(JsonObject overrides) {
+            JsonElement saved = overrides.get(key);
+            return type.accepts(saved) ? saved.getAsJsonPrimitive() : defaultValue;
+        }
+    }
+
     private final Path path;
     private final boolean directory;
+    private final List<Setting> settings;
 
-    HudPack(Path path) throws IOException {
+    public HudPack(Path path) throws IOException {
         if (Files.isSymbolicLink(path)) throw new IOException("Hudpack cannot be a symbolic link: " + path);
         this.path = path.toRealPath();
         directory = Files.isDirectory(this.path);
@@ -37,9 +65,47 @@ public final class HudPack {
                     || format.getAsBigDecimal().compareTo(BigDecimal.ONE) != 0) {
                 throw new IOException("Expected packFormat 1 in " + MANIFEST);
             }
+            settings = readSettings(document.getAsJsonObject().get("settings"));
         } catch (JsonParseException | NumberFormatException error) {
             throw new IOException("Invalid hudpack " + MANIFEST, error);
         }
+    }
+
+    public List<Setting> settings() {
+        return settings;
+    }
+
+    private static List<Setting> readSettings(JsonElement entries) throws IOException {
+        if (entries == null) return List.of();
+        if (!entries.isJsonArray()) throw new IOException("settings must be an array in " + MANIFEST);
+        List<Setting> settings = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        for (JsonElement entry : entries.getAsJsonArray()) {
+            String location = "settings[" + (settings.size() + 1) + "]";
+            if (!entry.isJsonObject()) throw new IOException(location + " must be an object");
+            JsonObject definition = entry.getAsJsonObject();
+            String key = settingText(definition, "key", location);
+            if (!keys.add(key)) throw new IOException("Duplicate hudpack setting key: " + key);
+            String label = settingText(definition, "label", location);
+            SettingType type = switch (settingText(definition, "type", location)) {
+                case "boolean" -> SettingType.BOOLEAN;
+                case "number" -> SettingType.NUMBER;
+                case "string" -> SettingType.STRING;
+                default -> throw new IOException(location + ".type must be boolean, number or string");
+            };
+            JsonElement defaultValue = definition.get("default");
+            if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);
+            settings.add(new Setting(key, label, type, defaultValue.getAsJsonPrimitive()));
+        }
+        return List.copyOf(settings);
+    }
+
+    private static String settingText(JsonObject definition, String field, String location) throws IOException {
+        JsonElement value = definition.get(field);
+        if (!SettingType.STRING.accepts(value) || value.getAsString().isBlank()) {
+            throw new IOException(location + "." + field + " must be a nonblank string");
+        }
+        return value.getAsString();
     }
 
     public static boolean hasRequiredFiles(Path candidate) {

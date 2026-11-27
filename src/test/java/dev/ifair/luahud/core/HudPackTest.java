@@ -1,7 +1,9 @@
 package dev.ifair.luahud.core;
 
+import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.core.CoreApi;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.squiddev.cobalt.LuaError;
@@ -39,15 +41,15 @@ class HudPackTest {
         var calls = new ArrayList<String>();
         CobaltRuntime runtime = runtime(calls);
         runtime.execute("assert(require('widgets') == 'legacy')", "legacy");
-        runtime.executePack(folder, "pack/Folder");
-        runtime.executePack(zip, "pack/Archive.zip");
+        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        runtime.executePack(zip, "pack/Archive.zip", new JsonObject());
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
 
         runtime.unloadProfile("pack/Folder");
         Files.writeString(folder.resolve("widgets/health.lua"), "return {owner='reloaded'}");
         Files.writeString(folder.resolve("late.lua"), "return require('widgets.health')");
-        runtime.executePack(folder, "pack/Folder");
+        runtime.executePack(folder, "pack/Folder", new JsonObject());
         calls.clear();
         runtime.fireEvent("tick");
         assertEquals(List.of("zip", "reloaded"), calls);
@@ -73,6 +75,67 @@ class HudPackTest {
         }
         Files.createSymbolicLink(folder.resolve("assets/link.png"), folder.resolve("private.png"));
         assertNull(new HudPack(folder).openAsset("link.png"));
+    }
+
+    @Test void luaReadsTypedSettingsAndKeepsEachPacksOverridesSeparate() throws Exception {
+        String manifest = """
+                {"packFormat":1,"settings":[
+                  {"key":"enabled","label":"Enabled","type":"boolean","default":true},
+                  {"key":"scale","label":"Scale","type":"number","default":1.25},
+                  {"key":"title","label":"Title","type":"string","default":"Status"}
+                ]}
+                """;
+        Path folder = Files.createDirectory(directory.resolve("Folder"));
+        Path zip = directory.resolve("Archive.zip");
+        writeFolder(folder, Map.of("pack.json", manifest, "main.lua", """
+                local get = lh.settings.get
+                assert(get("enabled") == false and get("scale") == 1.25 and get("title") == "Folder")
+                assert(get("removed") == nil)
+                lh.on("tick", function()
+                    if get("title") == "Folder" then lh.record("folder") end
+                end)
+                """));
+        writeZip(zip, Map.of("pack.json", manifest, "main.lua", """
+                local get = lh.settings.get
+                assert(get("enabled") == true and get("scale") == 2.75 and get("title") == "Status")
+                lh.on("tick", function()
+                    if get("scale") == 2.75 then lh.record("zip") end
+                end)
+                """));
+        List<String> calls = new ArrayList<>();
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        CoreApi.register(registry);
+        registerRecorder(registry, calls);
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start(directory);
+
+        JsonObject folderOverrides = new JsonObject();
+        folderOverrides.addProperty("enabled", false);
+        folderOverrides.addProperty("scale", "wrong type");
+        folderOverrides.addProperty("title", "Folder");
+        folderOverrides.addProperty("removed", true);
+        JsonObject zipOverrides = new JsonObject();
+        zipOverrides.addProperty("scale", 2.75);
+        runtime.executePack(folder, "pack/Folder", folderOverrides);
+        runtime.executePack(zip, "pack/Archive.zip", zipOverrides);
+        runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
+        assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get()", "missing key"));
+        assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
+        runtime.fireEvent("tick");
+        assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void manifestRejectsDuplicateKeysAndDefaultsOfTheWrongType() throws Exception {
+        Path folder = Files.createDirectory(directory.resolve("Folder"));
+        String valid = """
+                {"key":"enabled","label":"Enabled","type":"boolean","default":true}
+                """;
+        Path manifest = folder.resolve("pack.json");
+        Files.writeString(manifest, "{\"packFormat\":1,\"settings\":[" + valid + "," + valid + "]}");
+        assertTrue(assertThrows(IOException.class, () -> new HudPack(folder)).getMessage().contains("Duplicate"));
+        Files.writeString(manifest, "{\"packFormat\":1,\"settings\":[" + valid.replace("true", "\"true\"") + "]}");
+        assertTrue(assertThrows(IOException.class, () -> new HudPack(folder)).getMessage().contains("Invalid default"));
     }
 
     @Test void discoveryRequiresBothFilesAtThePackRoot() throws Exception {
@@ -105,11 +168,11 @@ class HudPackTest {
         CobaltRuntime runtime = runtime(new ArrayList<>());
         for (String json : new String[]{"{}", "{\"packFormat\":2}", "{\"packFormat\":\"1\"}", "{\"packFormat\":1.9}"}) {
             Files.writeString(manifest, json);
-            IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder"));
+            IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
             assertTrue(error.getMessage().contains("packFormat"));
         }
         Files.writeString(manifest, "{\"packFormat\":1}");
-        IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder"));
+        IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
         assertTrue(error.getMessage().contains("main.lua"));
     }
 
@@ -123,7 +186,7 @@ class HudPackTest {
                 """));
         var calls = new ArrayList<String>();
         CobaltRuntime runtime = runtime(calls);
-        assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Folder"));
+        assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
         runtime.fireEvent("tick");
         assertTrue(calls.isEmpty());
     }
@@ -132,17 +195,21 @@ class HudPackTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var registrar = registry.registrar("luahud");
         registrar.event("tick", "");
-        var record = registrar.root().function("record", LuaType.nil(), "");
-        var owner = record.parameter("owner", LuaType.string(), "");
-        record.call(arguments -> {
-            calls.add(arguments.get(owner));
-            return null;
-        });
+        registerRecorder(registry, calls);
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start(directory);
         return runtime;
+    }
+
+    private static void registerRecorder(ApiRegistry registry, List<String> calls) {
+        var record = registry.registrar("fixture").root().function("record", LuaType.nil(), "");
+        var owner = record.parameter("owner", LuaType.string(), "");
+        record.call(arguments -> {
+            calls.add(arguments.get(owner));
+            return null;
+        });
     }
 
     private static Map<String, String> files(String main, String owner) {

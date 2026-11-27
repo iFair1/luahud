@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 public class LuaHUDScreen extends Screen {
+    static final int TITLE_Y = 14;
     private final Screen parent;
     private HeaderWidget header;
     private ProfileListWidget profileList;
@@ -53,7 +54,7 @@ public class LuaHUDScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 14, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
     }
 
     public void reloadProfiles() {

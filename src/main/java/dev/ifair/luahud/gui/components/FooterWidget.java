@@ -10,8 +10,8 @@ import net.minecraft.util.Util;
 public class FooterWidget {
     private static final int GAP = 8;
     public static final int MARGIN = 8;
-    private static final int BUTTON_WIDTH = 150;
-    public static final int BUTTON_HEIGHT = 20;
+    private static final int BUTTON_WIDTH = ButtonWidget.DEFAULT_WIDTH;
+    public static final int BUTTON_HEIGHT = ButtonWidget.DEFAULT_HEIGHT;
 
     private final LuaHUDScreen screen;
 

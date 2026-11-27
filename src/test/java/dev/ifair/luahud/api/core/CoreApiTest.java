@@ -67,6 +67,11 @@ class CoreApiTest {
     }
 
     @Test
+    void hudPackSettingLookupExposesItsKeyInStubs() {
+        assertTrue(StubGenerator.generate(registry).contains("function lh.settings.get(key) end"));
+    }
+
+    @Test
     void keybindLookupAndStubIncludeRegisteredActions() throws Exception {
         String id = "key.luahud.test";
         KeyBinding binding = new KeyBinding(id, InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT,
