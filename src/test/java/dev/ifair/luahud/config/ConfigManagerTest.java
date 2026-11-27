@@ -443,17 +443,15 @@ class ConfigManagerTest {
         Path folder = Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("First"));
         Path modules = Files.createDirectory(folder.resolve("widgets"));
         Path script = Files.writeString(modules.resolve("health.lua"), "return 'first'");
+        Path zip = ConfigManager.PROFILES_DIR.resolve("First.zip");
+        Files.writeString(folder.resolve("pack.json"), "{\"packFormat\":1}");
+        writeHudPackZip(zip, false);
         FileWatcher watcher = new FileWatcher();
         watcher.start();
         try {
             assertEquals(List.of("First", "Second"), names());
-            Files.writeString(folder.resolve("pack.json"), "{\"packVersion\":1}");
             Files.writeString(folder.resolve("main.lua"), "require('widgets.health')");
-            Path zip = ConfigManager.PROFILES_DIR.resolve("First.zip");
-            try (var archive = new ZipOutputStream(Files.newOutputStream(zip))) {
-                archive.putNextEntry(new ZipEntry("pack.json"));
-                archive.write("{\"packVersion\":1}".getBytes(StandardCharsets.UTF_8));
-            }
+            writeHudPackZip(zip, true);
             await(watcher::consumeReloadSignal);
             assertEquals(4, names().size());
             assertTrue(names().containsAll(List.of("pack/First", "pack/First.zip")));
@@ -492,6 +490,14 @@ class ConfigManagerTest {
         ConfigManager.setShowHiddenFiles(true);
         ConfigData saved = new Gson().fromJson(Files.readString(ConfigManager.JSON_CONFIG), ConfigData.class);
         assertEquals("gameTime", saved.sectionDurationClock);
+    }
+
+    private static void writeHudPackZip(Path zip, boolean withEntrypoint) throws Exception {
+        try (var archive = new ZipOutputStream(Files.newOutputStream(zip))) {
+            archive.putNextEntry(new ZipEntry("pack.json"));
+            archive.write("{\"packFormat\":1}".getBytes(StandardCharsets.UTF_8));
+            if (withEntrypoint) archive.putNextEntry(new ZipEntry("main.lua"));
+        }
     }
 
     private static void await(BooleanSupplier condition) {

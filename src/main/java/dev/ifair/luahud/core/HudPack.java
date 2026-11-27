@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** Reads the same pack layout from a directory or a ZIP without extracting it. */
@@ -31,13 +32,29 @@ public final class HudPack {
         try (InputStream stream = open(MANIFEST)) {
             if (stream == null) throw new IOException("Hudpack is missing " + MANIFEST);
             JsonElement document = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
-            JsonElement version = document.isJsonObject() ? document.getAsJsonObject().get("packVersion") : null;
-            if (version == null || !version.isJsonPrimitive() || !version.getAsJsonPrimitive().isNumber()
-                    || version.getAsBigDecimal().compareTo(BigDecimal.ONE) != 0) {
-                throw new IOException("Expected packVersion 1 in " + MANIFEST);
+            JsonElement format = document.isJsonObject() ? document.getAsJsonObject().get("packFormat") : null;
+            if (format == null || !format.isJsonPrimitive() || !format.getAsJsonPrimitive().isNumber()
+                    || format.getAsBigDecimal().compareTo(BigDecimal.ONE) != 0) {
+                throw new IOException("Expected packFormat 1 in " + MANIFEST);
             }
         } catch (JsonParseException | NumberFormatException error) {
             throw new IOException("Invalid hudpack " + MANIFEST, error);
+        }
+    }
+
+    public static boolean hasRequiredFiles(Path candidate) {
+        try {
+            if (Files.isDirectory(candidate, LinkOption.NOFOLLOW_LINKS)) {
+                Path root = candidate.toRealPath();
+                return resolveFile(root, MANIFEST) != null && resolveFile(root, ENTRYPOINT) != null;
+            }
+            if (!candidate.getFileName().toString().endsWith(".zip")
+                    || !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) return false;
+            try (ZipFile zip = new ZipFile(candidate.toFile())) {
+                return fileEntry(zip, MANIFEST) != null && fileEntry(zip, ENTRYPOINT) != null;
+            }
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
@@ -63,18 +80,27 @@ public final class HudPack {
             String entry = relative.toString().replace(File.separatorChar, '/');
             return openZip(subdirectory.isEmpty() ? entry : subdirectory + "/" + entry);
         }
-        Path root = path.resolve(subdirectory);
+        Path file = resolveFile(path.resolve(subdirectory), relative.toString());
+        return file == null ? null : Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static Path resolveFile(Path root, String relative) throws IOException {
         Path file = root.resolve(relative);
         if (!Files.isRegularFile(file)) return null;
         Path real = file.toRealPath();
-        return real.startsWith(root) ? Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS) : null;
+        return real.startsWith(root) ? real : null;
+    }
+
+    private static ZipEntry fileEntry(ZipFile zip, String name) {
+        ZipEntry entry = zip.getEntry(name);
+        return entry != null && !entry.isDirectory() ? entry : null;
     }
 
     private InputStream openZip(String name) throws IOException {
         ZipFile zip = new ZipFile(path.toFile());
         try {
-            var entry = zip.getEntry(name);
-            if (entry != null && !entry.isDirectory()) {
+            ZipEntry entry = fileEntry(zip, name);
+            if (entry != null) {
                 return new FilterInputStream(zip.getInputStream(entry)) {
                     @Override public void close() throws IOException {
                         try {

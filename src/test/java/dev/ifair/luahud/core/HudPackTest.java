@@ -54,7 +54,7 @@ class HudPackTest {
     }
 
     @Test void assetsResolveInsideBothPackFormats() throws Exception {
-        Map<String, String> entries = Map.of("pack.json", "{\"packVersion\":1}", "main.lua", "",
+        Map<String, String> entries = Map.of("pack.json", "{\"packFormat\":1}", "main.lua", "",
                 "assets/icons/bar.png", "texture", "private.png", "outside assets");
         Path folder = Files.createDirectory(directory.resolve("Folder"));
         Path zip = directory.resolve("Archive.zip");
@@ -75,16 +75,40 @@ class HudPackTest {
         assertNull(new HudPack(folder).openAsset("link.png"));
     }
 
+    @Test void discoveryRequiresBothFilesAtThePackRoot() throws Exception {
+        Path folder = Files.createDirectory(directory.resolve("Folder"));
+        Path zip = directory.resolve("Archive.zip");
+        String manifest = "{\"packFormat\":1}";
+        writeFolder(folder, Map.of("main.lua", ""));
+        writeZip(zip, Map.of("main.lua", "", "nested/pack.json", manifest));
+        assertFalse(HudPack.hasRequiredFiles(folder));
+        assertFalse(HudPack.hasRequiredFiles(zip));
+
+        Files.createDirectory(folder.resolve("pack.json"));
+        writeZip(zip, Map.of("pack.json", manifest, "main.lua/", ""));
+        assertFalse(HudPack.hasRequiredFiles(folder));
+        assertFalse(HudPack.hasRequiredFiles(zip));
+
+        Files.delete(folder.resolve("pack.json"));
+        writeFolder(folder, Map.of("pack.json", manifest));
+        writeZip(zip, Map.of("pack.json", manifest, "main.lua", ""));
+        assertTrue(HudPack.hasRequiredFiles(folder));
+        assertTrue(HudPack.hasRequiredFiles(zip));
+
+        Files.writeString(zip, "not a ZIP");
+        assertFalse(HudPack.hasRequiredFiles(zip));
+    }
+
     @Test void rejectsUnsupportedManifestAndMissingEntrypoint() throws Exception {
         Path folder = Files.createDirectory(directory.resolve("Folder"));
         Path manifest = folder.resolve("pack.json");
         CobaltRuntime runtime = runtime(new ArrayList<>());
-        for (String json : new String[]{"{}", "{\"packVersion\":2}", "{\"packVersion\":\"1\"}", "{\"packVersion\":1.9}"}) {
+        for (String json : new String[]{"{}", "{\"packFormat\":2}", "{\"packFormat\":\"1\"}", "{\"packFormat\":1.9}"}) {
             Files.writeString(manifest, json);
             IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder"));
-            assertTrue(error.getMessage().contains("packVersion"));
+            assertTrue(error.getMessage().contains("packFormat"));
         }
-        Files.writeString(manifest, "{\"packVersion\":1}");
+        Files.writeString(manifest, "{\"packFormat\":1}");
         IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder"));
         assertTrue(error.getMessage().contains("main.lua"));
     }
@@ -92,7 +116,7 @@ class HudPackTest {
     @Test void failedPackLoadRemovesCallbacksAndCannotRequireFromProfiles() throws Exception {
         Path folder = Files.createDirectory(directory.resolve("Folder"));
         Files.writeString(directory.resolve("outside.lua"), "return true");
-        writeFolder(folder, Map.of("pack.json", "{\"packVersion\":1}", "main.lua", """
+        writeFolder(folder, Map.of("pack.json", "{\"packFormat\":1}", "main.lua", """
                 lh.on('tick', function() lh.record('failed') end)
                 package.path = '../?.lua'
                 require('outside')
@@ -122,7 +146,7 @@ class HudPackTest {
     }
 
     private static Map<String, String> files(String main, String owner) {
-        return Map.of("pack.json", "{\"packVersion\":1}", "main.lua", main,
+        return Map.of("pack.json", "{\"packFormat\":1}", "main.lua", main,
                 "widgets/health.lua", "return {owner='" + owner + "'}", "late.lua", "return require('widgets.health')");
     }
 

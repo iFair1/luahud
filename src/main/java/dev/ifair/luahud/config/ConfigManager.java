@@ -186,7 +186,7 @@ public class ConfigManager {
 
     static String profileId(Path path) {
         String filename = path.getFileName().toString();
-        if (isPackDirectory(path) || (filename.endsWith(".zip") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))) {
+        if (HudPack.hasRequiredFiles(path)) {
             return ConfigData.isValidProfileName(filename) ? PACK_PREFIX + filename : null;
         }
         if (!filename.endsWith(".lua") || !Files.isRegularFile(path)) return null;
