@@ -10,6 +10,7 @@ import dev.ifair.luahud.core.Engine;
 import dev.ifair.luahud.core.EventDispatcher;
 import dev.ifair.luahud.core.ProfileKeybindManager;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.gui.LuaHUDErrorsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;
 import dev.ifair.luahud.render.RenderBuffer;
 import net.fabricmc.api.ClientModInitializer;
@@ -35,20 +36,21 @@ import org.slf4j.LoggerFactory;
 public class LuaHUD implements ClientModInitializer {
 	public static final String MOD_ID = "luahud";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	//? if <1.21.9 {
+	private static final String KEY_CATEGORY = "LuaHUD";
+	//?} else {
+	/*private static final KeyBinding.Category KEY_CATEGORY =
+			KeyBinding.Category.create(net.minecraft.util.Identifier.of(MOD_ID, "main"));
+	*///?}
 	private static KeyBinding openScreenKey;
+	private static KeyBinding openErrorsKey;
+	private static KeyBinding openErrorsOrConfigKey;
 
 	@Override
 	public void onInitializeClient() {
-		openScreenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-				"Open Config Screen", // These are translation keys, but I'm very lazy now so ill put literal text like this
-				InputUtil.Type.KEYSYM,
-				GLFW.GLFW_KEY_H,
-				//? if <1.21.9 {
-				"LuaHUD"
-				//?} else {
-				/*KeyBinding.Category.create(net.minecraft.util.Identifier.of(MOD_ID, "main"))
-				*///?}
-		));
+		openScreenKey = registerScreenKey("Open Config Screen", GLFW.GLFW_KEY_H);
+		openErrorsKey = registerScreenKey("key.luahud.open_errors", GLFW.GLFW_KEY_UNKNOWN);
+		openErrorsOrConfigKey = registerScreenKey("key.luahud.open_errors_or_config", GLFW.GLFW_KEY_UNKNOWN);
 
 		ConfigManager.load();
 		ConfigInstaller.generateDefaults();
@@ -118,14 +120,33 @@ public class LuaHUD implements ClientModInitializer {
         }
     }
 
+	private static KeyBinding registerScreenKey(String id, int defaultKey) {
+		return KeyBindingHelper.registerKeyBinding(new KeyBinding(id, InputUtil.Type.KEYSYM, defaultKey, KEY_CATEGORY));
+	}
+
 	private static void handleKeybinds(MinecraftClient client) {
-		boolean openScreen = false;
-		while (openScreenKey.wasPressed()) openScreen = true;
-		if (openScreen && client.currentScreen == null) {
-			client.setScreen(new LuaHUDScreen(null));
+		boolean openConfig = consumePresses(openScreenKey);
+		boolean openErrors = consumePresses(openErrorsKey);
+		boolean openErrorsOrConfig = consumePresses(openErrorsOrConfigKey);
+		if (client.currentScreen == null && (openConfig || openErrors || openErrorsOrConfig)) {
+			if (shouldOpenErrors(openErrors, openErrorsOrConfig, ErrorManager.distinctCount())) {
+				client.setScreen(new LuaHUDErrorsScreen(null, null));
+			} else {
+				client.setScreen(new LuaHUDScreen(null));
+			}
 		}
 
 		ProfileKeybindManager.tick(client);
+	}
+
+	static boolean shouldOpenErrors(boolean openErrors, boolean openErrorsOrConfig, int errorCount) {
+		return openErrors || (openErrorsOrConfig && errorCount > 0);
+	}
+
+	private static boolean consumePresses(KeyBinding binding) {
+		boolean pressed = false;
+		while (binding.wasPressed()) pressed = true;
+		return pressed;
 	}
 
 }
