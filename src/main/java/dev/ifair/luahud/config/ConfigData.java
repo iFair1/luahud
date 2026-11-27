@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class ConfigData {
+    static final String PACK_PREFIX = "pack/";
     static final int DEFAULT_LUA_TIMEOUT_MS = 25;
     static final int MAX_LUA_TIMEOUT_MS = 1000;
 
@@ -19,6 +20,14 @@ public final class ConfigData {
     int luaTimeoutMs = DEFAULT_LUA_TIMEOUT_MS;
     String sectionDurationClock = "realTime";
     List<ProfileData> profiles = new ArrayList<>();
+
+    public static boolean isHudPack(String name) {
+        return name != null && name.startsWith(PACK_PREFIX);
+    }
+
+    public static String profileDisplayName(String name) {
+        return isHudPack(name) ? name.substring(PACK_PREFIX.length()) : name;
+    }
 
     static boolean isValidProfileName(String name) {
         if (name == null || name.isBlank() || name.equals(".") || name.equals("..")

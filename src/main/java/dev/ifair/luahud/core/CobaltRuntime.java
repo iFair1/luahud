@@ -128,7 +128,7 @@ public final class CobaltRuntime {
                 });
             }
             packSettings.put(profile, settings);
-            execute(LuaModules.skipBom(source), "@" + file.getFileName() + "/" + HudPack.ENTRYPOINT,
+            execute(LuaModules.skipBom(source), "@" + HudPack.ENTRYPOINT,
                     profile, environment);
         } catch (IOException | LuaError | CompileException | RuntimeException error) {
             unloadProfile(profile);

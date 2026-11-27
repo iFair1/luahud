@@ -36,7 +36,6 @@ public class ConfigManager {
     static final Path API_DIR = MOD_CONFIG_DIR.resolve("api");
     static final Path JSON_CONFIG = CONFIG_DIR.resolve("luahud.json");
 
-    private static final String PACK_PREFIX = "pack/";
     private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private static final AtomicBoolean profileReloadNeeded = new AtomicBoolean(false);
     private static ConfigData config = new ConfigData();
@@ -178,17 +177,17 @@ public class ConfigManager {
     }
 
     public static boolean isHudPack(String name) {
-        return name != null && name.startsWith(PACK_PREFIX);
+        return ConfigData.isHudPack(name);
     }
 
     public static String profileDisplayName(String name) {
-        return isHudPack(name) ? name.substring(PACK_PREFIX.length()) : name;
+        return ConfigData.profileDisplayName(name);
     }
 
     static String profileId(Path path) {
         String filename = path.getFileName().toString();
         if (HudPack.hasRequiredFiles(path)) {
-            return ConfigData.isValidProfileName(filename) ? PACK_PREFIX + filename : null;
+            return ConfigData.isValidProfileName(filename) ? ConfigData.PACK_PREFIX + filename : null;
         }
         if (!filename.endsWith(".lua") || !Files.isRegularFile(path)) return null;
         String name = filename.substring(0, filename.length() - 4);
@@ -415,7 +414,7 @@ public class ConfigManager {
         boolean pack = isHudPack(oldName);
         boolean zip = pack && !Files.isDirectory(oldFile, LinkOption.NOFOLLOW_LINKS);
         if (zip && newName.endsWith(".zip")) newName = newName.substring(0, newName.length() - 4);
-        String prefix = pack ? PACK_PREFIX : "";
+        String prefix = pack ? ConfigData.PACK_PREFIX : "";
         String extension = zip ? ".zip" : "";
         String newId = prefix + newName + extension;
         if (oldName.equals(newId)) return;

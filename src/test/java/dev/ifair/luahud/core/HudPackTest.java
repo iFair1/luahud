@@ -4,6 +4,8 @@ import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
+import dev.ifair.luahud.error.ErrorEntry;
+import dev.ifair.luahud.error.ErrorManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.squiddev.cobalt.LuaError;
@@ -136,6 +138,43 @@ class HudPackTest {
         assertTrue(assertThrows(IOException.class, () -> new HudPack(folder)).getMessage().contains("Duplicate"));
         Files.writeString(manifest, "{\"packFormat\":1,\"settings\":[" + valid.replace("true", "\"true\"") + "]}");
         assertTrue(assertThrows(IOException.class, () -> new HudPack(folder)).getMessage().contains("Invalid default"));
+    }
+
+    @Test void errorsShowPackFilesAndKeepLegacyProfilesSeparate() throws Exception {
+        Path folder = Files.createDirectory(directory.resolve("Example"));
+        Path zip = directory.resolve("Example.zip");
+        String manifest = "{\"packFormat\":1}";
+        writeFolder(folder, Map.of("pack.json", manifest, "main.lua", "error('broken main')"));
+        writeZip(zip, Map.of("pack.json", manifest, "main.lua", "require('widgets.health')",
+                "widgets/health.lua", "lh.on('tick', function() error('broken module') end)"));
+        CobaltRuntime runtime = runtime(new ArrayList<>());
+        ErrorManager.beginProfileReload();
+        try {
+            LuaError load = assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Example", new JsonObject()));
+            ErrorManager.reportProfile("pack/Example", "load", load);
+            ErrorManager.reportProfile("Example", "load", "Example.lua:1: broken main");
+            runtime.executePack(zip, "pack/Example.zip", new JsonObject());
+            runtime.fireEvent("tick");
+
+            List<ErrorEntry> errors = ErrorManager.snapshot().stream().filter(error -> !error.system()).toList();
+            assertEquals(List.of("Example.lua", "Example/main.lua", "Example.zip/widgets/health.lua"),
+                    errors.stream().map(ErrorEntry::source).toList());
+            assertEquals(List.of("Example", "Example", "Example.zip"), errors.stream().map(ErrorEntry::displayGroup).toList());
+            assertEquals("1", errors.getLast().line());
+            ErrorManager.beginProfileReload("pack/Example");
+            assertTrue(ErrorManager.snapshot().stream().anyMatch(error -> error.group().equals("Example")));
+
+            writeFolder(folder, Map.of("main.lua", "require('utils')", "utils.lua", "\nreturn {"));
+            LuaError compile = assertThrows(LuaError.class,
+                    () -> runtime.executePack(folder, "pack/Example", new JsonObject()));
+            ErrorManager.reportProfile("pack/Example", "load", compile);
+            ErrorEntry module = ErrorManager.snapshot().stream().filter(error -> error.group().equals("pack/Example"))
+                    .findFirst().orElseThrow();
+            assertEquals("Example/utils.lua", module.source(), module.message());
+            assertEquals("2", module.line());
+        } finally {
+            ErrorManager.beginProfileReload();
+        }
     }
 
     @Test void discoveryRequiresBothFilesAtThePackRoot() throws Exception {
