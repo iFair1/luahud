@@ -42,7 +42,7 @@ public class ProfileEntry extends ProfileListEntry {
     private boolean finishingNameEdit;
 
     // Separate values so I can do an O(1) access
-    private String profileName;
+    private final String profileName;
     private String keybind;
     private boolean active;
     private boolean hidden;
@@ -89,13 +89,13 @@ public class ProfileEntry extends ProfileListEntry {
                 boolean wasFocused = isFocused();
                 super.setFocused(focused);
                 if (wasFocused && !isFocused() && !finishingNameEdit) {
-                    setText(profileName);
+                    setText(ConfigManager.profileDisplayName(profileName));
                 }
             }
         };
 
         this.nameField.setTooltip(Tooltip.of(Text.translatable("gui.luahud.profile.rename")));
-        this.nameField.setText(profileName);
+        this.nameField.setText(ConfigManager.profileDisplayName(profileName));
         this.nameField.setVisible(false);
 
         this.visibilityButton = iconButton(
@@ -178,7 +178,7 @@ public class ProfileEntry extends ProfileListEntry {
         if (nameField.isVisible()) {
             nameField.render(context, mouseX, mouseY, tickDelta);
         } else {
-            String name = client.textRenderer.trimToWidth(profileName, nameField.getInnerWidth());
+            String name = client.textRenderer.trimToWidth(ConfigManager.profileDisplayName(profileName), nameField.getInnerWidth());
             int textY = y + (BUTTON_SIZE - client.textRenderer.fontHeight) / 2 + LABEL_Y_OFFSET;
             context.drawTextWithShadow(client.textRenderer, name, nameX + 4, textY, 0xFFFFFFFF);
         }
@@ -245,7 +245,7 @@ public class ProfileEntry extends ProfileListEntry {
 
     private void cancelNameEdit() {
         finishingNameEdit = true;
-        nameField.setText(profileName);
+        nameField.setText(ConfigManager.profileDisplayName(profileName));
         nameField.setFocused(false);
         finishingNameEdit = false;
     }
@@ -259,9 +259,8 @@ public class ProfileEntry extends ProfileListEntry {
     private void applyNameEdit() {
         String newName = nameField.getText();
         ConfigManager.renameProfile(profileName, newName);
-        profileName = newName;
         finishingNameEdit = true;
-        nameField.setText(profileName);
+        nameField.setText(ConfigManager.profileDisplayName(profileName));
         nameField.setFocused(false);
         finishingNameEdit = false;
         list.reloadProfiles();

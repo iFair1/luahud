@@ -34,7 +34,7 @@ public final class Engine {
     final KeyInputEvents keyInputEvents = new KeyInputEvents();
     private CobaltRuntime runtime;
     private final Map<String, Boolean> knownProfiles = new LinkedHashMap<>();
-    private final List<Profile> loadedProfiles = new ArrayList<>();
+    private final Set<String> loadedProfiles = new HashSet<>();
 
     public Engine(ApiRegistry registry) {
         this.registry = registry;
@@ -77,6 +77,7 @@ public final class Engine {
         if (!inWorld.getAsBoolean()) return;
         reloadPending = false;
         RenderBuffer.clear();
+        if (runtime != null) runtime.closePackTextures();
         ErrorManager.beginProfileReload();
         try {
             CobaltRuntime replacement = runtimeFactory.get();
@@ -94,15 +95,30 @@ public final class Engine {
     }
 
     public void runProfile(String name) {
-        runScript(ConfigManager.getProfilePath(name), name);
-        ConfigManager.getProfiles().stream().filter(profile -> profile.getName().equals(name)).findFirst()
-                .ifPresent(profile -> loadedProfiles.add(new Profile(name, true, profile.isHidden(), profile.getKeybind())));
+        Path file = ConfigManager.getProfilePath(name);
+        if (ConfigManager.isHudPack(name)) {
+            if (!isReady()) return;
+            try {
+                runtime.executePack(file, name);
+                LuaHUD.LOGGER.info("Hudpack loaded successfully at {}", file.toAbsolutePath());
+            } catch (Exception error) {
+                ErrorManager.reportProfile(name, "load", error);
+                return;
+            }
+        } else {
+            runScript(file, name);
+        }
+        loadedProfiles.add(name);
     }
 
     private void fireReload() {
         // Test/addon registries may still declare reload without a payload.
         if (registry == null) runtime.fireEvent("reload");
-        else fireEvent("reload", List.copyOf(loadedProfiles));
+        else fireEvent("reload", ConfigManager.getProfiles().stream()
+                .filter(profile -> loadedProfiles.contains(profile.getName()))
+                .map(profile -> new Profile(ConfigManager.profileDisplayName(profile.getName()), true,
+                        profile.isHidden(), profile.getKeybind()))
+                .toList());
     }
 
     private void rememberProfiles() {
@@ -122,7 +138,7 @@ public final class Engine {
             if (!Objects.equals(knownProfiles.get(name), active)) changed.add(name);
         });
         knownProfiles.keySet().stream().filter(name -> !current.containsKey(name)).forEach(changed::add);
-        loadedProfiles.clear();
+        loadedProfiles.removeAll(changed);
         for (String name : changed) {
             runtime.unloadProfile(name);
             ErrorManager.beginProfileReload(name);
@@ -158,6 +174,7 @@ public final class Engine {
             keyInputEvents.clear();
             ErrorManager.drainEvents();
             if (worldActive || runtime != null) {
+                if (runtime != null) runtime.closePackTextures();
                 runtime = null;
                 RenderBuffer.clear();
                 RenderModule.resetSection();
@@ -209,6 +226,7 @@ public final class Engine {
     }
     public void shutdown() {
         fileWatcher.stop();
+        if (runtime != null) runtime.closePackTextures();
         runtime = null;
         worldActive = false;
         ErrorManager.drainEvents();

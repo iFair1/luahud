@@ -14,12 +14,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Field;
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -430,6 +434,49 @@ class ConfigManagerTest {
             await(() -> !ConfigManager.hasProfile("First"));
 
             assertEquals(List.of("Second", "Third"), names());
+        } finally {
+            watcher.stop();
+        }
+    }
+
+    @Test void watcherDiscoversFolderAndZipAndTracksNestedChangesAsOneHud() throws Exception {
+        Path folder = Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("First"));
+        Path modules = Files.createDirectory(folder.resolve("widgets"));
+        Path script = Files.writeString(modules.resolve("health.lua"), "return 'first'");
+        FileWatcher watcher = new FileWatcher();
+        watcher.start();
+        try {
+            assertEquals(List.of("First", "Second"), names());
+            Files.writeString(folder.resolve("pack.json"), "{\"packVersion\":1}");
+            Files.writeString(folder.resolve("main.lua"), "require('widgets.health')");
+            Path zip = ConfigManager.PROFILES_DIR.resolve("First.zip");
+            try (var archive = new ZipOutputStream(Files.newOutputStream(zip))) {
+                archive.putNextEntry(new ZipEntry("pack.json"));
+                archive.write("{\"packVersion\":1}".getBytes(StandardCharsets.UTF_8));
+            }
+            await(watcher::consumeReloadSignal);
+            assertEquals(4, names().size());
+            assertTrue(names().containsAll(List.of("pack/First", "pack/First.zip")));
+            assertEquals("First.zip", ConfigManager.profileDisplayName("pack/First.zip"));
+            watcher.consumeChangedProfiles();
+
+            Files.writeString(script, "return 'updated'");
+            await(watcher::consumeReloadSignal);
+            assertEquals(Set.of("pack/First"), watcher.consumeChangedProfiles());
+
+            ConfigManager.renameProfile("pack/First.zip", "Archive");
+            assertTrue(Files.isRegularFile(ConfigManager.PROFILES_DIR.resolve("Archive.zip")));
+            ConfigManager.renameProfile("pack/First", "Renamed pack");
+            await(watcher::consumeReloadSignal);
+            watcher.consumeChangedProfiles();
+            Path renamed = ConfigManager.PROFILES_DIR.resolve("Renamed pack");
+            Files.writeString(renamed.resolve("widgets/health.lua"), "return 'renamed'");
+            await(watcher::consumeReloadSignal);
+            assertEquals(Set.of("pack/Renamed pack"), watcher.consumeChangedProfiles());
+
+            ConfigManager.deleteProfile("pack/Renamed pack");
+            assertFalse(Files.exists(renamed));
+            assertTrue(Files.isRegularFile(ConfigManager.PROFILES_DIR.resolve("First.lua")));
         } finally {
             watcher.stop();
         }

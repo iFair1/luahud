@@ -4,7 +4,11 @@ import dev.ifair.luahud.error.ErrorManager;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -29,16 +33,15 @@ public class FileWatcher {
 
             watchService = FileSystems.getDefault().newWatchService();
             Files.createDirectories(ConfigManager.SYSTEM_DIR);
-            for (Path directory : new Path[]{ConfigManager.PROFILES_DIR, ConfigManager.SYSTEM_DIR}) {
-                directory.register(watchService, StandardWatchEventKinds.ENTRY_CREATE,
-                        StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_DELETE);
-            }
+            Map<WatchKey, Path> directories = new HashMap<>();
+            registerTree(ConfigManager.PROFILES_DIR, watchService, directories);
+            register(ConfigManager.SYSTEM_DIR, watchService, directories);
 
             syncExistingFiles();
 
             running = true;
             WatchService service = watchService;
-            watchThread = new Thread(() -> runWatcher(service), "LuaHUD-FileWatcher");
+            watchThread = new Thread(() -> runWatcher(service, directories), "LuaHUD-FileWatcher");
             watchThread.setDaemon(true);
             watchThread.start();
 
@@ -48,28 +51,54 @@ public class FileWatcher {
         }
     }
 
-    // Make sure every .lua file in the PROFILES_DIR matches someone in the luahud.json
+    private static void register(Path directory, WatchService service, Map<WatchKey, Path> directories) throws IOException {
+        WatchKey key = directory.register(service, StandardWatchEventKinds.ENTRY_CREATE,
+                StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_DELETE);
+        // Registering a renamed directory can return its existing watch key.
+        directories.put(key, directory);
+    }
+
+    private static void registerTree(Path root, WatchService service, Map<WatchKey, Path> directories) throws IOException {
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs) throws IOException {
+                try {
+                    register(directory, service, directories);
+                } catch (NoSuchFileException ignored) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                } catch (IOException error) {
+                    if (directory.equals(ConfigManager.PROFILES_DIR)) throw error;
+                    ErrorManager.reportSystem("file watcher", error);
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult visitFileFailed(Path file, IOException error) {
+                if (!(error instanceof NoSuchFileException)) ErrorManager.reportSystem("file watcher", error);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
     private void syncExistingFiles() {
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(ConfigManager.PROFILES_DIR, "*" + LUA_EXTENSION)) {
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(ConfigManager.PROFILES_DIR)) {
             for (Path file : files) {
-                if (!Files.isRegularFile(file)) continue;
-                String profileName = profileName(file);
-                if (!ConfigManager.hasProfile(profileName)) ConfigManager.addProfile(profileName);
+                reconcileFile(file);
             }
         } catch (IOException e) {
             ErrorManager.reportSystem("profile sync", e);
+            return;
         }
 
         for (ConfigData.ProfileData profile : ConfigManager.getProfiles()) {
-            String profileName = profile.getName();
-            Path expectedFile = ConfigManager.getProfilePath(profileName);
-            if (Files.notExists(expectedFile)) {
-                ConfigManager.removeProfile(profileName);
+            String id = profile.getName();
+            if (!Objects.equals(id, ConfigManager.profileId(ConfigManager.getProfilePath(id)))) {
+                ConfigManager.removeProfile(id);
             }
         }
     }
 
-    private void runWatcher(WatchService service) {
+    private void runWatcher(WatchService service, Map<WatchKey, Path> directories) {
         Set<Path> changedFiles = new LinkedHashSet<>();
         boolean overflow = false;
         try {
@@ -78,37 +107,63 @@ public class FileWatcher {
                 key = changedFiles.isEmpty() && !overflow
                         ? service.take() : service.poll(SAVE_QUIET_PERIOD_MS, TimeUnit.MILLISECONDS);
                 if (key == null) {
+                    Set<String> changed = new LinkedHashSet<>();
                     synchronized (ConfigManager.class) {
-                        if (overflow) syncExistingFiles();
-                        for (Path changedFile : changedFiles) reconcileFile(changedFile);
-                    }
-                    synchronized (changedProfiles) {
                         if (overflow) {
-                            ConfigManager.getProfiles().forEach(profile -> changedProfiles.add(profile.getName()));
-                            changedProfiles.addAll(ConfigManager.getSystemScripts());
+                            registerTree(ConfigManager.PROFILES_DIR, service, directories);
+                            syncExistingFiles();
+                            ConfigManager.getProfiles().forEach(profile -> changed.add(profile.getName()));
+                            changed.addAll(ConfigManager.getSystemScripts());
                         }
-                        for (Path file : changedFiles) changedProfiles.add(profileName(file));
+                        for (Path file : changedFiles) {
+                            if (file.getParent().equals(ConfigManager.SYSTEM_DIR)) {
+                                String name = file.getFileName().toString();
+                                changed.add("system/" + name.substring(0, name.length() - LUA_EXTENSION.length()));
+                            } else {
+                                String id = reconcileFile(file);
+                                if (id != null) changed.add(id);
+                            }
+                        }
+                        for (ConfigData.ProfileData profile : ConfigManager.getProfiles()) {
+                            String id = profile.getName();
+                            Path file = ConfigManager.getProfilePath(id);
+                            if (changedFiles.contains(file) && !changed.contains(id)) {
+                                ConfigManager.removeProfile(id);
+                                changed.add(id);
+                            }
+                        }
                     }
-                    reloadNeeded.set(true);
+                    if (!changed.isEmpty()) {
+                        synchronized (changedProfiles) {
+                            changedProfiles.addAll(changed);
+                            reloadNeeded.set(true);
+                        }
+                    }
                     changedFiles.clear();
                     overflow = false;
                     continue;
                 }
+                Path directory = directories.get(key);
+                if (directory == null) continue;
                 for (WatchEvent<?> event : key.pollEvents()) {
                     if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
                         overflow = true;
                         continue;
                     }
 
-                    Path changedFile = ((Path) key.watchable()).resolve((Path) event.context());
-                    String fileName = changedFile.toString();
-
-                    if (!fileName.endsWith(LUA_EXTENSION)) continue;
-                    changedFiles.add(changedFile);
+                    Path changedFile = directory.resolve((Path) event.context());
+                    if (directory.equals(ConfigManager.SYSTEM_DIR)) {
+                        if (changedFile.getFileName().toString().endsWith(LUA_EXTENSION)) changedFiles.add(changedFile);
+                    } else {
+                        if (event.kind() == StandardWatchEventKinds.ENTRY_CREATE
+                                && Files.isDirectory(changedFile, LinkOption.NOFOLLOW_LINKS)) {
+                            registerTree(changedFile, service, directories);
+                        }
+                        Path root = ConfigManager.PROFILES_DIR;
+                        changedFiles.add(root.resolve(root.relativize(changedFile).getName(0)));
+                    }
                 }
-                boolean valid = key.reset();
-
-                if (!valid) break;
+                if (!key.reset()) directories.remove(key);
             }
         } catch (ClosedWatchServiceException e) {
             // Here will trigger when the watcher is closed. No problem, just skip
@@ -119,26 +174,10 @@ public class FileWatcher {
         }
     }
 
-    private void reconcileFile(Path changedFile) {
-        if (changedFile.getParent().equals(ConfigManager.SYSTEM_DIR)) return;
-        // Editors may delete and recreate a script during one save. Reconcile
-        // only after the event burst settles, preserving its profile settings.
-        String profileName = profileName(changedFile);
-        Path profileFile = changedFile;
-        if (Files.notExists(profileFile)) {
-            ConfigManager.removeProfile(profileName);
-        } else if (Files.isRegularFile(profileFile) && !ConfigManager.hasProfile(profileName)) {
-            ConfigManager.addProfile(profileName);
-        }
-    }
-
-    private static String profileName(Path file) {
-        String name = stripExtension(file.getFileName().toString());
-        return file.getParent().equals(ConfigManager.SYSTEM_DIR) ? "system/" + name : name;
-    }
-
-    private static String stripExtension(String fileName) {
-        return fileName.substring(0, fileName.length() - LUA_EXTENSION.length());
+    private static String reconcileFile(Path file) {
+        String id = ConfigManager.profileId(file);
+        if (id != null) ConfigManager.addDiscoveredProfile(id);
+        return id;
     }
 
     // This should be called by main thread to see if needsReload

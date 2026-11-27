@@ -6,6 +6,7 @@ import dev.ifair.luahud.api.models.BlockModel;
 import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
 import dev.ifair.luahud.render.CanvasTransform;
+import dev.ifair.luahud.render.HudPackTextures;
 import dev.ifair.luahud.render.InlineAlignment;
 import dev.ifair.luahud.render.InlineDirection;
 import dev.ifair.luahud.render.RenderBuffer;
@@ -39,7 +40,8 @@ public final class RenderModule {
     };
     private static SectionState currentState = SectionState.defaults();
     private static SectionState canvasPreviousState;
-    private record InvocationState(SectionState section, SectionState canvasPrevious) {}
+    private static HudPackTextures packTextures;
+    private record InvocationState(SectionState section, SectionState canvasPrevious, HudPackTextures packTextures) {}
     private static final Deque<InvocationState> INVOCATION_STATES = new ArrayDeque<>();
     private static ClientWorld entityCacheWorld;
 
@@ -52,7 +54,12 @@ public final class RenderModule {
     }
 
     public static void beginInvocation(Object owner) {
-        INVOCATION_STATES.push(new InvocationState(currentState, canvasPreviousState));
+        beginInvocation(owner, null);
+    }
+
+    public static void beginInvocation(Object owner, HudPackTextures textures) {
+        INVOCATION_STATES.push(new InvocationState(currentState, canvasPreviousState, packTextures));
+        packTextures = textures;
         RenderBuffer.beginInvocation(owner);
         resetSection();
     }
@@ -62,6 +69,7 @@ public final class RenderModule {
         InvocationState previous = INVOCATION_STATES.pop();
         currentState = previous.section();
         canvasPreviousState = previous.canvasPrevious();
+        packTextures = previous.packTextures();
     }
 
     static SectionState currentSectionState() {
@@ -147,8 +155,8 @@ public final class RenderModule {
             return null;
         });
 
-        FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture by namespaced path.");
-        LuaParameter<String> texturePath = drawTexture.parameter("path", LuaType.string(), "Namespaced texture path");
+        FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture from Minecraft resources or the current hudpack.");
+        LuaParameter<String> texturePath = drawTexture.parameter("path", LuaType.string(), "Namespaced texture path or a path relative to the hudpack assets directory");
         LuaParameter<LuaTableValue> textureOpts = drawTexture.optionalParameter("options", textureOptions, "Rendering options");
         drawTexture.call(arguments -> {
             drawTexture(arguments.get(texturePath), arguments.get(textureOpts));
@@ -519,11 +527,12 @@ public final class RenderModule {
     private static void drawTexture(String path, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
         CanvasTransform transform = prepareDraw(options);
-        MinecraftClient client = MinecraftClient.getInstance();
-        Identifier texture = textureIdentifier(path,
-                identifier -> client.getResourceManager().getResource(identifier).isPresent());
+        HudPackTextures.Texture asset = packTextures != null && path.indexOf(':') < 0 ? packTextures.get(path) : null;
+        Identifier texture = asset == null ? textureIdentifier(path, identifier ->
+                MinecraftClient.getInstance().getResourceManager().getResource(identifier).isPresent()) : asset.id();
         if (RenderBuffer.isCanvas()) {
-            CanvasModule.drawImage(texture, options, transform);
+            if (asset == null) CanvasModule.drawImage(texture, options, transform);
+            else CanvasModule.drawImage(texture, asset.width(), asset.height(), options, transform);
             return;
         }
         if (options.contains("width") || options.contains("height")

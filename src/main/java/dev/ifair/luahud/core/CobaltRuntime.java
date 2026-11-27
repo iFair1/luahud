@@ -3,6 +3,7 @@ package dev.ifair.luahud.core;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
+import dev.ifair.luahud.render.HudPackTextures;
 import dev.ifair.luahud.render.RenderBuffer;
 import dev.ifair.luahud.render.VanillaHudElement;
 import dev.ifair.luahud.error.ErrorManager;
@@ -17,6 +18,7 @@ import org.squiddev.cobalt.function.LuaFunction;
 import org.squiddev.cobalt.lib.CoreLibraries;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -38,6 +40,7 @@ public final class CobaltRuntime {
     private final Map<String, List<Callback>> listeners = new HashMap<>();
     private final List<Timer> timers = new ArrayList<>();
     private final Map<String, Object> loadOwners = new HashMap<>();
+    private final Map<String, HudPackTextures> packTextures = new HashMap<>();
     private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
     private LuaState state;
     private LuaValueConverter converter;
@@ -74,6 +77,7 @@ public final class CobaltRuntime {
     }
 
     public void start(Path scriptsDirectory) throws LuaError {
+        closePackTextures();
         listeners.clear(); timers.clear(); loadOwners.clear();
         hudHideRequests.clear();
         RenderBuffer.clear();
@@ -101,14 +105,34 @@ public final class CobaltRuntime {
 
     Varargs execute(InputStream source, String name, String profile) throws LuaError, CompileException {
         ready();
+        return execute(source, name, profile, state.globals());
+    }
+
+    void executePack(Path file, String profile) throws IOException, LuaError, CompileException {
+        ready();
+        HudPack pack = new HudPack(file);
+        try (InputStream source = pack.open(HudPack.ENTRYPOINT)) {
+            if (source == null) throw new IOException("Hudpack is missing " + HudPack.ENTRYPOINT);
+            LuaTable environment = LuaModules.packEnvironment(state, pack);
+            packTextures.put(profile, new HudPackTextures(pack));
+            execute(LuaModules.skipBom(source), "@" + file.getFileName() + "/" + HudPack.ENTRYPOINT,
+                    profile, environment);
+        } catch (IOException | LuaError | CompileException | RuntimeException error) {
+            unloadProfile(profile);
+            throw error;
+        }
+    }
+
+    private Varargs execute(InputStream source, String name, String profile, LuaTable environment)
+            throws LuaError, CompileException {
         String previousProfile = currentProfile;
         currentProfile = profile;
-        RenderModule.beginInvocation(loadOwners.computeIfAbsent(profile, ignored -> new Object()));
+        RenderModule.beginInvocation(loadOwners.computeIfAbsent(profile, ignored -> new Object()), packTextures.get(profile));
         try {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
             try {
-                Varargs result = LuaThread.runMain(state, LoadState.load(state, source, name, state.globals()));
+                Varargs result = LuaThread.runMain(state, LoadState.load(state, source, name, environment));
                 throwIfTimedOut();
                 return result;
             } catch (LuaError error) {
@@ -168,7 +192,7 @@ public final class CobaltRuntime {
     private boolean invokeCallback(Callback callback, String cooldownKey, EventType<?> event, Object payload) {
         String previousProfile = currentProfile;
         currentProfile = callback.profile;
-        RenderModule.beginInvocation(callback);
+        RenderModule.beginInvocation(callback, packTextures.get(callback.profile));
         try {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
@@ -250,6 +274,13 @@ public final class CobaltRuntime {
         timers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
                 .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
         removeProfileRegistrations(profile);
+        HudPackTextures textures = packTextures.remove(profile);
+        if (textures != null) textures.close();
+    }
+
+    void closePackTextures() {
+        packTextures.values().forEach(HudPackTextures::close);
+        packTextures.clear();
     }
 
     private void removeProfileRegistrations(String profile) {
