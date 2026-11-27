@@ -23,9 +23,6 @@ public final class LuaHUDErrorsScreen extends Screen {
     private static final int HEADER_HEIGHT = 42;
     private static final int TOOLBAR_HEIGHT = 24;
     private static final int FOOTER_HEIGHT = 34;
-    private static final DateTimeFormatter COPY_TIME_FORMAT = DateTimeFormatter
-            .ofPattern("yyyy-MM-dd HH:mm:ss")
-            .withZone(ZoneId.systemDefault());
 
     @Nullable
     private final Screen parent;
@@ -139,7 +136,7 @@ public final class LuaHUDErrorsScreen extends Screen {
 
     @Override
     public void close() {
-        if (this.client != null) this.client.setScreen(this.parent);
+        if (this.client != null) this.client.setScreen(new LuaHUDScreen(null));
     }
 
     private ButtonWidget filterButton(Text label, int x, int y, int width, ErrorListWidget.Filter target) {
