@@ -67,7 +67,7 @@ public final class LuaHUDCommands {
     }
 
     private static int openMenu(MinecraftClient client) {
-        client.send(() -> client.setScreen(new LuaHUDScreen(null)));
+        client.send(() -> client.setScreen(new LuaHUDScreen()));
         return 1;
     }
 

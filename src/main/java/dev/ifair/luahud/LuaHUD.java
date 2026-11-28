@@ -132,7 +132,7 @@ public class LuaHUD implements ClientModInitializer {
 			if (shouldOpenErrors(openErrors, openErrorsOrConfig, ErrorManager.distinctCount())) {
 				client.setScreen(new LuaHUDErrorsScreen(null, null));
 			} else {
-				client.setScreen(new LuaHUDScreen(null));
+				client.setScreen(new LuaHUDScreen());
 			}
 		}
 

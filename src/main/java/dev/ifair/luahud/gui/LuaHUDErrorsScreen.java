@@ -136,7 +136,7 @@ public final class LuaHUDErrorsScreen extends Screen {
 
     @Override
     public void close() {
-        if (this.client != null) this.client.setScreen(new LuaHUDScreen(null));
+        if (this.client != null) this.client.setScreen(new LuaHUDScreen());
     }
 
     private ButtonWidget filterButton(Text label, int x, int y, int width, ErrorListWidget.Filter target) {

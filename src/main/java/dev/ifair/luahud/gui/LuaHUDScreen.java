@@ -24,6 +24,10 @@ public class LuaHUDScreen extends Screen {
     @Nullable
     private ProfileEntry keybindProfile;
 
+    public LuaHUDScreen() {
+        this(null);
+    }
+
     public LuaHUDScreen(Screen screen) {
         super(Text.translatable("gui.luahud.title"));
         this.parent = screen;
