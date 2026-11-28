@@ -3,7 +3,7 @@
 	"id": "luahud",
 	"version": "${version}",
 	"name": "LuaHUD",
-	"description": "Creates extremely customizable and powerful HUDs using Lua scripting",
+	"description": "Creates extremely customizable and flexible HUDs using Lua scripting",
 	"authors": [
 		"iFair"
 	],
