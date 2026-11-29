@@ -327,7 +327,9 @@ public final class RenderModule {
                         .optional("rowGap", LuaType.integer(),
                                 "Unscaled transparent gap between rows; defaults to 0")
                         .optional("inlineSpacing", LuaType.integer(),
-                                "Unscaled background spacing between visible elements; defaults to 0");
+                                "Unscaled background spacing between visible elements; defaults to 0")
+                        .optional("inlineGap", LuaType.integer(),
+                                "Unscaled transparent gap between visible elements; defaults to 0");
             }
             if (section || text) {
                 fields.optional("textColor", color, "Text color")
@@ -395,7 +397,8 @@ public final class RenderModule {
                 scale(options, "scale", defaultLayout.scale()), rowHeight.value(), rowHeight.auto(),
                 options.integer("rowSpacing", defaultLayout.rowSpacing()),
                 options.integer("inlineSpacing", defaultLayout.inlineSpacing()),
-                options.integer("rowGap", defaultLayout.rowGap()));
+                options.integer("rowGap", defaultLayout.rowGap()),
+                options.integer("inlineGap", defaultLayout.inlineGap()));
         return new SectionState(
                 layout,
                 options.bool("shadow", defaults.shadow()),

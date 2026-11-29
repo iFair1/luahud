@@ -72,7 +72,8 @@ final class RenderLayoutEngine {
                     .toList();
             int contentWidth = elements.stream().mapToInt(MeasuredElement::width).sum();
             int visibleCount = (int) elements.stream().filter(element -> element.width() > 0).count();
-            int inlineSpacing = Math.max(0, visibleCount - 1) * options.scaledInlineSpacing();
+            int inlineSpacing = Math.max(0, visibleCount - 1)
+                    * (options.scaledInlineSpacing() + options.scaledInlineGap());
             int padding = contentWidth == 0 ? 0
                     : RenderDimensions.scaleOffset(RenderDimensions.PADDING_LEFT, options.scale())
                     + RenderDimensions.scaleOffset(RenderDimensions.PADDING_RIGHT, options.scale());
@@ -106,7 +107,9 @@ final class RenderLayoutEngine {
     ) {
         int firstVisible = firstVisible(row.elements());
         int lastVisible = lastVisible(row.elements());
-        int cursor = options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT ? rowX : rowX + row.width();
+        boolean leftToRight = options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT;
+        int cursor = leftToRight ? rowX : rowX + row.width();
+        int inlineGap = options.scaledInlineGap();
 
         int topSpacing = options.anchor().bottom() ? options.spacingBelow() : options.spacingAbove();
 
@@ -114,12 +117,12 @@ final class RenderLayoutEngine {
             MeasuredElement measured = row.elements().get(index);
             if (measured.width() == 0) continue;
 
-            int leftPadding = index == (options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT ? firstVisible : lastVisible)
+            int leftPadding = index == (leftToRight ? firstVisible : lastVisible)
                     ? RenderDimensions.scaleOffset(RenderDimensions.PADDING_LEFT, options.scale()) : 0;
-            int rightPadding = index == (options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT ? lastVisible : firstVisible)
+            int rightPadding = index == (leftToRight ? lastVisible : firstVisible)
                     ? RenderDimensions.scaleOffset(RenderDimensions.PADDING_RIGHT, options.scale()) : 0;
             if (index != lastVisible) {
-                if (options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT) {
+                if (leftToRight) {
                     rightPadding += options.scaledInlineSpacing();
                 } else {
                     leftPadding += options.scaledInlineSpacing();
@@ -127,7 +130,7 @@ final class RenderLayoutEngine {
             }
             int backgroundWidth = leftPadding + measured.width() + rightPadding;
 
-            if (options.inlineDirection() == InlineDirection.RIGHT_TO_LEFT) cursor -= backgroundWidth;
+            if (!leftToRight) cursor -= backgroundWidth;
             RenderElement element = measured.element();
             int backgroundX = cursor + RenderDimensions.scaleOffset(element.offsetX(), options.scale());
             int backgroundY = rowY + RenderDimensions.scaleOffset(element.offsetY(), options.scale());
@@ -144,7 +147,8 @@ final class RenderLayoutEngine {
                     options.scale(),
                     rowHeight + options.scaledRowSpacing()
             ));
-            if (options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT) cursor += backgroundWidth;
+            if (leftToRight) cursor += backgroundWidth;
+            if (index != lastVisible) cursor += leftToRight ? inlineGap : -inlineGap;
         }
     }
 

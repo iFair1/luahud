@@ -233,7 +233,7 @@ class RenderLayoutEngineTest {
             for (RowDirection direction : RowDirection.values()) {
                 RenderSection section = new RenderSection(new SectionLayout(
                         anchor, 0, 0, RowAlignment.LEFT, InlineAlignment.TOP,
-                        InlineDirection.LEFT_TO_RIGHT, direction, 2f, 12, true, 2, 0, 3));
+                        InlineDirection.LEFT_TO_RIGHT, direction, 2f, 12, true, 2, 0, 3, 0));
                 section.add(text("a"), true);
                 section.add(text("bb"), true);
 
@@ -289,6 +289,34 @@ class RenderLayoutEngineTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test void inlineGapSeparatesBackgroundsInBothDirectionsAndSkipsZeroWidthElements() {
+        for (InlineDirection direction : InlineDirection.values()) {
+            RenderSection section = new RenderSection(new SectionLayout(
+                    Anchor.TOP_RIGHT, 5, 0, RowAlignment.RIGHT, InlineAlignment.TOP,
+                    direction, RowDirection.TOP_TO_BOTTOM, 2f, 12, true, 2, 1, 0, 3));
+            section.add(text(""), false);
+            section.add(text("aa"), false);
+            section.add(text(""), false);
+            section.add(text("bbbb"), false);
+            section.add(text(""), true);
+            section.add(text("c"), true);
+
+            var elements = layout(section, 100, 60);
+            assertEquals(3, elements.size());
+            boolean normal = direction == InlineDirection.LEFT_TO_RIGHT;
+            var left = elements.get(normal ? 0 : 1);
+            var right = elements.get(normal ? 1 : 0);
+            assertEquals(67, left.backgroundX());
+            assertEquals(10, elements.get(0).backgroundWidth());
+            assertEquals(12, elements.get(1).backgroundWidth());
+            assertEquals(6, right.backgroundX() - (left.backgroundX() + left.backgroundWidth()));
+            assertEquals(95, right.backgroundX() + right.backgroundWidth());
+            var shortRow = elements.get(2);
+            assertEquals(10, shortRow.backgroundWidth());
+            assertEquals(95, shortRow.backgroundX() + shortRow.backgroundWidth());
         }
     }
 

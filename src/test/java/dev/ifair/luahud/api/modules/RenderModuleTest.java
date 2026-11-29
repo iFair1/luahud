@@ -80,6 +80,7 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field rowGap? integer Unscaled transparent gap between rows; defaults to 0"));
         assertTrue(stub.contains("---@field inlineSpacing? integer "
                 + "Unscaled background spacing between visible elements; defaults to 0"));
+        assertTrue(stub.contains("---@field inlineGap? integer Unscaled transparent gap between visible elements; defaults to 0"));
         assertTrue(stub.contains("---@field inlineAlign? \"top\" | \"center\" | \"bottom\" "
                 + "Vertical alignment of elements within a row; defaults to center"));
         assertTrue(stub.contains("---@param count? integer Number of line breaks; defaults to 1"));
@@ -318,6 +319,14 @@ class RenderModuleTest {
         assertEquals(3, state.layout().rowGap());
         assertThrows(IllegalArgumentException.class,
                 () -> RenderModule.sectionState(new LuaTableValue(Map.of("rowGap", -1))));
+    }
+
+    @Test void inlineGapDefaultsToZeroAndCannotBeNegative() {
+        assertEquals(0, RenderModule.sectionState(null).layout().inlineGap());
+        SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("inlineGap", 3)));
+        assertEquals(3, state.layout().inlineGap());
+        assertThrows(IllegalArgumentException.class,
+                () -> RenderModule.sectionState(new LuaTableValue(Map.of("inlineGap", -1))));
     }
 
     @Test void inlineSpacingDefaultsToZeroAndCannotBeNegative() {
