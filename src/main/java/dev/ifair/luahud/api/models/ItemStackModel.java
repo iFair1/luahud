@@ -9,11 +9,14 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 
@@ -29,37 +32,52 @@ public final class ItemStackModel {
         model.string("name", "Localized item name", value -> value.getName().getString());
         var count = model.integer("count", "Stack count; defaults to 1 for input tables", ItemStack::getCount).inputDefault(1);
         model.integer("maxCount", "Maximum stack count", ItemStack::getMaxCount);
-        var damage = model.optionalInteger("damage", "Current item damage", value -> value.isDamageable() ? value.getDamage() : null).inputOptional();
-        var damageLeft = model.optionalInteger("damageLeft", "Remaining durability", value -> value.isDamageable() ? value.getMaxDamage() - value.getDamage() : null).inputOptional();
-        model.optionalInteger("maxDamage", "Maximum durability", value -> value.isDamageable() ? value.getMaxDamage() : null);
+        model.bool("breakable", "Whether this stack can take durability damage", ItemStack::isDamageable);
+        model.bool("enchantable", "Whether this stack supports enchanting at a table or an anvil using the loaded world's enchantments", stack -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            ClientWorld world = client == null ? null : client.world;
+            return isEnchantable(stack, world == null ? null : world.getRegistryManager());
+        });
+        var damage = model.integer("damage", "Current item damage, or -1 if unbreakable", value -> value.isDamageable() ? value.getDamage() : -1).inputOptional();
+        var damageLeft = model.integer("damageLeft", "Remaining durability, or -1 if unbreakable", value -> value.isDamageable() ? value.getMaxDamage() - value.getDamage() : -1).inputOptional();
+        model.integer("maxDamage", "Maximum durability, or -1 if unbreakable", value -> value.isDamageable() ? value.getMaxDamage() : -1);
         var enchantments = model.optionalField("enchantments", LuaType.map(RegistryIds.ENCHANTMENT, LuaType.integer()), "Enchantments keyed by namespaced ID", ItemStackModel::enchantments).inputOptional();
         model.fromFields(fields -> {
             Item item = registryValue(Registries.ITEM, fields.get(id), "item");
             ItemStack source = fields.source();
-            ItemStack stack = source != null && source.isOf(item) ? source.copy() : new ItemStack(item);
+            boolean sameItem = source != null && source.isOf(item);
+            ItemStack stack = sameItem ? source.copy() : new ItemStack(item);
             stack.setCount(fields.get(count));
-            Integer itemDamage;
-            if (fields.isExplicit(damage)) {
-                itemDamage = fields.get(damage);
-            } else if (fields.isExplicit(damageLeft)) {
-                itemDamage = stack.getMaxDamage() - fields.get(damageLeft);
-            } else if (source != null && source.isOf(item)) {
-                itemDamage = null;
-            } else {
-                itemDamage = fields.get(damage);
-                if (itemDamage == null) {
+            if (stack.isDamageable()) {
+                boolean explicitRemaining = fields.isExplicit(damageLeft);
+                Integer itemDamage = fields.isExplicit(damage) || (!sameItem && !explicitRemaining) ? fields.get(damage) : null;
+                if (itemDamage != null && itemDamage != -1) {
+                    stack.setDamage(itemDamage);
+                } else if (explicitRemaining || !sameItem) {
                     Integer remaining = fields.get(damageLeft);
-                    if (remaining != null) itemDamage = stack.getMaxDamage() - remaining;
+                    if (remaining != null && remaining != -1) stack.setDamage(stack.getMaxDamage() - remaining);
                 }
             }
-            if (itemDamage != null) stack.setDamage(itemDamage);
-            if (source == null || !source.isOf(item) || fields.isExplicit(enchantments)) {
+            if (!sameItem || fields.isExplicit(enchantments)) {
                 if (fields.isExplicit(enchantments)) stack.set(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
                 addEnchantments(stack, fields.get(enchantments));
             }
             return stack;
         });
         return model;
+    }
+
+    static boolean isEnchantable(ItemStack stack, RegistryWrapper.WrapperLookup registries) {
+        if (stack.isEmpty() || !EnchantmentHelper.canHaveEnchantments(stack)) return false;
+        if (stack.isOf(Items.ENCHANTED_BOOK) || (stack.isOf(Items.BOOK) && stack.isEnchantable())) return true;
+        if (registries == null) return stack.isEnchantable();
+        return registries
+                //? if <1.21.2 {
+                .getWrapperOrThrow(RegistryKeys.ENCHANTMENT)
+                //?} else {
+                /*.getOrThrow(RegistryKeys.ENCHANTMENT)
+                *///?}
+                .streamEntries().anyMatch(entry -> entry.value().isAcceptableItem(stack));
     }
 
     static void addEnchantments(ItemStack stack, Map<String, Integer> enchantments) {

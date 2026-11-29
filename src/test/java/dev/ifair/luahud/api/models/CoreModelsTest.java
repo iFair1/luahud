@@ -9,6 +9,8 @@ import dev.ifair.luahud.core.CobaltRuntime;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.passive.HorseEntity;
 import net.minecraft.entity.passive.DonkeyEntity;
@@ -21,6 +23,11 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryBuilder;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -168,12 +175,51 @@ class CoreModelsTest {
         runtime.execute("lh.capture({id='minecraft:stone'})", "minimal-stack");
         assertEquals(Items.STONE, result.get().getItem());
         assertEquals(1, result.get().getCount());
+        runtime.execute("""
+                assert(lh.stack.breakable and lh.stack.enchantable)
+                assert(lh.stack.damage == 100 and lh.stack.maxDamage > lh.stack.damage)
+                assert(lh.stack.damageLeft == lh.stack.maxDamage - lh.stack.damage)
+                lh.capture({id='minecraft:diamond_pickaxe', damageLeft=-1})
+                """, "durability-sentinel-input");
+        assertEquals(0, result.get().getDamage());
         runtime.execute("stack=lh.stack; stack.damageLeft=10; lh.capture(stack)", "remaining-durability");
         assertEquals(source.getMaxDamage() - 10, result.get().getDamage());
         assertEquals(source.get(DataComponentTypes.CUSTOM_NAME), result.get().get(DataComponentTypes.CUSTOM_NAME));
         assertEquals(100, source.getDamage());
         runtime.execute("lh.capture(lh.stack)", "unchanged");
         assertSame(source, result.get());
+
+        //? if <1.21.5 {
+        source.set(DataComponentTypes.UNBREAKABLE, new net.minecraft.component.type.UnbreakableComponent(true));
+        //?} else {
+        /*source.set(DataComponentTypes.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        *///?}
+        runtime.execute("""
+                assert(not lh.stack.breakable)
+                assert(lh.stack.damage == -1 and lh.stack.damageLeft == -1 and lh.stack.maxDamage == -1)
+                stack=lh.stack; stack.id='minecraft:iron_pickaxe'; lh.capture(stack)
+                """, "unbreakable-stack");
+        assertEquals(Items.IRON_PICKAXE, result.get().getItem());
+        assertEquals(0, result.get().getDamage());
+    }
+
+    @Test void enchantingIncludesAnvilOnlyItemsAndRespectsStackComponents() {
+        var bindingCurse = Enchantment.builder(Enchantment.definition(
+                RegistryEntryList.of(Items.CARVED_PUMPKIN.getRegistryEntry()),
+                1, 1, Enchantment.constantCost(25), Enchantment.constantCost(50), 8))
+                .build(Enchantments.BINDING_CURSE.getValue());
+        var registries = new RegistryBuilder()
+                .addRegistry(RegistryKeys.ENCHANTMENT, entries -> entries.register(Enchantments.BINDING_CURSE, bindingCurse))
+                .createWrapperLookup(DynamicRegistryManager.of(Registries.REGISTRIES));
+        ItemStack pumpkin = new ItemStack(Items.CARVED_PUMPKIN);
+        assertFalse(pumpkin.isDamageable());
+        assertFalse(pumpkin.isEnchantable());
+        assertTrue(ItemStackModel.isEnchantable(pumpkin, registries));
+        ItemStack log = new ItemStack(Items.OAK_LOG);
+        assertFalse(log.isDamageable());
+        assertFalse(ItemStackModel.isEnchantable(log, registries));
+        pumpkin.remove(DataComponentTypes.ENCHANTMENTS);
+        assertFalse(ItemStackModel.isEnchantable(pumpkin, registries));
     }
 
     @Test void horseFamilyUsesClientTrackedAttributesAndIncludesDonkeysAndMules() {

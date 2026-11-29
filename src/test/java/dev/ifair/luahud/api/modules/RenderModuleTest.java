@@ -88,7 +88,11 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field damage? integer Current item damage"));
         assertTrue(stub.contains("---@field damageLeft? integer Remaining durability"));
         assertTrue(stub.contains("---@field enchantments? table<EnchantmentId, integer>"));
-        assertTrue(stub.contains("---@field maxDamage? integer Maximum durability"));
+        assertTrue(stub.contains("---@field damage integer Current item damage, or -1"));
+        assertTrue(stub.contains("---@field damageLeft integer Remaining durability, or -1"));
+        assertTrue(stub.contains("---@field maxDamage integer Maximum durability, or -1"));
+        assertTrue(stub.contains("---@field breakable boolean"));
+        assertTrue(stub.contains("---@field enchantable boolean"));
         assertTrue(stub.contains("---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
         assertEquals(5, count(stub, "---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
         String entityOptions = stub.substring(stub.indexOf("---@class EntityOptions"));
