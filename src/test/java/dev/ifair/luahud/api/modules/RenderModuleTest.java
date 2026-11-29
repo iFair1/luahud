@@ -239,12 +239,26 @@ class RenderModuleTest {
         assertEquals(0, defaults.layout().offsetX());
         assertEquals(0, defaults.layout().offsetY());
 
-        for (String anchor : List.of("topLeft", "topCenter", "topRight",
+        for (String anchor : List.of("topLeft", "topCenter", "topRight", "centerLeft", "centerRight",
                 "bottomLeft", "bottomCenter", "bottomRight")) {
             SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", anchor)));
             assertEquals(0, state.layout().offsetX(), anchor);
             assertEquals(0, state.layout().offsetY(), anchor);
         }
+    }
+
+    @Test void verticallyCenteredSectionsDefaultToZeroOffsetsAndAlignRowsToTheirEdge() {
+        SectionState left = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", "centerLeft")));
+        SectionState right = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", "centerRight")));
+
+        assertEquals(Anchor.CENTER_LEFT, left.layout().anchor());
+        assertEquals(0, left.layout().offsetX());
+        assertEquals(0, left.layout().offsetY());
+        assertEquals(RowAlignment.LEFT, left.layout().rowAlignment());
+        assertEquals(Anchor.CENTER_RIGHT, right.layout().anchor());
+        assertEquals(0, right.layout().offsetX());
+        assertEquals(0, right.layout().offsetY());
+        assertEquals(RowAlignment.RIGHT, right.layout().rowAlignment());
     }
 
     @Test void centerAnchorsDefaultToZeroHorizontalOffsetAndCenteredRows() {

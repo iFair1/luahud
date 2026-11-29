@@ -293,15 +293,18 @@ public final class RenderModule {
             fields.optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
                     .optional("backgroundColor", color, "ARGB integer, RGB/ARGB hex string, or Color table")
                     .optional("offsetX", LuaType.integer(), section
-                            ? "Horizontal inset for edge anchors or signed shift for center anchors"
+                            ? "Horizontal inset from the left or right edge, or signed shift from the horizontal center"
                             : "Local horizontal offset")
-                    .optional("offsetY", LuaType.integer(), section ? "Vertical inset from the top or bottom edge; defaults to 0" : "Local vertical offset");
+                    .optional("offsetY", LuaType.integer(), section
+                            ? "Vertical inset from the top or bottom edge, or signed shift from the vertical center; defaults to 0"
+                            : "Local vertical offset");
             if (section) {
                 fields.optional("id", LuaType.string(), "Shared section ID; replaces any existing section with this ID")
                         .optional("visible", LuaType.bool(), "Whether this section is drawn; defaults to true")
                         .optional("duration", LuaType.number(), "Positive lifetime in seconds; omitted sections last until this callback runs again")
                         .optional("anchor", LuaType.union(
                                 LuaType.literal("topLeft"), LuaType.literal("topCenter"), LuaType.literal("topRight"),
+                                LuaType.literal("centerLeft"), LuaType.literal("centerRight"),
                                 LuaType.literal("bottomLeft"), LuaType.literal("bottomCenter"), LuaType.literal("bottomRight")),
                                 "Screen anchor")
                         .optional("rowAlign", LuaType.union(

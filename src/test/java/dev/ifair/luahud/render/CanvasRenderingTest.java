@@ -108,6 +108,20 @@ class CanvasRenderingTest {
         assertTrue(rootCanvas(0).drawing().clip);
     }
 
+    @Test void centerRightCanvasUsesItsScaledHeightAndSignedVerticalOffset() throws Exception {
+        var runtime = runtime();
+        runtime.execute("lh.canvas({anchor='centerRight',offsetX=7,offsetY=-9,width=100,height=40,scale=2}); "
+                + "lh.drawRect(0,0,10,10)", "anchor");
+        var layout = new RenderLayoutEngine().layout(RenderBuffer.sections(),
+                (e, s) -> RenderElementMeasurer.width(e, null, s),
+                (e, s) -> RenderElementMeasurer.height(e, null, s), 400, 240);
+        var positioned = layout.elements().getFirst();
+
+        assertEquals(193, positioned.contentX());
+        assertEquals(71, positioned.contentY());
+        assertEquals(80, positioned.rowHeight());
+    }
+
     @Test void invocationStateRestoresAnOpenCanvasAcrossNestedEvents() throws Exception {
         // A nested event is fired through the registry's publisher, as addons do.
         var registry = new ApiRegistry(ignored -> {});

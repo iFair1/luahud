@@ -4,12 +4,14 @@ public enum Anchor {
     TOP_LEFT(Horizontal.LEFT, Vertical.TOP),
     TOP_CENTER(Horizontal.CENTER, Vertical.TOP),
     TOP_RIGHT(Horizontal.RIGHT, Vertical.TOP),
+    CENTER_LEFT(Horizontal.LEFT, Vertical.CENTER),
+    CENTER_RIGHT(Horizontal.RIGHT, Vertical.CENTER),
     BOTTOM_LEFT(Horizontal.LEFT, Vertical.BOTTOM),
     BOTTOM_CENTER(Horizontal.CENTER, Vertical.BOTTOM),
     BOTTOM_RIGHT(Horizontal.RIGHT, Vertical.BOTTOM);
 
     private enum Horizontal { LEFT, CENTER, RIGHT }
-    private enum Vertical { TOP, BOTTOM }
+    private enum Vertical { TOP, CENTER, BOTTOM }
 
     private final Horizontal horizontal;
     private final Vertical vertical;
@@ -25,6 +27,8 @@ public enum Anchor {
             case "topLeft" -> TOP_LEFT;
             case "topCenter" -> TOP_CENTER;
             case "topRight" -> TOP_RIGHT;
+            case "centerLeft" -> CENTER_LEFT;
+            case "centerRight" -> CENTER_RIGHT;
             case "bottomLeft" -> BOTTOM_LEFT;
             case "bottomCenter" -> BOTTOM_CENTER;
             case "bottomRight" -> BOTTOM_RIGHT;
@@ -53,7 +57,11 @@ public enum Anchor {
     }
 
     int resolveY(int screenHeight, int contentHeight, int offsetY) {
-        return vertical == Vertical.TOP ? offsetY : screenHeight - offsetY - contentHeight;
+        return switch (vertical) {
+            case TOP -> offsetY;
+            case CENTER -> (screenHeight - contentHeight) / 2 + offsetY;
+            case BOTTOM -> screenHeight - offsetY - contentHeight;
+        };
     }
 
     boolean bottom() { return vertical == Vertical.BOTTOM; }

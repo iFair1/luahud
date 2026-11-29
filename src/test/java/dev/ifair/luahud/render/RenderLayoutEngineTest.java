@@ -34,6 +34,22 @@ class RenderLayoutEngineTest {
         assertEquals(49, shortRowX(RowAlignment.RIGHT));
     }
 
+    @Test void centerLeftKeepsTheSectionCenteredAsRowsAreAdded() {
+        RenderSection section = new RenderSection(new SectionLayout(
+                Anchor.CENTER_LEFT, 7, 0, RowAlignment.LEFT, InlineAlignment.CENTER,
+                InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM, 1f, 12, false, 2));
+        section.add(text("123456"), true);
+        assertEquals(23, layout(section, 100, 60).getFirst().backgroundY());
+
+        section.add(text("12"), true);
+        List<RenderLayout.PositionedElement> elements = layout(section, 100, 60);
+
+        assertEquals(16, elements.get(0).backgroundY());
+        assertEquals(44, elements.get(1).backgroundY() + elements.get(1).rowHeight());
+        assertEquals(7, elements.get(0).backgroundX());
+        assertEquals(7, elements.get(1).backgroundX());
+    }
+
     @Test void inlineDirectionChangesVisualElementOrderWithoutMovingTheRow() {
         RenderSection leftToRight = section(Anchor.TOP_RIGHT, RowAlignment.RIGHT,
                 InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM);
