@@ -5,6 +5,7 @@ public enum Anchor {
     TOP_CENTER(Horizontal.CENTER, Vertical.TOP),
     TOP_RIGHT(Horizontal.RIGHT, Vertical.TOP),
     CENTER_LEFT(Horizontal.LEFT, Vertical.CENTER),
+    CENTER(Horizontal.CENTER, Vertical.CENTER),
     CENTER_RIGHT(Horizontal.RIGHT, Vertical.CENTER),
     BOTTOM_LEFT(Horizontal.LEFT, Vertical.BOTTOM),
     BOTTOM_CENTER(Horizontal.CENTER, Vertical.BOTTOM),
@@ -28,6 +29,7 @@ public enum Anchor {
             case "topCenter" -> TOP_CENTER;
             case "topRight" -> TOP_RIGHT;
             case "centerLeft" -> CENTER_LEFT;
+            case "center" -> CENTER;
             case "centerRight" -> CENTER_RIGHT;
             case "bottomLeft" -> BOTTOM_LEFT;
             case "bottomCenter" -> BOTTOM_CENTER;

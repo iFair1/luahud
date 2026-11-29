@@ -239,7 +239,7 @@ class RenderModuleTest {
         assertEquals(0, defaults.layout().offsetX());
         assertEquals(0, defaults.layout().offsetY());
 
-        for (String anchor : List.of("topLeft", "topCenter", "topRight", "centerLeft", "centerRight",
+        for (String anchor : List.of("topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight",
                 "bottomLeft", "bottomCenter", "bottomRight")) {
             SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", anchor)));
             assertEquals(0, state.layout().offsetX(), anchor);

@@ -304,7 +304,7 @@ public final class RenderModule {
                         .optional("duration", LuaType.number(), "Positive lifetime in seconds; omitted sections last until this callback runs again")
                         .optional("anchor", LuaType.union(
                                 LuaType.literal("topLeft"), LuaType.literal("topCenter"), LuaType.literal("topRight"),
-                                LuaType.literal("centerLeft"), LuaType.literal("centerRight"),
+                                LuaType.literal("centerLeft"), LuaType.literal("center"), LuaType.literal("centerRight"),
                                 LuaType.literal("bottomLeft"), LuaType.literal("bottomCenter"), LuaType.literal("bottomRight")),
                                 "Screen anchor")
                         .optional("rowAlign", LuaType.union(

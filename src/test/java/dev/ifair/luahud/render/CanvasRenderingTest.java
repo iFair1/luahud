@@ -122,6 +122,28 @@ class CanvasRenderingTest {
         assertEquals(80, positioned.rowHeight());
     }
 
+    @Test void centerAnchorPlacesSectionsAndCanvasesAtTheScreenCenterWithSignedOffsets() throws Exception {
+        var runtime = runtime();
+        runtime.execute("""
+                lh.section({anchor='center', offsetX=7, offsetY=-9})
+                lh.drawItem('minecraft:stone', {newLine=true})
+                lh.drawItem('minecraft:stone')
+                lh.drawItem('minecraft:stone')
+                lh.canvas({anchor='center', offsetX=7, offsetY=-9, width=100, height=40, scale=2})
+                lh.drawRect(0,0,10,10)
+                """, "anchor");
+        var elements = new RenderLayoutEngine().layout(RenderBuffer.sections(),
+                (e, s) -> RenderElementMeasurer.width(e, null, s),
+                (e, s) -> RenderElementMeasurer.height(e, null, s), 400, 240).elements();
+
+        assertEquals(199, elements.get(0).backgroundX());
+        assertEquals(97, elements.get(0).backgroundY());
+        assertEquals(193, elements.get(1).backgroundX());
+        assertEquals(111, elements.get(1).backgroundY());
+        assertEquals(107, elements.get(3).contentX());
+        assertEquals(71, elements.get(3).contentY());
+    }
+
     @Test void invocationStateRestoresAnOpenCanvasAcrossNestedEvents() throws Exception {
         // A nested event is fired through the registry's publisher, as addons do.
         var registry = new ApiRegistry(ignored -> {});
