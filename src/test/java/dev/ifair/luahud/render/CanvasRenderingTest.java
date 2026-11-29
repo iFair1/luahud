@@ -62,9 +62,9 @@ class CanvasRenderingTest {
 
     @Test void recordsCommandsAndSnapshotsOptions() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({width=100,height=40}); local o={x=2.5,y=3,scale=2,rotation=30}; "
+        runtime.execute("lh.canvas({width=100,height=40,textShadow=false}); local o={x=2.5,y=3,scale=2,rotation=30}; "
                 + "lh.draw('A',o); o.x=99; lh.drawRect(0,0,20,6,{color='#80FF0000'}); "
-                + "lh.draw('B',{x=8}); lh.endCanvas()", "canvas");
+                + "lh.draw('B',{x=8,textShadow=true}); lh.endCanvas()", "canvas");
         var canvas = rootCanvas(0).drawing();
         assertEquals(3, canvas.commands().size());
         var first = (CanvasDrawing.Content) canvas.commands().getFirst();
@@ -72,8 +72,11 @@ class CanvasRenderingTest {
         assertEquals(2, first.transform().scale());
         assertEquals(30, first.transform().rotation());
         assertEquals(0, first.element().backgroundColor());
+        assertFalse(((RenderElement.Text) first.element()).shadow());
         assertInstanceOf(CanvasDrawing.Mesh.class, canvas.commands().get(1));
-        assertEquals(8, ((CanvasDrawing.Content) canvas.commands().get(2)).transform().x());
+        var last = (CanvasDrawing.Content) canvas.commands().get(2);
+        assertEquals(8, last.transform().x());
+        assertTrue(((RenderElement.Text) last.element()).shadow());
     }
 
     @Test void inlineCanvasResumesSameRowAndSectionStyle() throws Exception {

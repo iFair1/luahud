@@ -50,15 +50,16 @@ class CallbackRenderingTest {
                 lh.section(); lh.draw('default')
                 lh.section(nil); lh.draw('default', nil)
                 lh.section({}); lh.draw('default', {})
-                lh.section({shadow=false, textColor=0, backgroundColor=0, opacity=0.5})
+                lh.section({textShadow=false, textColor=0, backgroundColor=0, opacity=0.5})
                 lh.draw('styled'); lh.draw('styled', nil); lh.draw('styled', {})
+                lh.drawln('override', {textShadow=true})
                 """, "options");
 
         List<RenderSection> sections = RenderBuffer.sections();
         assertEquals(4, sections.size());
         SectionState defaults = SectionState.defaults();
         RenderElement.Text defaultText = new RenderElement.Text(
-                "default", defaults.textColor(), defaults.backgroundColor(), defaults.shadow(), 0, 0);
+                "default", defaults.textColor(), defaults.backgroundColor(), true, 0, 0);
         for (RenderSection section : sections.subList(0, 3)) {
             assertEquals(defaults.layout(), section.layout());
             assertEquals(List.of(defaultText), section.rows().getFirst().elements());
@@ -66,7 +67,8 @@ class CallbackRenderingTest {
         assertEquals(List.of(
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
-                new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f)),
+                new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
+                new RenderElement.Text("override", 0, 0, true, 0, 0, 0.5f)),
                 sections.getLast().rows().getFirst().elements());
     }
 

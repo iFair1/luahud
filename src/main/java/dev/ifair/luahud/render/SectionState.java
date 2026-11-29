@@ -4,7 +4,7 @@ import java.util.Objects;
 
 public record SectionState(
         SectionLayout layout,
-        boolean shadow,
+        boolean textShadow,
         int textColor,
         int backgroundColor,
         float iconScale,

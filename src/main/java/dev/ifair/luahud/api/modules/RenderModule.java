@@ -204,7 +204,7 @@ public final class RenderModule {
                     .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true");
             var sectionFields = optionsType("CanvasSectionBase", color, true, true, false, false).inputFields();
             for (String key : java.util.List.of("anchor", "offsetX", "offsetY", "scale", "opacity", "id", "duration", "visible",
-                    "textColor", "shadow")) {
+                    "textColor", "textShadow")) {
                 var field = sectionFields.get(key);
                 fields.field(field.name(), field.type(), field.doc(), field.optional());
             }
@@ -232,7 +232,7 @@ public final class RenderModule {
             canvasPreviousState = previous;
             // Canvas content has no implicit row background or icon scale.
             currentState = sectionState(new LuaTableValue(java.util.Map.of(
-                    "backgroundColor", 0, "textColor", canvasState.textColor(), "shadow", canvasState.shadow(),
+                    "backgroundColor", 0, "textColor", canvasState.textColor(), "textShadow", canvasState.textShadow(),
                     "opacity", canvasState.opacity() * (inline ? previous.opacity() : 1))));
             return null;
         });
@@ -336,7 +336,9 @@ public final class RenderModule {
             }
             if (section || text) {
                 fields.optional("textColor", color, "Text color")
-                        .optional("shadow", LuaType.bool(), "Draw text shadow");
+                        .optional("textShadow", LuaType.bool(), section
+                                ? "Draw text shadow by default; defaults to true"
+                                : "Draw text shadow; defaults to the current section or canvas setting");
             }
             fields.optional("scale", LuaType.number(),
                     section ? "Scale applied to the entire section" : "Scale relative to the section; overrides the section default");
@@ -404,7 +406,7 @@ public final class RenderModule {
                 options.integer("inlineGap", defaultLayout.inlineGap()));
         return new SectionState(
                 layout,
-                options.bool("shadow", defaults.shadow()),
+                options.bool("textShadow", defaults.textShadow()),
                 resolveColor(options, "textColor", defaults.textColor()),
                 resolveColor(options, "backgroundColor", defaults.backgroundColor()),
                 scale(options, "iconScale", defaults.iconScale()),
@@ -431,7 +433,7 @@ public final class RenderModule {
         RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.textScale()),
                 resolveColor(options, "textColor", currentState.textColor()),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                options.bool("shadow", currentState.shadow()),
+                options.bool("textShadow", currentState.textShadow()),
                 offset(options, "offsetX"), offset(options, "offsetY"), newline);
     }
 
