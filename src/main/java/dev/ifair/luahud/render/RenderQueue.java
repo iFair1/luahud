@@ -17,7 +17,7 @@ final class RenderQueue {
         SectionLayout savedLayout;
         CanvasDrawing canvas;
         CanvasTransform transform = CanvasTransform.IDENTITY;
-        SectionLayout layout = SectionLayout.defaults(Anchor.TOP_LEFT, 2, 2);
+        SectionLayout layout = SectionState.defaults().layout();
         Invocation(Object owner) { this.owner = owner; }
     }
 

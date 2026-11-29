@@ -68,10 +68,10 @@ class RenderLayoutEngineTest {
         List<RenderLayout.PositionedElement> normal = layout(topToBottom, 100, 60);
         List<RenderLayout.PositionedElement> reversed = layout(bottomToTop, 100, 60);
 
-        assertEquals(30, normal.get(0).rowY());
-        assertEquals(44, normal.get(1).rowY());
-        assertEquals(44, reversed.get(0).rowY());
-        assertEquals(30, reversed.get(1).rowY());
+        assertEquals(32, normal.get(0).rowY());
+        assertEquals(46, normal.get(1).rowY());
+        assertEquals(46, reversed.get(0).rowY());
+        assertEquals(32, reversed.get(1).rowY());
     }
 
     @Test void zeroWidthElementsDoNotStealOuterPadding() {
@@ -98,8 +98,8 @@ class RenderLayoutEngineTest {
         RenderLayout layout = engine.layout(queue.sections(), TEXT_WIDTH, TEXT_HEIGHT, 100, 60);
 
         assertEquals(2, layout.elements().size());
-        assertEquals(2, layout.elements().get(0).rowY());
-        assertEquals(2, layout.elements().get(1).rowY());
+        assertEquals(4, layout.elements().get(0).rowY());
+        assertEquals(4, layout.elements().get(1).rowY());
     }
 
     @Test void blankRowsStillAdvanceTheFollowingRow() {
@@ -124,9 +124,9 @@ class RenderLayoutEngineTest {
         assertEquals(43, elements.get(0).backgroundX());
         assertEquals(14, elements.get(0).backgroundWidth());
         assertEquals(47, elements.get(0).contentX());
-        assertEquals(2, elements.get(0).rowY());
+        assertEquals(4, elements.get(0).rowY());
         assertEquals(45, elements.get(1).backgroundX());
-        assertEquals(26, elements.get(1).rowY());
+        assertEquals(28, elements.get(1).rowY());
         assertEquals(24, elements.get(1).rowHeight());
     }
 
@@ -139,7 +139,7 @@ class RenderLayoutEngineTest {
 
         assertEquals(8, element.backgroundX());
         assertEquals(12, element.contentX());
-        assertEquals(6, element.rowY());
+        assertEquals(8, element.rowY());
     }
 
     @Test void automaticRowsShrinkAndGrowToTheirTallestElement() {
@@ -182,8 +182,8 @@ class RenderLayoutEngineTest {
 
         List<RenderLayout.PositionedElement> elements = layout(section, 100, 60);
 
-        assertEquals(50, elements.get(0).rowY());
-        assertEquals(28, elements.get(1).rowY());
+        assertEquals(52, elements.get(0).rowY());
+        assertEquals(30, elements.get(1).rowY());
     }
 
     @Test void rowSpacingFavorsTheTopWithoutChangingTheDistanceBetweenRows() {
@@ -195,21 +195,37 @@ class RenderLayoutEngineTest {
 
         List<RenderLayout.PositionedElement> elements = layout(section, 100, 60);
 
-        assertEquals(0, elements.get(0).backgroundY());
+        assertEquals(2, elements.get(0).backgroundY());
         assertEquals(15, elements.get(0).rowHeight());
-        assertEquals(17, elements.get(1).rowY());
-        assertEquals(15, elements.get(1).backgroundY());
+        assertEquals(19, elements.get(1).rowY());
+        assertEquals(17, elements.get(1).backgroundY());
     }
 
-    @Test void defaultRowSpacingMovesBothPixelsAboveTheRow() {
-        RenderSection section = section(Anchor.TOP_LEFT, RowAlignment.LEFT,
-                InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM);
-        section.add(text("x"), true);
+    @Test void rowSpacingInsetsContentWhileBackgroundStaysAtTheAnchor() {
+        for (Anchor anchor : List.of(Anchor.TOP_LEFT, Anchor.TOP_RIGHT, Anchor.BOTTOM_LEFT, Anchor.BOTTOM_RIGHT)) {
+            for (int offset : new int[] {0, 5}) {
+                for (int spacing : new int[] {0, 2}) {
+                    RenderSection section = new RenderSection(new SectionLayout(
+                            anchor, offset, offset, anchor.defaultRowAlignment(), InlineAlignment.TOP,
+                            InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM, 1f, 12, true, spacing));
+                    section.add(text("abc"), true);
+                    var element = layout(section, 100, 60).getFirst();
 
-        RenderLayout.PositionedElement element = layout(section, 100, 60).getFirst();
-
-        assertEquals(0, element.backgroundY());
-        assertEquals(14, element.rowHeight());
+                    if (anchor.defaultRowAlignment() == RowAlignment.RIGHT) {
+                        assertEquals(100 - offset, element.backgroundX() + element.backgroundWidth());
+                    } else {
+                        assertEquals(offset, element.backgroundX());
+                    }
+                    if (anchor.bottom()) {
+                        assertEquals(60 - offset, element.backgroundY() + element.rowHeight());
+                        assertEquals(60 - offset - spacing - 3, element.contentY());
+                    } else {
+                        assertEquals(offset, element.backgroundY());
+                        assertEquals(offset + spacing, element.contentY());
+                    }
+                }
+            }
+        }
     }
 
     @Test void inlineSpacingOnlyFillsGapsAndRespectsAnchorsDirectionsAndScale() {
@@ -274,7 +290,7 @@ class RenderLayoutEngineTest {
             };
             assertEquals(shortRowX, elements.get(2).backgroundX());
             assertEquals(6, elements.get(2).backgroundWidth());
-            assertEquals(8, elements.get(0).rowY() + elements.get(0).rowHeight());
+            assertEquals(8, elements.get(0).backgroundY() + elements.get(0).rowHeight());
         }
     }
 
@@ -299,7 +315,7 @@ class RenderLayoutEngineTest {
         assertEquals(41, elements.get(0).backgroundWidth());
         assertEquals(43, elements.get(1).backgroundX());
         assertEquals(9, elements.get(1).backgroundWidth());
-        assertEquals(32, elements.get(1).contentY());
+        assertEquals(35, elements.get(1).contentY());
         assertEquals(39, elements.get(0).rowHeight());
     }
 
@@ -319,7 +335,7 @@ class RenderLayoutEngineTest {
 
     private int shortElementY(InlineAlignment alignment) {
         RenderSection section = new RenderSection(new SectionLayout(
-                Anchor.TOP_LEFT, 2, 2, RowAlignment.LEFT, alignment,
+                Anchor.TOP_LEFT, 2, 0, RowAlignment.LEFT, alignment,
                 InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM, 1f, 12, true, 2));
         section.add(text("12345678901234567890"), false);
         section.add(text("123456"), true);
@@ -348,13 +364,13 @@ class RenderLayoutEngineTest {
             int rowHeight
     ) {
         int offsetX = anchor == Anchor.TOP_CENTER || anchor == Anchor.BOTTOM_CENTER ? 0 : 2;
-        return new RenderSection(new SectionLayout(anchor, offsetX, 2,
+        return new RenderSection(new SectionLayout(anchor, offsetX, 0,
                 alignment, InlineAlignment.CENTER, inlineDirection, rowDirection, scale, rowHeight, false, 2));
     }
 
     private static RenderSection autoSection(Anchor anchor, RowDirection rowDirection) {
         int offsetX = anchor == Anchor.TOP_CENTER || anchor == Anchor.BOTTOM_CENTER ? 0 : 2;
-        return new RenderSection(new SectionLayout(anchor, offsetX, 2,
+        return new RenderSection(new SectionLayout(anchor, offsetX, 0,
                 anchor.defaultRowAlignment(), InlineAlignment.CENTER, InlineDirection.LEFT_TO_RIGHT, rowDirection,
                 1f, 12, true, 2));
     }

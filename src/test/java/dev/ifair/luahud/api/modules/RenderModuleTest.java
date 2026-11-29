@@ -76,7 +76,7 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field textScale? number Default text scale relative to the section; defaults to 1"));
         assertFalse(stub.contains("Canvas-only text scale"));
         assertTrue(stub.contains("---@field rowHeight? integer | \"auto\" Fixed unscaled row height"));
-        assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the top; defaults to 2"));
+        assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2"));
         assertTrue(stub.contains("---@field inlineSpacing? integer "
                 + "Unscaled background spacing between visible elements; defaults to 0"));
         assertTrue(stub.contains("---@field inlineAlign? \"top\" | \"center\" | \"bottom\" "
@@ -232,16 +232,16 @@ class RenderModuleTest {
         assertEquals(0x00000000, RenderModule.color("#00000000"));
     }
 
-    @Test void sectionsDefaultToZeroHorizontalOffsetAndTwoVerticalOffsetForEveryAnchor() {
+    @Test void sectionsDefaultToZeroOffsetsForEveryAnchor() {
         SectionState defaults = RenderModule.sectionState(null);
         assertEquals(0, defaults.layout().offsetX());
-        assertEquals(2, defaults.layout().offsetY());
+        assertEquals(0, defaults.layout().offsetY());
 
         for (String anchor : List.of("topLeft", "topCenter", "topRight",
                 "bottomLeft", "bottomCenter", "bottomRight")) {
             SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", anchor)));
             assertEquals(0, state.layout().offsetX(), anchor);
-            assertEquals(2, state.layout().offsetY(), anchor);
+            assertEquals(0, state.layout().offsetY(), anchor);
         }
     }
 
@@ -263,7 +263,7 @@ class RenderModuleTest {
         SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("anchor", "bottomRight")));
 
         assertEquals(0, state.layout().offsetX());
-        assertEquals(2, state.layout().offsetY());
+        assertEquals(0, state.layout().offsetY());
         assertEquals(RowAlignment.RIGHT, state.layout().rowAlignment());
     }
 

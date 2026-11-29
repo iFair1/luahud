@@ -105,6 +105,8 @@ final class RenderLayoutEngine {
         int lastVisible = lastVisible(row.elements());
         int cursor = options.inlineDirection() == InlineDirection.LEFT_TO_RIGHT ? rowX : rowX + row.width();
 
+        int topSpacing = options.anchor().bottom() ? options.spacingBelow() : options.spacingAbove();
+
         for (int index = 0; index < row.elements().size(); index++) {
             MeasuredElement measured = row.elements().get(index);
             if (measured.width() == 0) continue;
@@ -125,12 +127,13 @@ final class RenderLayoutEngine {
             if (options.inlineDirection() == InlineDirection.RIGHT_TO_LEFT) cursor -= backgroundWidth;
             RenderElement element = measured.element();
             int backgroundX = cursor + RenderDimensions.scaleOffset(element.offsetX(), options.scale());
-            int elementRowY = rowY + RenderDimensions.scaleOffset(element.offsetY(), options.scale());
+            int backgroundY = rowY + RenderDimensions.scaleOffset(element.offsetY(), options.scale());
+            int elementRowY = backgroundY + topSpacing;
             int contentY = alignInline(elementRowY, rowHeight, measured.height(), options.inlineAlignment());
             output.add(new RenderLayout.PositionedElement(
                     element,
                     backgroundX,
-                    elementRowY - options.spacingAbove(),
+                    backgroundY,
                     elementRowY,
                     contentY,
                     backgroundX + leftPadding,

@@ -295,7 +295,7 @@ public final class RenderModule {
                     .optional("offsetX", LuaType.integer(), section
                             ? "Horizontal inset for edge anchors or signed shift for center anchors"
                             : "Local horizontal offset")
-                    .optional("offsetY", LuaType.integer(), section ? "Vertical screen-edge inset" : "Local vertical offset");
+                    .optional("offsetY", LuaType.integer(), section ? "Vertical inset from the top or bottom edge; defaults to 0" : "Local vertical offset");
             if (section) {
                 fields.optional("id", LuaType.string(), "Shared section ID; replaces any existing section with this ID")
                         .optional("visible", LuaType.bool(), "Whether this section is drawn; defaults to true")
@@ -323,7 +323,7 @@ public final class RenderModule {
                         .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
                         .optional("rowSpacing", LuaType.integer(),
-                                "Unscaled background spacing around each row, favoring the top; defaults to 2")
+                                "Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2")
                         .optional("inlineSpacing", LuaType.integer(),
                                 "Unscaled background spacing between visible elements; defaults to 0");
             }

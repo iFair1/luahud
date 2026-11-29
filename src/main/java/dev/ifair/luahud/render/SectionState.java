@@ -26,7 +26,7 @@ public record SectionState(
     public static SectionState defaults() {
         Anchor anchor = Anchor.TOP_LEFT;
         return new SectionState(
-                SectionLayout.defaults(anchor, anchor.defaultOffsetX(), 2),
+                SectionLayout.defaults(anchor, anchor.defaultOffsetX(), 0),
                 true, 0xFFFFFFFF, 0x80000000, 1.0f, 1.0f, 1.0f);
     }
 }
