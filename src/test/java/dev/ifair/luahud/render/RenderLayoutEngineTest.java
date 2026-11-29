@@ -228,6 +228,31 @@ class RenderLayoutEngineTest {
         }
     }
 
+    @Test void rowGapSeparatesBackgroundsInBothDirectionsWithoutMovingTheAnchoredEdge() {
+        for (Anchor anchor : List.of(Anchor.TOP_LEFT, Anchor.BOTTOM_LEFT)) {
+            for (RowDirection direction : RowDirection.values()) {
+                RenderSection section = new RenderSection(new SectionLayout(
+                        anchor, 0, 0, RowAlignment.LEFT, InlineAlignment.TOP,
+                        InlineDirection.LEFT_TO_RIGHT, direction, 2f, 12, true, 2, 0, 3));
+                section.add(text("a"), true);
+                section.add(text("bb"), true);
+
+                var elements = layout(section, 100, 60);
+                boolean normal = direction == RowDirection.TOP_TO_BOTTOM;
+                var top = elements.get(normal ? 0 : 1);
+                var bottom = elements.get(normal ? 1 : 0);
+                assertEquals(normal ? 6 : 8, top.rowHeight());
+                assertEquals(normal ? 8 : 6, bottom.rowHeight());
+                assertEquals(6, bottom.backgroundY() - (top.backgroundY() + top.rowHeight()));
+                if (anchor.bottom()) {
+                    assertEquals(60, bottom.backgroundY() + bottom.rowHeight());
+                } else {
+                    assertEquals(0, top.backgroundY());
+                }
+            }
+        }
+    }
+
     @Test void inlineSpacingOnlyFillsGapsAndRespectsAnchorsDirectionsAndScale() {
         for (Anchor anchor : Anchor.values()) {
             for (InlineDirection direction : InlineDirection.values()) {

@@ -29,7 +29,9 @@ final class RenderLayoutEngine {
             }
             List<MeasuredRow> rows = measure(section, widthProvider, heightProvider, options);
             int sectionWidth = rows.stream().mapToInt(MeasuredRow::width).max().orElse(0);
-            int sectionHeight = rows.stream().mapToInt(row -> occupiedHeight(row, options)).sum();
+            int rowGap = options.scaledRowGap();
+            int sectionHeight = rows.stream().mapToInt(row -> occupiedHeight(row, options)).sum()
+                    + Math.max(0, rows.size() - 1) * rowGap;
             int sectionX = options.anchor().resolveX(screenWidth, sectionWidth, options.offsetX());
             int sectionY = options.anchor().resolveY(screenHeight, sectionHeight, options.offsetY());
             int rowCursor = options.rowDirection() == RowDirection.TOP_TO_BOTTOM
@@ -41,10 +43,11 @@ final class RenderLayoutEngine {
                 int rowY;
                 if (options.rowDirection() == RowDirection.TOP_TO_BOTTOM) {
                     rowY = rowCursor;
-                    rowCursor += occupiedHeight(row, options);
+                    rowCursor += occupiedHeight(row, options) + rowGap;
                 } else {
                     rowCursor -= occupiedHeight(row, options);
                     rowY = rowCursor;
+                    rowCursor -= rowGap;
                 }
                 positionElements(positioned, row, rowX, rowY, row.height(), options);
             }

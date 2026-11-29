@@ -324,6 +324,8 @@ public final class RenderModule {
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
                         .optional("rowSpacing", LuaType.integer(),
                                 "Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2")
+                        .optional("rowGap", LuaType.integer(),
+                                "Unscaled transparent gap between rows; defaults to 0")
                         .optional("inlineSpacing", LuaType.integer(),
                                 "Unscaled background spacing between visible elements; defaults to 0");
             }
@@ -392,7 +394,8 @@ public final class RenderModule {
                 anchor, offsetX, offsetY, rowAlignment, inlineAlignment, inlineDirection, rowDirection,
                 scale(options, "scale", defaultLayout.scale()), rowHeight.value(), rowHeight.auto(),
                 options.integer("rowSpacing", defaultLayout.rowSpacing()),
-                options.integer("inlineSpacing", defaultLayout.inlineSpacing()));
+                options.integer("inlineSpacing", defaultLayout.inlineSpacing()),
+                options.integer("rowGap", defaultLayout.rowGap()));
         return new SectionState(
                 layout,
                 options.bool("shadow", defaults.shadow()),

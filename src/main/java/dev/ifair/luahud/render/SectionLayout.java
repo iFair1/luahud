@@ -14,7 +14,8 @@ public record SectionLayout(
         int rowHeight,
         boolean autoRowHeight,
         int rowSpacing,
-        int inlineSpacing
+        int inlineSpacing,
+        int rowGap
 ) {
     public SectionLayout {
         Objects.requireNonNull(anchor, "anchor");
@@ -28,6 +29,16 @@ public record SectionLayout(
         if (rowHeight <= 0) throw new IllegalArgumentException("Row height must be greater than zero");
         if (rowSpacing < 0) throw new IllegalArgumentException("Row spacing cannot be negative");
         if (inlineSpacing < 0) throw new IllegalArgumentException("Inline spacing cannot be negative");
+        if (rowGap < 0) throw new IllegalArgumentException("Row gap cannot be negative");
+    }
+
+    public SectionLayout(
+            Anchor anchor, int offsetX, int offsetY, RowAlignment rowAlignment,
+            InlineAlignment inlineAlignment, InlineDirection inlineDirection, RowDirection rowDirection,
+            float scale, int rowHeight, boolean autoRowHeight, int rowSpacing, int inlineSpacing
+    ) {
+        this(anchor, offsetX, offsetY, rowAlignment, inlineAlignment, inlineDirection, rowDirection,
+                scale, rowHeight, autoRowHeight, rowSpacing, inlineSpacing, 0);
     }
 
     public SectionLayout(
@@ -54,6 +65,10 @@ public record SectionLayout(
                 RenderDimensions.DEFAULT_ROW_SPACING,
                 0
         );
+    }
+
+    public int scaledRowGap() {
+        return RenderDimensions.scaleLength(rowGap, scale);
     }
 
     public int scaledInlineSpacing() {

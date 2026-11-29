@@ -77,6 +77,7 @@ class RenderModuleTest {
         assertFalse(stub.contains("Canvas-only text scale"));
         assertTrue(stub.contains("---@field rowHeight? integer | \"auto\" Fixed unscaled row height"));
         assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2"));
+        assertTrue(stub.contains("---@field rowGap? integer Unscaled transparent gap between rows; defaults to 0"));
         assertTrue(stub.contains("---@field inlineSpacing? integer "
                 + "Unscaled background spacing between visible elements; defaults to 0"));
         assertTrue(stub.contains("---@field inlineAlign? \"top\" | \"center\" | \"bottom\" "
@@ -309,6 +310,14 @@ class RenderModuleTest {
         assertEquals(6, state.layout().scaledRowSpacing());
         assertEquals(2, state.layout().inlineSpacing());
         assertEquals(4, state.layout().scaledInlineSpacing());
+    }
+
+    @Test void rowGapDefaultsToZeroAndCannotBeNegative() {
+        assertEquals(0, RenderModule.sectionState(null).layout().rowGap());
+        SectionState state = RenderModule.sectionState(new LuaTableValue(Map.of("rowGap", 3)));
+        assertEquals(3, state.layout().rowGap());
+        assertThrows(IllegalArgumentException.class,
+                () -> RenderModule.sectionState(new LuaTableValue(Map.of("rowGap", -1))));
     }
 
     @Test void inlineSpacingDefaultsToZeroAndCannotBeNegative() {
