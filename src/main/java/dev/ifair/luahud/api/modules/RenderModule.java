@@ -334,11 +334,12 @@ public final class RenderModule {
                         .optional("inlineGap", LuaType.integer(),
                                 "Unscaled transparent gap between visible elements; defaults to 0");
             }
-            if (section || text) {
+            if (section) {
                 fields.optional("textColor", color, "Text color")
-                        .optional("textShadow", LuaType.bool(), section
-                                ? "Draw text shadow by default; defaults to true"
-                                : "Draw text shadow; defaults to the current section or canvas setting");
+                        .optional("textShadow", LuaType.bool(), "Draw text shadow by default; defaults to true");
+            } else if (text) {
+                fields.optional("color", color, "Text color; defaults to the current section or canvas setting")
+                        .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting");
             }
             fields.optional("scale", LuaType.number(),
                     section ? "Scale applied to the entire section" : "Scale relative to the section; overrides the section default");
@@ -431,9 +432,9 @@ public final class RenderModule {
         prepareDraw(options);
         if (RenderBuffer.isCanvas() && newline) throw new IllegalArgumentException("Canvas does not support line breaks");
         RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.textScale()),
-                resolveColor(options, "textColor", currentState.textColor()),
+                resolveColor(options, "color", currentState.textColor()),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                options.bool("textShadow", currentState.textShadow()),
+                options.bool("shadow", currentState.textShadow()),
                 offset(options, "offsetX"), offset(options, "offsetY"), newline);
     }
 

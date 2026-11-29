@@ -52,7 +52,7 @@ class CallbackRenderingTest {
                 lh.section({}); lh.draw('default', {})
                 lh.section({textShadow=false, textColor=0, backgroundColor=0, opacity=0.5})
                 lh.draw('styled'); lh.draw('styled', nil); lh.draw('styled', {})
-                lh.drawln('override', {textShadow=true})
+                lh.drawln('override', {color='#FF0000', shadow=true})
                 """, "options");
 
         List<RenderSection> sections = RenderBuffer.sections();
@@ -68,7 +68,7 @@ class CallbackRenderingTest {
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
-                new RenderElement.Text("override", 0, 0, true, 0, 0, 0.5f)),
+                new RenderElement.Text("override", 0xFFFF0000, 0, true, 0, 0, 0.5f)),
                 sections.getLast().rows().getFirst().elements());
     }
 
