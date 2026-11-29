@@ -202,6 +202,9 @@ public class ConfigManager {
         return PROFILES_DIR;
     }
 
+    public static Path getModConfigDir() {
+        return MOD_CONFIG_DIR;
+    }
 
     public static Path getApiDir() {
         return API_DIR;

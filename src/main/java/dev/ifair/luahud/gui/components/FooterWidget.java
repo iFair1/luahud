@@ -26,7 +26,7 @@ public class FooterWidget {
 
         screen.addWidget(
                 ButtonWidget.builder(Text.translatable("gui.luahud.open_folder"), ignored -> {
-                            Util.getOperatingSystem().open(ConfigManager.getScriptsDir());
+                            Util.getOperatingSystem().open(ConfigManager.getModConfigDir());
                         })
                         .dimensions(x1, y, BUTTON_WIDTH, BUTTON_HEIGHT)
                         .build()
