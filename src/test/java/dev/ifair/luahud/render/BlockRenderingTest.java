@@ -67,7 +67,7 @@ class BlockRenderingTest {
         assertEquals(0, first.roll());
         assertEquals(-1, first.breakStage());
         assertEquals(Blocks.DIRT.getDefaultState(), second.value());
-        assertEquals(3, second.scale());
+        assertEquals(6, second.scale());
         assertEquals(0.25f, second.opacity());
         assertSame(stairs, placed.value());
         assertEquals(45, placed.yaw());

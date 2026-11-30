@@ -324,9 +324,9 @@ public final class RenderModule {
                                 LuaType.literal("topToBottom"), LuaType.literal("bottomToTop")),
                                 "Visual order of rows within the section; defaults to topToBottom")
                         .optional("textScale", LuaType.number(),
-                                "Default text scale relative to the section; defaults to 1")
+                                "Text scale multiplier; defaults to 1")
                         .optional("iconScale", LuaType.number(),
-                                "Default item, stack, block, entity, and texture scale relative to the section")
+                                "Item, stack, block, entity, and texture scale multiplier; defaults to 1")
                         .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
                         .optional("rowSpacing", LuaType.integer(),
@@ -346,7 +346,7 @@ public final class RenderModule {
                         .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting");
             }
             fields.optional("scale", LuaType.number(),
-                    section ? "Scale applied to the entire section" : "Scale relative to the section; overrides the section default");
+                    section ? "Scale applied to the entire section" : "Scale multiplied by the section scale and the applicable text or icon scale");
             if (!section && !text) {
                 fields.optional("newLine", LuaType.bool(), "Advance to the next line after drawing; defaults to false");
             }
@@ -436,7 +436,7 @@ public final class RenderModule {
         options = LuaTableValue.orEmpty(options);
         CanvasTransform transform = prepareDraw(options);
         if (RenderBuffer.isCanvas() && newline) throw new IllegalArgumentException("Canvas does not support line breaks");
-        RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.textScale()),
+        RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", 1) * currentState.textScale(),
                 resolveColor(options, "color", currentState.textColor()),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
                 options.bool("shadow", currentState.textShadow()),
@@ -602,7 +602,7 @@ public final class RenderModule {
     }
 
     private static float iconScale(LuaTableValue options) {
-        return RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.iconScale());
+        return RenderBuffer.isCanvas() ? 1 : scale(options, "scale", 1) * currentState.iconScale();
     }
 
     public static int breakStage(double progress) {

@@ -72,7 +72,7 @@ class CallbackRenderingTest {
                 RenderTestAssertions.elements(sections.getLast().rows().getFirst()));
     }
 
-    @Test void textScaleUsesSectionDefaultAndAllowsPerDrawOverrides() throws Exception {
+    @Test void textScaleMultipliesPerDrawScale() throws Exception {
         CobaltRuntime runtime = runtime();
         runtime.execute("""
                 lh.section({scale=2, textScale=1.5, opacity=0.5})
@@ -89,12 +89,12 @@ class CallbackRenderingTest {
         var nextRow = (RenderElement.Text) section.rows().get(1).entries().getFirst().element();
         var reset = (RenderElement.Text) RenderBuffer.sections().getLast().rows().getFirst().entries().getFirst().element();
         assertEquals(1.5f, inherited.scale());
-        assertEquals(0.5f, override.scale());
+        assertEquals(0.75f, override.scale());
         assertEquals(1.5f, nextRow.scale());
         assertEquals(1f, reset.scale());
         assertEquals(0.5f, inherited.opacity());
         assertEquals(3f, RenderElementMeasurer.effectiveTextScale(inherited.scale(), section.layout().scale()));
-        assertEquals(1f, RenderElementMeasurer.effectiveTextScale(override.scale(), section.layout().scale()));
+        assertEquals(1.5f, RenderElementMeasurer.effectiveTextScale(override.scale(), section.layout().scale()));
     }
 
     @Test void textScaleRejectsNonPositiveAndNonFiniteValues() throws Exception {
