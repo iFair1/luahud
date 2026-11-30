@@ -26,11 +26,15 @@ final class RenderSection {
     }
 
     void add(RenderElement element, boolean endsRow) {
+        add(element, CanvasTransform.IDENTITY, endsRow);
+    }
+
+    void add(RenderElement element, CanvasTransform rotation, boolean endsRow) {
         if (currentRow == null) {
             currentRow = new RenderRow();
             rows.add(currentRow);
         }
-        currentRow.add(element);
+        currentRow.add(element, rotation);
         if (endsRow) currentRow = null;
     }
 

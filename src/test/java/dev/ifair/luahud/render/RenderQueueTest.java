@@ -140,10 +140,10 @@ class RenderQueueTest {
         draw(queue, "outer again");
         queue.endInvocation();
         assertEquals(2, queue.sections().size());
-        assertEquals(2, queue.sections().getFirst().rows().getFirst().elements().size());
+        assertEquals(2, queue.sections().getFirst().rows().getFirst().entries().size());
     }
 
     private static String text(RenderQueue queue, int index) {
-        return ((RenderElement.Text) queue.sections().get(index).rows().getFirst().elements().getFirst()).value();
+        return ((RenderElement.Text) queue.sections().get(index).rows().getFirst().entries().getFirst().element()).value();
     }
 }

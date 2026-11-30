@@ -16,6 +16,8 @@ record RenderLayout(List<PositionedElement> elements) {
             int contentX,
             int backgroundWidth,
             float sectionScale,
-            int rowHeight
+            int rowHeight,
+            CanvasTransform sectionRotation,
+            CanvasTransform elementRotation
     ) {}
 }

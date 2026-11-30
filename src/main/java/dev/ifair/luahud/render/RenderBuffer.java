@@ -76,7 +76,7 @@ public final class RenderBuffer {
 
     public static void opacity(float value) { QUEUE.opacity(value); }
 
-    public static void canvasTransform(CanvasTransform transform) { QUEUE.transform(transform); }
+    public static void drawTransform(CanvasTransform transform) { QUEUE.transform(transform); }
 
     public static void addMesh(List<CanvasGeometry.Quad> quads) {
         QUEUE.command(new CanvasDrawing.Mesh(quads));
@@ -104,8 +104,8 @@ public final class RenderBuffer {
             int textColor,
             int backgroundColor,
             boolean shadow,
-            int offsetX,
-            int offsetY,
+            float offsetX,
+            float offsetY,
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Text(
@@ -117,8 +117,8 @@ public final class RenderBuffer {
             ItemStack itemStack,
             float scale,
             int backgroundColor,
-            int offsetX,
-            int offsetY,
+            float offsetX,
+            float offsetY,
             boolean newLine,
             boolean drawAir
     ) {
@@ -131,8 +131,8 @@ public final class RenderBuffer {
             ItemStack itemStack,
             float scale,
             int backgroundColor,
-            int offsetX,
-            int offsetY,
+            float offsetX,
+            float offsetY,
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Item(
@@ -142,7 +142,7 @@ public final class RenderBuffer {
 
     public static void addBlock(BlockState state, float scale, float yaw, float pitch, float roll,
                                 BlockPos sourcePos, int breakStage,
-                                int backgroundColor, int offsetX, int offsetY, boolean newLine, boolean drawAir) {
+                                int backgroundColor, float offsetX, float offsetY, boolean newLine, boolean drawAir) {
         QUEUE.add(new RenderElement.Block(state, scale, yaw, pitch, roll,
                 sourcePos, breakStage, drawAir, backgroundColor, offsetX, offsetY, 1), newLine);
         invalidateLayout();
@@ -156,8 +156,8 @@ public final class RenderBuffer {
             boolean fullBright,
             boolean useEntityRotation,
             int backgroundColor,
-            int offsetX,
-            int offsetY,
+            float offsetX,
+            float offsetY,
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Entity(
@@ -170,8 +170,8 @@ public final class RenderBuffer {
             Identifier texture,
             float scale,
             int backgroundColor,
-            int offsetX,
-            int offsetY,
+            float offsetX,
+            float offsetY,
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Texture(

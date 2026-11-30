@@ -5,13 +5,15 @@ import java.util.Collections;
 import java.util.List;
 
 final class RenderRow {
-    private final List<RenderElement> elements = new ArrayList<>();
+    record Entry(RenderElement element, CanvasTransform rotation) {}
 
-    void add(RenderElement element) {
-        elements.add(element);
+    private final List<Entry> entries = new ArrayList<>();
+
+    void add(RenderElement element, CanvasTransform rotation) {
+        entries.add(new Entry(element, rotation));
     }
 
-    List<RenderElement> elements() {
-        return Collections.unmodifiableList(elements);
+    List<Entry> entries() {
+        return Collections.unmodifiableList(entries);
     }
 }

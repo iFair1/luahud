@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class RenderLayoutEngine {
-    private record MeasuredElement(RenderElement element, int width, int height) {}
+    private record MeasuredElement(RenderRow.Entry entry, int width, int height) {}
     private record MeasuredRow(List<MeasuredElement> elements, int width, int height) {}
 
     RenderLayout layout(
@@ -24,7 +24,8 @@ final class RenderLayoutEngine {
                 int height = heightProvider.height(canvas, options.scale());
                 int x = options.anchor().resolveX(screenWidth, width, options.offsetX());
                 int y = options.anchor().resolveY(screenHeight, height, options.offsetY());
-                positioned.add(new RenderLayout.PositionedElement(canvas, x, y, y, y, x, width, options.scale(), height));
+                positioned.add(new RenderLayout.PositionedElement(canvas, x, y, y, y, x, width, options.scale(), height,
+                        options.rotation().rotationAt(x, y, options.scale()), CanvasTransform.IDENTITY));
                 continue;
             }
             List<MeasuredRow> rows = measure(section, widthProvider, heightProvider, options);
@@ -34,6 +35,7 @@ final class RenderLayoutEngine {
                     + Math.max(0, rows.size() - 1) * rowGap;
             int sectionX = options.anchor().resolveX(screenWidth, sectionWidth, options.offsetX());
             int sectionY = options.anchor().resolveY(screenHeight, sectionHeight, options.offsetY());
+            CanvasTransform sectionRotation = options.rotation().rotationAt(sectionX, sectionY, options.scale());
             int rowCursor = options.rowDirection() == RowDirection.TOP_TO_BOTTOM
                     ? sectionY : sectionY + sectionHeight;
 
@@ -49,7 +51,7 @@ final class RenderLayoutEngine {
                     rowY = rowCursor;
                     rowCursor -= rowGap;
                 }
-                positionElements(positioned, row, rowX, rowY, row.height(), options);
+                positionElements(positioned, row, rowX, rowY, row.height(), options, sectionRotation);
             }
         }
 
@@ -64,11 +66,11 @@ final class RenderLayoutEngine {
     ) {
         List<MeasuredRow> rows = new ArrayList<>(section.rows().size());
         for (RenderRow row : section.rows()) {
-            List<MeasuredElement> elements = row.elements().stream()
-                    .map(element -> new MeasuredElement(
-                            element,
-                            Math.max(0, widthProvider.width(element, options.scale())),
-                            Math.max(0, heightProvider.height(element, options.scale()))))
+            List<MeasuredElement> elements = row.entries().stream()
+                    .map(entry -> new MeasuredElement(
+                            entry,
+                            Math.max(0, widthProvider.width(entry.element(), options.scale())),
+                            Math.max(0, heightProvider.height(entry.element(), options.scale()))))
                     .toList();
             int contentWidth = elements.stream().mapToInt(MeasuredElement::width).sum();
             int visibleCount = (int) elements.stream().filter(element -> element.width() > 0).count();
@@ -103,7 +105,8 @@ final class RenderLayoutEngine {
             int rowX,
             int rowY,
             int rowHeight,
-            SectionLayout options
+            SectionLayout options,
+            CanvasTransform sectionRotation
     ) {
         int firstVisible = firstVisible(row.elements());
         int lastVisible = lastVisible(row.elements());
@@ -131,21 +134,33 @@ final class RenderLayoutEngine {
             int backgroundWidth = leftPadding + measured.width() + rightPadding;
 
             if (!leftToRight) cursor -= backgroundWidth;
-            RenderElement element = measured.element();
+            RenderElement element = measured.entry().element();
             int backgroundX = cursor + RenderDimensions.scaleOffset(element.offsetX(), options.scale());
             int backgroundY = rowY + RenderDimensions.scaleOffset(element.offsetY(), options.scale());
             int elementRowY = backgroundY + topSpacing;
             int contentY = alignInline(elementRowY, rowHeight, measured.height(), options.inlineAlignment());
+            int contentX = backgroundX + leftPadding;
+            float contentScale = element instanceof RenderElement.Text text
+                    ? RenderElementMeasurer.effectiveTextScale(text.scale(), options.scale())
+                    : (float) measured.width() / RenderDimensions.BASE_ICON_SIZE;
+            int elementTop = switch (element) {
+                case RenderElement.Item ignored -> contentY - 1;
+                case RenderElement.Stack ignored -> contentY - 1;
+                case RenderElement.Texture ignored -> contentY - 1;
+                default -> contentY;
+            };
             output.add(new RenderLayout.PositionedElement(
                     element,
                     backgroundX,
                     backgroundY,
                     elementRowY,
                     contentY,
-                    backgroundX + leftPadding,
+                    contentX,
                     backgroundWidth,
                     options.scale(),
-                    rowHeight + options.scaledRowSpacing()
+                    rowHeight + options.scaledRowSpacing(),
+                    sectionRotation,
+                    measured.entry().rotation().rotationAt(contentX, elementTop, contentScale)
             ));
             if (leftToRight) cursor += backgroundWidth;
             if (index != lastVisible) cursor += leftToRight ? inlineGap : -inlineGap;

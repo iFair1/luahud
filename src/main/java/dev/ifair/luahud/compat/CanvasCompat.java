@@ -30,6 +30,40 @@ public final class CanvasCompat {
         *///?}
     }
 
+    public static void enableRotatedScissor(DrawContext context, float width, float height) {
+        // A GUI scissor is axis-aligned. Bound all four transformed canvas corners.
+        //? if <1.21.6 {
+        var pose = context.getMatrices().peek().getPositionMatrix();
+        float x = pose.m30(), y = pose.m31();
+        //?} else {
+        /*var pose = context.getMatrices();
+        float x = pose.m20(), y = pose.m21();
+        *///?}
+        float widthX = width * pose.m00(), widthY = width * pose.m01();
+        float heightX = height * pose.m10(), heightY = height * pose.m11();
+        int left = (int) Math.floor(x + Math.min(0, widthX) + Math.min(0, heightX));
+        int top = (int) Math.floor(y + Math.min(0, widthY) + Math.min(0, heightY));
+        int right = (int) Math.ceil(x + Math.max(0, widthX) + Math.max(0, heightX));
+        int bottom = (int) Math.ceil(y + Math.max(0, widthY) + Math.max(0, heightY));
+        //? if <1.21.4 {
+        context.enableScissor(left, top, right, bottom);
+        //?} elif <1.21.6 {
+        /*var matrices = context.getMatrices();
+        matrices.push();
+        try {
+            matrices.peek().getPositionMatrix().identity();
+            context.enableScissor(left, top, right, bottom);
+        } finally { matrices.pop(); }
+        *///?} else {
+        /*var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        try {
+            matrices.identity();
+            context.enableScissor(left, top, right, bottom);
+        } finally { matrices.popMatrix(); }
+        *///?}
+    }
+
     public static void scale(DrawContext context, float x, float y) {
         //? if <1.21.6 {
         context.getMatrices().scale(x, y, 1);

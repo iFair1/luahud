@@ -62,14 +62,14 @@ class CallbackRenderingTest {
                 "default", defaults.textColor(), defaults.backgroundColor(), true, 0, 0);
         for (RenderSection section : sections.subList(0, 3)) {
             assertEquals(defaults.layout(), section.layout());
-            assertEquals(List.of(defaultText), section.rows().getFirst().elements());
+            assertEquals(List.of(defaultText), RenderTestAssertions.elements(section.rows().getFirst()));
         }
         assertEquals(List.of(
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
                 new RenderElement.Text("override", 0xFFFF0000, 0, true, 0, 0, 0.5f)),
-                sections.getLast().rows().getFirst().elements());
+                RenderTestAssertions.elements(sections.getLast().rows().getFirst()));
     }
 
     @Test void textScaleUsesSectionDefaultAndAllowsPerDrawOverrides() throws Exception {
@@ -84,10 +84,10 @@ class CallbackRenderingTest {
                 """, "text-scale");
 
         var section = RenderBuffer.sections().getFirst();
-        var inherited = (RenderElement.Text) section.rows().getFirst().elements().getFirst();
-        var override = (RenderElement.Text) section.rows().getFirst().elements().get(1);
-        var nextRow = (RenderElement.Text) section.rows().get(1).elements().getFirst();
-        var reset = (RenderElement.Text) RenderBuffer.sections().getLast().rows().getFirst().elements().getFirst();
+        var inherited = (RenderElement.Text) section.rows().getFirst().entries().getFirst().element();
+        var override = (RenderElement.Text) section.rows().getFirst().entries().get(1).element();
+        var nextRow = (RenderElement.Text) section.rows().get(1).entries().getFirst().element();
+        var reset = (RenderElement.Text) RenderBuffer.sections().getLast().rows().getFirst().entries().getFirst().element();
         assertEquals(1.5f, inherited.scale());
         assertEquals(0.5f, override.scale());
         assertEquals(1.5f, nextRow.scale());
@@ -182,6 +182,6 @@ class CallbackRenderingTest {
 
     private static List<String> texts() {
         return RenderBuffer.sections().stream().flatMap(section -> section.rows().stream())
-                .flatMap(row -> row.elements().stream()).map(element -> ((RenderElement.Text) element).value()).toList();
+                .flatMap(row -> row.entries().stream()).map(entry -> ((RenderElement.Text) entry.element()).value()).toList();
     }
 }

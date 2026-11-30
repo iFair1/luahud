@@ -25,14 +25,14 @@ class CanvasRenderingTest {
                 + "lh.canvas({inline=true,width=20,height=20,opacity=0.5}); "
                 + "lh.draw('c',{opacity=0.5}); lh.drawRect(0,0,2,2,{opacity=0.5}); "
                 + "lh.endCanvas(); lh.draw('d'); lh.section(); lh.draw('e')", "opacity");
-        var elements = RenderBuffer.sections().getFirst().rows().getFirst().elements();
+        var elements = RenderTestAssertions.elements(RenderBuffer.sections().getFirst().rows().getFirst());
         assertEquals(0.25f, elements.get(0).opacity());
         assertEquals(0.5f, elements.get(1).opacity());
         var canvas = ((RenderElement.Canvas) elements.get(2)).drawing();
         assertEquals(0.125f, ((CanvasDrawing.Content) canvas.commands().get(0)).element().opacity());
         assertEquals(0.125f, ((CanvasDrawing.Faded) canvas.commands().get(1)).opacity());
         assertEquals(0.5f, elements.get(3).opacity());
-        assertEquals(1, RenderBuffer.sections().get(1).rows().getFirst().elements().getFirst().opacity());
+        assertEquals(1, RenderBuffer.sections().get(1).rows().getFirst().entries().getFirst().element().opacity());
     }
 
     @Test void opacityRejectsValuesOutsideUnitInterval() throws Exception {
@@ -62,13 +62,14 @@ class CanvasRenderingTest {
 
     @Test void recordsCommandsAndSnapshotsOptions() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({width=100,height=40,textShadow=false}); local o={x=2.5,y=3,scale=2,rotation=30}; "
-                + "lh.draw('A',o); o.x=99; lh.drawRect(0,0,20,6,{color='#80FF0000'}); "
-                + "lh.draw('B',{x=8,color='#FF0000',shadow=true}); lh.endCanvas()", "canvas");
+        runtime.execute("lh.canvas({width=100,height=40,textShadow=false}); local o={offsetX=2.5,offsetY=3,scale=2,rotation=30}; "
+                + "lh.draw('A',o); o.offsetX=99; lh.drawRect(0,0,20,6,{color='#80FF0000'}); "
+                + "lh.draw('B',{offsetX=8,color='#FF0000',shadow=true}); lh.endCanvas()", "canvas");
         var canvas = rootCanvas(0).drawing();
         assertEquals(3, canvas.commands().size());
         var first = (CanvasDrawing.Content) canvas.commands().getFirst();
         assertEquals(2.5f, first.transform().x());
+        assertEquals(3f, first.transform().y());
         assertEquals(2, first.transform().scale());
         assertEquals(30, first.transform().rotation());
         assertEquals(0, first.element().backgroundColor());
@@ -81,6 +82,43 @@ class CanvasRenderingTest {
         assertEquals(0xFFFF0000, lastText.textColor());
     }
 
+    @Test void sectionAndElementRotationsUseTheirOwnPivotsAfterLayout() throws Exception {
+        runtime().execute("""
+                lh.section({anchor='topLeft', offsetX=10, offsetY=20, scale=2,
+                            rotation=90, originX=3, originY=4})
+                lh.draw('A', {offsetX=1.25, offsetY=-0.5, rotation=30, originX=2, originY=3})
+                lh.draw('B')
+                lh.section()
+                lh.draw('C')
+                """, "section-rotation");
+
+        var elements = new RenderLayoutEngine().layout(
+                RenderBuffer.sections(), (element, scale) -> 10, (element, scale) -> 8, 100, 100).elements();
+        var first = elements.getFirst();
+        assertEquals(17, first.contentX());
+        assertEquals(23, first.contentY());
+        assertEquals(new CanvasTransform(0, 0, 1, 90, 16, 28), first.sectionRotation());
+        assertEquals(new CanvasTransform(0, 0, 1, 30, 21, 29), first.elementRotation());
+
+        var second = elements.get(1);
+        assertEquals(24, second.contentX());
+        assertEquals(first.sectionRotation(), second.sectionRotation());
+        assertSame(CanvasTransform.IDENTITY, second.elementRotation());
+        assertSame(CanvasTransform.IDENTITY, elements.getLast().sectionRotation());
+    }
+
+    @Test void oldCanvasCoordinatesAndNonFiniteSectionRotationsAreRejected() throws Exception {
+        var runtime = runtime();
+        for (String field : List.of("x", "y")) {
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.canvas({width=10,height=10}); lh.draw('A',{" + field + "=1})", "removed-coordinate"));
+        }
+        for (String field : List.of("rotation", "originX", "originY")) {
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.section({" + field + "=0/0})", "invalid-section-rotation"));
+        }
+    }
+
     @Test void inlineCanvasResumesSameRowAndSectionStyle() throws Exception {
         var runtime = runtime();
         runtime.execute("lh.section({textColor='#FF00FF00'}); lh.draw('before'); "
@@ -88,7 +126,7 @@ class CanvasRenderingTest {
                 + "lh.endCanvas(); lh.draw('after')", "inline");
         var sections = RenderBuffer.sections();
         assertEquals(1, sections.size());
-        var elements = sections.getFirst().rows().getFirst().elements();
+        var elements = RenderTestAssertions.elements(sections.getFirst().rows().getFirst());
         assertEquals(3, elements.size());
         var canvas = (RenderElement.Canvas) elements.get(1);
         assertEquals(160, RenderElementMeasurer.width(canvas, null, 1));
@@ -178,7 +216,7 @@ class CanvasRenderingTest {
                 + "lh.canvas({width=20,height=20}); lh.endCanvas(); lh.draw('b'); "
                 + "lh.canvas({width=30,height=30}); lh.section(); lh.draw('c')", "selection");
         assertEquals(5, RenderBuffer.sections().size());
-        assertEquals(2, RenderBuffer.sections().getFirst().rows().getFirst().elements().size());
+        assertEquals(2, RenderBuffer.sections().getFirst().rows().getFirst().entries().size());
         assertThrows(LuaError.class, () -> runtime.execute("lh.endCanvas()", "invalid"));
     }
 
@@ -246,7 +284,7 @@ class CanvasRenderingTest {
         assertEquals(1, rootCanvas(1).drawing().commands().size());
         runtime.execute("lh.draw('normal')", "normal");
         assertEquals("normal", ((RenderElement.Text) RenderBuffer.sections().getLast().rows()
-                .getFirst().elements().getFirst()).value());
+                .getFirst().entries().getFirst().element()).value());
     }
 
     @Test void exportsCanvasSchemasAndFunctions() {

@@ -9,7 +9,7 @@ final class CanvasPainter {
     private CanvasPainter() {}
 
     static void paint(DrawContext context, TextRenderer textRenderer, CanvasDrawing canvas,
-                      int x, int y, float sectionScale) {
+                      int x, int y, float sectionScale, boolean rotated) {
         if (!canvas.visible) return;
         float scale = sectionScale * canvas.scale;
         // The bounds are fixed before command-local transforms are applied.
@@ -17,13 +17,16 @@ final class CanvasPainter {
         boolean clipped = false;
         try {
             if (canvas.clip) {
-                // Before 1.21.4 scissor coordinates are already in screen space.
-                //? if <1.21.4 {
-                context.enableScissor(x, y, x + (int) Math.ceil(canvas.width * scale),
-                        y + (int) Math.ceil(canvas.height * scale));
-                //?} else {
-                /*context.enableScissor(0, 0, (int) Math.ceil(canvas.width), (int) Math.ceil(canvas.height));
-                *///?}
+                if (rotated) {
+                    CanvasCompat.enableRotatedScissor(context, canvas.width, canvas.height);
+                } else {
+                    //? if <1.21.4 {
+                    context.enableScissor(x, y, x + (int) Math.ceil(canvas.width * scale),
+                            y + (int) Math.ceil(canvas.height * scale));
+                    //?} else {
+                    /*context.enableScissor(0, 0, (int) Math.ceil(canvas.width), (int) Math.ceil(canvas.height));
+                    *///?}
+                }
                 clipped = true;
             }
             for (var recorded : canvas.commands()) {

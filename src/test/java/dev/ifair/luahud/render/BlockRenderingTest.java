@@ -48,17 +48,17 @@ class BlockRenderingTest {
                 lh.drawBlock({id='minecraft:dirt'}, {scale=3, opacity=0.5, newLine=true})
                 lh.drawBlock(lh.block, {yaw=405, pitch=-390, roll=450, showBreakOverlay=true})
                 lh.canvas({width=30, height=30})
-                lh.drawBlock(lh.block, {x=4, y=5, rotation=20, yaw=0, pitch=0, roll=15})
+                lh.drawBlock(lh.block, {offsetX=4, offsetY=5, rotation=20, yaw=0, pitch=0, roll=15})
                 lh.endCanvas()
                 """, "draw-block");
 
         var section = RenderBuffer.sections().getFirst();
-        var air = (RenderElement.Block) section.rows().getFirst().elements().getFirst();
+        var air = (RenderElement.Block) section.rows().getFirst().entries().getFirst().element();
         assertEquals(24, RenderElementMeasurer.width(air, null, 1));
         assertEquals(24, RenderElementMeasurer.height(air, null, 1));
-        var first = (RenderElement.Block) section.rows().getFirst().elements().get(1);
-        var second = (RenderElement.Block) section.rows().getFirst().elements().get(2);
-        var placed = (RenderElement.Block) section.rows().get(1).elements().getFirst();
+        var first = (RenderElement.Block) section.rows().getFirst().entries().get(1).element();
+        var second = (RenderElement.Block) section.rows().getFirst().entries().get(2).element();
+        var placed = (RenderElement.Block) section.rows().get(1).entries().getFirst().element();
         assertEquals(Blocks.STONE.getDefaultState(), first.value());
         assertEquals(2, first.scale());
         assertEquals(0.5f, first.opacity());
@@ -106,7 +106,7 @@ class BlockRenderingTest {
             assertThrows(LuaError.class, () -> runtime.execute("lh.drawBlock(" + reference + ")", "invalid-block"));
         }
         assertThrows(LuaError.class, () -> runtime.execute("lh.drawBlock('stone', {scle=2})", "invalid-options"));
-        assertThrows(LuaError.class, () -> runtime.execute("lh.drawBlock('stone', {x=2})", "requires-canvas"));
+        assertThrows(LuaError.class, () -> runtime.execute("lh.drawBlock('stone', {x=2})", "removed-coordinate"));
         for (String key : new String[]{"yaw", "pitch", "roll"}) {
             assertThrows(LuaError.class, () -> runtime.execute("lh.drawBlock('stone', {" + key + "=0/0})", "invalid-angle"));
         }
@@ -160,7 +160,7 @@ class BlockRenderingTest {
                     lh.drawBlock(lh.other, {showBreakOverlay=true})
                     lh.drawBlock('stone', {showBreakOverlay=true})
                     """, "breaking-overlay");
-            var elements = RenderBuffer.sections().getFirst().rows().getFirst().elements();
+            var elements = RenderTestAssertions.elements(RenderBuffer.sections().getFirst().rows().getFirst());
             assertEquals(3, ((RenderElement.Block) elements.get(0)).breakStage());
             for (int i = 1; i < elements.size(); i++) assertEquals(-1, ((RenderElement.Block) elements.get(i)).breakStage());
             set(client.interactionManager, "currentBreakingProgress", 0.8f);

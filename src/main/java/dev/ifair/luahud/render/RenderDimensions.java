@@ -14,7 +14,7 @@ final class RenderDimensions {
         return Math.max(1, Math.round(length * scale));
     }
 
-    static int scaleOffset(int offset, float scale) {
+    static int scaleOffset(float offset, float scale) {
         return Math.round(offset * scale);
     }
 }

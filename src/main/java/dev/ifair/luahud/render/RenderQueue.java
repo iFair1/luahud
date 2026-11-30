@@ -116,7 +116,8 @@ final class RenderQueue {
             return;
         }
         ensureSection();
-        current.section.add(element, endsRow);
+        current.section.add(element, current.transform, endsRow);
+        current.transform = CanvasTransform.IDENTITY;
     }
 
     boolean isCanvas() { return current.canvas != null; }

@@ -176,14 +176,6 @@ public final class RenderModule {
 
     public static void clearTextureCache() { CanvasModule.clearImageSizes(); }
 
-    private static void canvasFields(LuaType.InputTableBuilder fields) {
-        fields.optional("x", LuaType.number(), "Canvas-local X; defaults to 0")
-                .optional("y", LuaType.number(), "Canvas-local Y; defaults to 0")
-                .optional("rotation", LuaType.number(), "Canvas-only clockwise 2D rotation in degrees")
-                .optional("originX", LuaType.number(), "Canvas-only rotation pivot X relative to the element")
-                .optional("originY", LuaType.number(), "Canvas-only rotation pivot Y relative to the element");
-    }
-
     private static LuaType<LuaTableValue> textureOptions() {
         var region = LuaType.inputTable("TextureRegion", fields -> fields
                 .field("x", LuaType.integer(), "Source X in pixels")
@@ -262,20 +254,18 @@ public final class RenderModule {
 
     private static CanvasTransform prepareDraw(LuaTableValue options) {
         RenderBuffer.opacity(currentState.opacity() * opacity(options));
-        if (!RenderBuffer.isCanvas()) {
-            for (String key : java.util.List.of("x", "y", "rotation", "originX", "originY")) {
-                if (options.contains(key)) throw new IllegalArgumentException(key + " requires a canvas");
-            }
-            return CanvasTransform.IDENTITY;
-        }
-        if (newLine(options)) throw new IllegalArgumentException("Canvas does not support automatic line breaks");
-        CanvasTransform transform = new CanvasTransform(
-                CanvasModule.number(options, "x", 0) + offset(options, "offsetX"),
-                CanvasModule.number(options, "y", 0) + offset(options, "offsetY"),
-                CanvasModule.number(options, "scale", 1), CanvasModule.number(options, "rotation", 0),
-                CanvasModule.number(options, "originX", 0), CanvasModule.number(options, "originY", 0));
-        RenderBuffer.canvasTransform(transform);
+        boolean canvas = RenderBuffer.isCanvas();
+        if (canvas && newLine(options)) throw new IllegalArgumentException("Canvas does not support automatic line breaks");
+
+        CanvasTransform transform = transform(options, offset(options, "offsetX"), offset(options, "offsetY"),
+                canvas ? CanvasModule.number(options, "scale", 1) : 1);
+        RenderBuffer.drawTransform(transform);
         return transform;
+    }
+
+    private static CanvasTransform transform(LuaTableValue options, float x, float y, float scale) {
+        return new CanvasTransform(x, y, scale, CanvasModule.number(options, "rotation", 0),
+                CanvasModule.number(options, "originX", 0), CanvasModule.number(options, "originY", 0));
     }
 
     private static void registerDraw(LuaApiRegistrar api, String name, boolean newline, LuaType<LuaTableValue> type) {
@@ -297,15 +287,21 @@ public final class RenderModule {
             boolean entity
     ) {
         return LuaType.inputTable(name, fields -> {
-            if (!section) canvasFields(fields);
             fields.optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
                     .optional("backgroundColor", COLOR, "Background color")
-                    .optional("offsetX", LuaType.integer(), section
+                    .optional("offsetX", section ? LuaType.integer() : LuaType.number(), section
                             ? "Horizontal inset from the left or right edge, or signed shift from the horizontal center"
-                            : "Local horizontal offset")
-                    .optional("offsetY", LuaType.integer(), section
+                            : "Horizontal offset from the canvas origin or row position; defaults to 0")
+                    .optional("offsetY", section ? LuaType.integer() : LuaType.number(), section
                             ? "Vertical inset from the top or bottom edge, or signed shift from the vertical center; defaults to 0"
-                            : "Local vertical offset");
+                            : "Vertical offset from the canvas origin or row position; defaults to 0")
+                    .optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees after layout; defaults to 0")
+                    .optional("originX", LuaType.number(), section
+                            ? "Rotation pivot X in unscaled pixels from the section's top-left; defaults to 0"
+                            : "Rotation pivot X in unscaled pixels from the element's top-left; defaults to 0")
+                    .optional("originY", LuaType.number(), section
+                            ? "Rotation pivot Y in unscaled pixels from the section's top-left; defaults to 0"
+                            : "Rotation pivot Y in unscaled pixels from the element's top-left; defaults to 0");
             if (section) {
                 fields.optional("id", LuaType.string(), "Shared section ID; replaces any existing section with this ID")
                         .optional("visible", LuaType.bool(), "Whether this section is drawn; defaults to true")
@@ -412,7 +408,8 @@ public final class RenderModule {
                 options.integer("rowSpacing", defaultLayout.rowSpacing()),
                 options.integer("inlineSpacing", defaultLayout.inlineSpacing()),
                 options.integer("rowGap", defaultLayout.rowGap()),
-                options.integer("inlineGap", defaultLayout.inlineGap()));
+                options.integer("inlineGap", defaultLayout.inlineGap()),
+                transform(options, 0, 0, 1));
         return new SectionState(
                 layout,
                 options.bool("textShadow", defaults.textShadow()),
@@ -437,18 +434,18 @@ public final class RenderModule {
 
     private static void drawText(String text, LuaTableValue options, boolean newline) {
         options = LuaTableValue.orEmpty(options);
-        prepareDraw(options);
+        CanvasTransform transform = prepareDraw(options);
         if (RenderBuffer.isCanvas() && newline) throw new IllegalArgumentException("Canvas does not support line breaks");
         RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", currentState.textScale()),
                 resolveColor(options, "color", currentState.textColor()),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
                 options.bool("shadow", currentState.textShadow()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newline);
+                transform.x(), transform.y(), newline);
     }
 
     private static void drawStack(ItemStack stack, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
-        prepareDraw(options);
+        CanvasTransform transform = prepareDraw(options);
         boolean showCount = options.bool("showCount", true);
         boolean showDurability = options.bool("showDurabilityBar", true);
         boolean drawAir = options.bool("drawAir", false);
@@ -459,22 +456,22 @@ public final class RenderModule {
             value.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, options.bool("showGlint", true));
         }
         RenderBuffer.addStack(value, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options), drawAir);
+                transform.x(), transform.y(), newLine(options), drawAir);
     }
 
     private static void drawItem(Object reference, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
-        prepareDraw(options);
+        CanvasTransform transform = prepareDraw(options);
         Item item = reference instanceof ItemStack stack
                 ? stack.getItem()
                 : Registries.ITEM.get(itemIdentifier((String) reference, Registries.ITEM::containsId));
         RenderBuffer.addItem(new ItemStack(item), iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
+                transform.x(), transform.y(), newLine(options));
     }
 
     private static void drawBlock(Object reference, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
-        prepareDraw(options);
+        CanvasTransform transform = prepareDraw(options);
         BlockState state;
         if (reference instanceof CoreModels.BlockView block) {
             state = block.state();
@@ -491,7 +488,7 @@ public final class RenderModule {
         RenderBuffer.addBlock(state, iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
                 angle(options, "roll"), block == null ? null : block.pos(),
                 breakStage(progress), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options), options.bool("drawAir", false));
+                transform.x(), transform.y(), newLine(options), options.bool("drawAir", false));
     }
 
     static Identifier itemIdentifier(String id, Predicate<Identifier> itemExists) {
@@ -507,12 +504,12 @@ public final class RenderModule {
 
     private static void drawEntity(Object reference, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
-        prepareDraw(options);
+        CanvasTransform transform = prepareDraw(options);
         Entity entity = reference instanceof Entity value ? value : resolveEntity((String) reference);
         RenderBuffer.addEntity(entity, iconScale(options), angle(options, "yaw"), angle(options, "pitch"),
                 bool(options, "fullBright", true), bool(options, "useEntityRotation", false),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
+                transform.x(), transform.y(), newLine(options));
     }
 
     private static Entity resolveEntity(String value) {
@@ -590,7 +587,7 @@ public final class RenderModule {
             throw new IllegalArgumentException("Texture size, region and nineSlice require a canvas");
         }
         RenderBuffer.addTexture(texture, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
+                transform.x(), transform.y(), newLine(options));
     }
 
     static Identifier textureIdentifier(String path, Predicate<Identifier> resourceExists) {
@@ -645,8 +642,12 @@ public final class RenderModule {
         return (float) requested;
     }
 
-    private static int offset(LuaTableValue options, String key) {
-        return options.integer(key, 0);
+    private static float offset(LuaTableValue options, String key) {
+        double value = options.number(key, 0);
+        if (!Double.isFinite(value) || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(key + " must be finite and within the integer coordinate range");
+        }
+        return (float) value;
     }
 
     private static int resolveColor(LuaTableValue options, String key, int fallback) {

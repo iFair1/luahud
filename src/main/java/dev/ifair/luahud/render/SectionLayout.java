@@ -16,7 +16,8 @@ public record SectionLayout(
         int rowSpacing,
         int inlineSpacing,
         int rowGap,
-        int inlineGap
+        int inlineGap,
+        CanvasTransform rotation
 ) {
     public SectionLayout {
         Objects.requireNonNull(anchor, "anchor");
@@ -24,6 +25,7 @@ public record SectionLayout(
         Objects.requireNonNull(inlineAlignment, "inlineAlignment");
         Objects.requireNonNull(inlineDirection, "inlineDirection");
         Objects.requireNonNull(rowDirection, "rowDirection");
+        Objects.requireNonNull(rotation, "rotation");
         if (!Float.isFinite(scale) || scale <= 0) {
             throw new IllegalArgumentException("Scale must be finite and greater than zero");
         }
@@ -32,6 +34,16 @@ public record SectionLayout(
         if (inlineSpacing < 0) throw new IllegalArgumentException("Inline spacing cannot be negative");
         if (rowGap < 0) throw new IllegalArgumentException("Row gap cannot be negative");
         if (inlineGap < 0) throw new IllegalArgumentException("Inline gap cannot be negative");
+    }
+
+    public SectionLayout(
+            Anchor anchor, int offsetX, int offsetY, RowAlignment rowAlignment,
+            InlineAlignment inlineAlignment, InlineDirection inlineDirection, RowDirection rowDirection,
+            float scale, int rowHeight, boolean autoRowHeight, int rowSpacing, int inlineSpacing,
+            int rowGap, int inlineGap
+    ) {
+        this(anchor, offsetX, offsetY, rowAlignment, inlineAlignment, inlineDirection, rowDirection,
+                scale, rowHeight, autoRowHeight, rowSpacing, inlineSpacing, rowGap, inlineGap, CanvasTransform.IDENTITY);
     }
 
     public SectionLayout(

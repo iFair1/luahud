@@ -1,6 +1,7 @@
 package dev.ifair.luahud.render;
 
 import net.minecraft.client.font.TextRenderer;
+import dev.ifair.luahud.compat.CanvasCompat;
 import dev.ifair.luahud.compat.GuiCompat;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
@@ -12,6 +13,10 @@ final class RenderPainter {
         for (RenderLayout.PositionedElement positioned : layout.elements()) {
             RenderElement element = positioned.element();
             if (element.opacity() == 0) continue;
+            boolean rotateSection = positioned.sectionRotation() != CanvasTransform.IDENTITY;
+            boolean rotateElement = positioned.elementRotation() != CanvasTransform.IDENTITY;
+            if (rotateSection) CanvasCompat.push(context, positioned.sectionRotation());
+            if (rotateElement) CanvasCompat.push(context, positioned.elementRotation());
             Opacity.begin(context, element.opacity());
             try {
                 drawBackground(
@@ -23,7 +28,11 @@ final class RenderPainter {
                         positioned.backgroundY() + positioned.rowHeight()
                 );
                 paintContent(context, textRenderer, positioned);
-            } finally { Opacity.end(context); }
+            } finally {
+                Opacity.end(context);
+                if (rotateElement) GuiCompat.pop(context);
+                if (rotateSection) GuiCompat.pop(context);
+            }
         }
     }
 
@@ -38,7 +47,7 @@ final class RenderPainter {
 
         switch (element) {
             case RenderElement.Canvas canvas -> CanvasPainter.paint(context, textRenderer,
-                    canvas.drawing(), x, y, positioned.sectionScale());
+                    canvas.drawing(), x, y, positioned.sectionScale(), positioned.sectionRotation() != CanvasTransform.IDENTITY);
             case RenderElement.Text text -> paintText(
                     context, textRenderer, text, RenderElementMeasurer.effectiveTextScale(text.scale(), positioned.sectionScale()), x, y);
             case RenderElement.Stack stack -> paintItem(

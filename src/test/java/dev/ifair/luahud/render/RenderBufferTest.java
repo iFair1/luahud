@@ -23,8 +23,8 @@ class RenderBufferTest {
         RenderBuffer.newLine(2);
 
         assertEquals(2, RenderBuffer.sections().getFirst().rows().size());
-        assertEquals(1, RenderBuffer.sections().getFirst().rows().get(0).elements().size());
-        assertEquals(0, RenderBuffer.sections().getFirst().rows().get(1).elements().size());
+        assertEquals(1, RenderBuffer.sections().getFirst().rows().get(0).entries().size());
+        assertEquals(0, RenderBuffer.sections().getFirst().rows().get(1).entries().size());
     }
 
     @ParameterizedTest

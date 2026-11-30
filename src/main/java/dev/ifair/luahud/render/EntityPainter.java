@@ -24,18 +24,8 @@ final class EntityPainter {
     }
 
     static void paintCanvas(DrawContext context, RenderElement.Entity entity, float roll) {
-        //? if <1.21.6 {
         paint(context, entity.value(), 1, entity.yaw(), entity.pitch(), entity.fullBright(),
                 entity.useEntityRotation(), 1, 0, 0, roll);
-        //?} else {
-        /*var pose = context.getMatrices();
-        float scale = (float) Math.hypot(pose.m00(), pose.m01());
-        float size = RenderDimensions.BASE_ICON_SIZE;
-        var center = pose.transformPosition(size / 2, size / 2, new org.joml.Vector2f());
-        paint(context, entity.value(), scale, entity.yaw(), entity.pitch(), entity.fullBright(),
-                entity.useEntityRotation(), 1, Math.round(center.x - size * scale / 2),
-                Math.round(center.y - size * scale / 2), (float) Math.atan2(pose.m01(), pose.m00()) + roll);
-        *///?}
     }
 
     static void paint(DrawContext context, Entity entity, float iconScale, float yaw, float pitch,
@@ -61,6 +51,17 @@ final class EntityPainter {
         if (entity == null || entity.isRemoved()) return;
 
         int size = RenderElementMeasurer.scaledIconSize(iconScale, sectionScale);
+        // Deferred entity draws use screen-space placement and rotation.
+        //? if >=1.21.6 {
+        /*var pose = context.getMatrices();
+        float poseScale = (float) Math.hypot(pose.m00(), pose.m01());
+        var center = pose.transformPosition(x + size / 2f, y + size / 2f, new org.joml.Vector2f());
+        float scaledSize = size * poseScale;
+        x = Math.round(center.x - scaledSize / 2);
+        y = Math.round(center.y - scaledSize / 2);
+        size = Math.max(1, Math.round(scaledSize));
+        screenRotation += (float) Math.atan2(pose.m01(), pose.m00());
+        *///?}
         // Block displays have a zero-sized hitbox. Their model occupies a unit cube,
         // centered by BlockPainter; use its diagonal to fit the isometric view.
         boolean blockDisplay = entity instanceof GuiBlockDisplayEntity;
