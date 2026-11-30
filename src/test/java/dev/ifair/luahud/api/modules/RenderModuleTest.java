@@ -77,7 +77,7 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field textScale? number Default text scale relative to the section; defaults to 1"));
         assertFalse(stub.contains("Canvas-only text scale"));
         assertTrue(stub.contains("---@field rowHeight? integer | \"auto\" Fixed unscaled row height"));
-        assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2"));
+        assertTrue(stub.contains("---@field rowSpacing? integer Unscaled background spacing around each row, favoring the top edge; defaults to 2"));
         assertTrue(stub.contains("---@field rowGap? integer Unscaled transparent gap between rows; defaults to 0"));
         assertTrue(stub.contains("---@field inlineSpacing? integer "
                 + "Unscaled background spacing between visible elements; defaults to 0"));

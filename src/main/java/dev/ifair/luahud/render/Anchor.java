@@ -65,6 +65,4 @@ public enum Anchor {
             case BOTTOM -> screenHeight - offsetY - contentHeight;
         };
     }
-
-    boolean bottom() { return vertical == Vertical.BOTTOM; }
 }

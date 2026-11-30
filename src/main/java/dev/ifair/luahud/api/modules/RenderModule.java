@@ -330,7 +330,7 @@ public final class RenderModule {
                         .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
                                 "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
                         .optional("rowSpacing", LuaType.integer(),
-                                "Unscaled background spacing around each row, favoring the anchored vertical edge; defaults to 2")
+                                "Unscaled background spacing around each row, favoring the top edge; defaults to 2")
                         .optional("rowGap", LuaType.integer(),
                                 "Unscaled transparent gap between rows; defaults to 0")
                         .optional("inlineSpacing", LuaType.integer(),

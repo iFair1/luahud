@@ -114,7 +114,7 @@ final class RenderLayoutEngine {
         int cursor = leftToRight ? rowX : rowX + row.width();
         int inlineGap = options.scaledInlineGap();
 
-        int topSpacing = options.anchor().bottom() ? options.spacingBelow() : options.spacingAbove();
+        int topSpacing = options.spacingAbove();
 
         for (int index = 0; index < row.elements().size(); index++) {
             MeasuredElement measured = row.elements().get(index);

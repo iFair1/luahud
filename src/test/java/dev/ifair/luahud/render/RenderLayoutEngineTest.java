@@ -84,10 +84,10 @@ class RenderLayoutEngineTest {
         List<RenderLayout.PositionedElement> normal = layout(topToBottom, 100, 60);
         List<RenderLayout.PositionedElement> reversed = layout(bottomToTop, 100, 60);
 
-        assertEquals(32, normal.get(0).rowY());
-        assertEquals(46, normal.get(1).rowY());
-        assertEquals(46, reversed.get(0).rowY());
-        assertEquals(32, reversed.get(1).rowY());
+        assertEquals(34, normal.get(0).rowY());
+        assertEquals(48, normal.get(1).rowY());
+        assertEquals(48, reversed.get(0).rowY());
+        assertEquals(34, reversed.get(1).rowY());
     }
 
     @Test void zeroWidthElementsDoNotStealOuterPadding() {
@@ -198,8 +198,8 @@ class RenderLayoutEngineTest {
 
         List<RenderLayout.PositionedElement> elements = layout(section, 100, 60);
 
-        assertEquals(52, elements.get(0).rowY());
-        assertEquals(30, elements.get(1).rowY());
+        assertEquals(54, elements.get(0).rowY());
+        assertEquals(32, elements.get(1).rowY());
     }
 
     @Test void rowSpacingFavorsTheTopWithoutChangingTheDistanceBetweenRows() {
@@ -232,13 +232,12 @@ class RenderLayoutEngineTest {
                     } else {
                         assertEquals(offset, element.backgroundX());
                     }
-                    if (anchor.bottom()) {
+                    if (anchor == Anchor.BOTTOM_LEFT || anchor == Anchor.BOTTOM_RIGHT) {
                         assertEquals(60 - offset, element.backgroundY() + element.rowHeight());
-                        assertEquals(60 - offset - spacing - 3, element.contentY());
                     } else {
                         assertEquals(offset, element.backgroundY());
-                        assertEquals(offset + spacing, element.contentY());
                     }
+                    assertEquals(element.backgroundY() + spacing, element.contentY());
                 }
             }
         }
@@ -260,7 +259,7 @@ class RenderLayoutEngineTest {
                 assertEquals(normal ? 6 : 8, top.rowHeight());
                 assertEquals(normal ? 8 : 6, bottom.rowHeight());
                 assertEquals(6, bottom.backgroundY() - (top.backgroundY() + top.rowHeight()));
-                if (anchor.bottom()) {
+                if (anchor == Anchor.BOTTOM_LEFT) {
                     assertEquals(60, bottom.backgroundY() + bottom.rowHeight());
                 } else {
                     assertEquals(0, top.backgroundY());
