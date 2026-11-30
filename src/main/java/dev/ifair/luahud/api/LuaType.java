@@ -87,8 +87,13 @@ public final class LuaType<T> {
 
     /** Creates a named annotation type with the same runtime contract as its underlying type. */
     public static <T> LuaType<T> alias(String name, LuaType<T> underlyingType) {
+        return alias(name, underlyingType, "");
+    }
+
+    public static <T> LuaType<T> alias(String name, LuaType<T> underlyingType, String description) {
         validateName(name);
-        return new LuaType<>(Kind.ALIAS, name, null, Objects.requireNonNull(underlyingType), null, null);
+        return new LuaType<>(Kind.ALIAS, name, null, Objects.requireNonNull(underlyingType), null, null, null, null,
+                LuaDoc.of(description));
     }
 
     /**

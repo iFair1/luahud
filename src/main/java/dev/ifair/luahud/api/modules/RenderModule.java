@@ -1,8 +1,9 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.*;
-import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.BlockModel;
+import dev.ifair.luahud.api.models.ColorType;
+import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
 import dev.ifair.luahud.render.CanvasTransform;
@@ -31,6 +32,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
+
+import static dev.ifair.luahud.api.models.ColorType.COLOR;
 
 public final class RenderModule {
     private static final int ENTITY_CACHE_SIZE = 128;
@@ -83,14 +86,13 @@ public final class RenderModule {
     }
 
     public static void register(LuaApiRegistrar api, CoreModels models) {
-        LuaType<Object> color = LuaType.union(LuaType.string(), LuaType.integer(), models.color().type());
-        LuaType<LuaTableValue> sectionOptions = optionsType("SectionOptions", color, true, true, false, false);
-        LuaType<LuaTableValue> textOptions = optionsType("TextOptions", color, false, true, false, false);
-        LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", color, false, false, false, false);
-        LuaType<LuaTableValue> textureOptions = textureOptions(color);
-        LuaType<LuaTableValue> stackOptions = optionsType("StackOptions", color, false, false, true, false);
+        LuaType<LuaTableValue> sectionOptions = optionsType("SectionOptions", true, true, false, false);
+        LuaType<LuaTableValue> textOptions = optionsType("TextOptions", false, true, false, false);
+        LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", false, false, false, false);
+        LuaType<LuaTableValue> textureOptions = textureOptions();
+        LuaType<LuaTableValue> stackOptions = optionsType("StackOptions", false, false, true, false);
         LuaType<LuaTableValue> blockOptions = LuaType.inputTable("BlockOptions", fields -> {
-            optionsType("BlockBase", color, false, false, false, false).inputFields().values()
+            optionsType("BlockBase", false, false, false, false).inputFields().values()
                     .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
             fields.optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
                     .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
@@ -98,10 +100,10 @@ public final class RenderModule {
                     .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
                     .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false");
         });
-        LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", color, false, false, false, true);
+        LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", false, false, false, true);
 
-        registerCanvas(api, color);
-        CanvasModule.register(api, color);
+        registerCanvas(api);
+        CanvasModule.register(api);
 
         FunctionBuilder<Void> section = api.root().function(
                 "section", LuaType.nil(), "Start an independent drawing section with fresh options.");
@@ -182,7 +184,7 @@ public final class RenderModule {
                 .optional("originY", LuaType.number(), "Canvas-only rotation pivot Y relative to the element");
     }
 
-    private static LuaType<LuaTableValue> textureOptions(LuaType<Object> color) {
+    private static LuaType<LuaTableValue> textureOptions() {
         var region = LuaType.inputTable("TextureRegion", fields -> fields
                 .field("x", LuaType.integer(), "Source X in pixels")
                 .field("y", LuaType.integer(), "Source Y in pixels")
@@ -194,7 +196,7 @@ public final class RenderModule {
                 .field("top", LuaType.integer(), "Top source border in pixels")
                 .field("bottom", LuaType.integer(), "Bottom source border in pixels"));
         return LuaType.inputTable("TextureOptions", fields -> {
-            optionsType("TextureBase", color, false, false, false, false).inputFields().values()
+            optionsType("TextureBase", false, false, false, false).inputFields().values()
                     .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
             fields.optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
                     .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
@@ -203,13 +205,13 @@ public final class RenderModule {
         });
     }
 
-    private static void registerCanvas(LuaApiRegistrar api, LuaType<Object> color) {
+    private static void registerCanvas(LuaApiRegistrar api) {
         var options = LuaType.inputTable("CanvasOptions", fields -> {
             fields.field("width", LuaType.number(), "Positive local width")
                     .field("height", LuaType.number(), "Positive local height")
                     .optional("inline", LuaType.bool(), "Insert into the current section; defaults to false")
                     .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true");
-            var sectionFields = optionsType("CanvasSectionBase", color, true, true, false, false).inputFields();
+            var sectionFields = optionsType("CanvasSectionBase", true, true, false, false).inputFields();
             for (String key : java.util.List.of("anchor", "offsetX", "offsetY", "scale", "opacity", "id", "duration", "visible",
                     "textColor", "textShadow")) {
                 var field = sectionFields.get(key);
@@ -289,7 +291,6 @@ public final class RenderModule {
 
     private static LuaType<LuaTableValue> optionsType(
             String name,
-            LuaType<Object> color,
             boolean section,
             boolean text,
             boolean stack,
@@ -298,7 +299,7 @@ public final class RenderModule {
         return LuaType.inputTable(name, fields -> {
             if (!section) canvasFields(fields);
             fields.optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
-                    .optional("backgroundColor", color, "ARGB integer, RGB/ARGB hex string, or Color table")
+                    .optional("backgroundColor", COLOR, "Background color")
                     .optional("offsetX", LuaType.integer(), section
                             ? "Horizontal inset from the left or right edge, or signed shift from the horizontal center"
                             : "Local horizontal offset")
@@ -342,10 +343,10 @@ public final class RenderModule {
                                 "Unscaled transparent gap between visible elements; defaults to 0");
             }
             if (section) {
-                fields.optional("textColor", color, "Text color")
+                fields.optional("textColor", COLOR, "Text color")
                         .optional("textShadow", LuaType.bool(), "Draw text shadow by default; defaults to true");
             } else if (text) {
-                fields.optional("color", color, "Text color; defaults to the current section or canvas setting")
+                fields.optional("color", COLOR, "Text color; defaults to the current section or canvas setting")
                         .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting");
             }
             fields.optional("scale", LuaType.number(),
@@ -649,17 +650,6 @@ public final class RenderModule {
     }
 
     private static int resolveColor(LuaTableValue options, String key, int fallback) {
-        return options.contains(key) ? color(options.get(key)) : fallback;
-    }
-
-    static int color(Object value) {
-        if (value instanceof dev.ifair.luahud.api.models.ColorModel.Color color) return color.asInt();
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        String hex = String.valueOf(value);
-        if (hex.startsWith("#")) hex = hex.substring(1);
-        if (hex.length() == 6) hex = "FF" + hex;
-        return (int) Long.parseLong(hex, 16);
+        return options.contains(key) ? ColorType.toArgb(options.get(key)) : fallback;
     }
 }

@@ -1,9 +1,10 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.LuaApiRegistrar;
+import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.ModelBuilder;
+import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.api.models.CoreModels;
-import dev.ifair.luahud.api.models.ColorModel;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
@@ -27,10 +28,14 @@ public final class PositionModule {
                     .string("name", "Localized biome name", () -> biomeName(client))
                     .string("precipitation", "Biome precipitation type", () -> String.valueOf(precipitation(client)))
                     .number("temperature", "Biome temperature",  () -> (double) biome(client).getTemperature())
-                    .model("waterColor", models.color(), "Water color of the biome", () -> ColorModel.fromRgb(biome(client).getWaterColor()))
-                    .model("skyColor", models.color(), "Sky color of the biome", () -> ColorModel.fromRgb(skyColor(client)))
-                    .model("foliageColor", models.color(), "Foliage color of the biome", () -> ColorModel.fromRgb(biome(client).getFoliageColor()))
-                    .model("grassColor", models.color(), "Grass color of the biome", () -> ColorModel.fromRgb(biome(client).getGrassColorAt(client.player.getBlockX(), client.player.getBlockZ()))));
+                    .value("waterColor", ColorType.COLOR, LuaDoc.of("Water color of the biome as an ARGB integer"),
+                            () -> ColorType.fromRgb(biome(client).getWaterColor()))
+                    .value("skyColor", ColorType.COLOR, LuaDoc.of("Sky color of the biome as an ARGB integer"),
+                            () -> ColorType.fromRgb(skyColor(client)))
+                    .value("foliageColor", ColorType.COLOR, LuaDoc.of("Foliage color of the biome as an ARGB integer"),
+                            () -> ColorType.fromRgb(biome(client).getFoliageColor()))
+                    .value("grassColor", ColorType.COLOR, LuaDoc.of("Grass color of the biome as an ARGB integer"),
+                            () -> ColorType.fromRgb(biome(client).getGrassColorAt(client.player.getBlockX(), client.player.getBlockZ()))));
 
             pos.namespace("chunk", chunk -> chunk
                     .bool("slimeChunk", "Whether the chunk is a slime chunk", () -> isSlimeChunk(client))

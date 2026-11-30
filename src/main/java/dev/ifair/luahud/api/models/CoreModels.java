@@ -18,8 +18,7 @@ public record CoreModels(
         ModelBuilder<Entity> entity,
         ModelBuilder<ItemStack> itemStack,
         ModelBuilder<StatusEffectInstance> statusEffect,
-        ModelBuilder<AbstractHorseEntity> horse,
-        ModelBuilder<ColorModel.Color> color
+        ModelBuilder<AbstractHorseEntity> horse
 ) {
     public record BlockView(ClientWorld world, BlockPos pos, BlockState snapshot) {
         public BlockView {
@@ -44,6 +43,6 @@ public record CoreModels(
 
         ModelBuilder<BlockView> block = BlockModel.register(api);
 
-        return new CoreModels(block, FluidModel.register(api), entity, ItemStackModel.register(api), statusEffect, horse, ColorModel.register(api));
+        return new CoreModels(block, FluidModel.register(api), entity, ItemStackModel.register(api), statusEffect, horse);
     }
 }

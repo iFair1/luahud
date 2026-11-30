@@ -2,105 +2,77 @@ package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
-import dev.ifair.luahud.api.models.ColorModel;
+import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.core.CobaltRuntime;
 import org.junit.jupiter.api.Test;
 import org.squiddev.cobalt.LuaError;
 
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class ColorModuleTest {
-    @Test void constructorsPreserveAlphaAndArgbRoundTrips() throws Exception {
-        var runtime = runtime();
-        runtime.execute("""
-                local rgb = lh.color.rgb(120, 180, 255)
-                assert(type(rgb) == 'table')
-                assert(rgb.r == 120 and rgb.g == 180 and rgb.b == 255 and rgb.a == 255)
-                assert(rgb.asString == '#FF78B4FF')
-                assert(lh.color.rgb(120, 180, 255, 128).asString == '#8078B4FF')
-                assert(lh.color.from('#78B4FF').asString == '#FF78B4FF')
-                assert(lh.color.from('8078b4ff').asString == '#8078B4FF')
-                assert(lh.color.from(0x8078B4FF).asString == '#8078B4FF')
-                assert(lh.color.from(0xFF78B4FF).asString == '#FF78B4FF')
-                assert(lh.color.from(0).asString == '#00000000')
-                assert(lh.color.from(0x112233).asString == '#00112233')
-                assert(lh.color.fromRgb(0x112233).asString == '#FF112233')
-                assert(lh.color.fromRgb(0x80112233).asString == '#FF112233')
-                for _, hex in ipairs({'00000000', '00112233', '8078B4FF', 'FFFFFFFF'}) do
-                    local color = lh.color.from(hex)
-                    assert(lh.color.from(color.asInt).asString == '#' .. hex)
-                    assert(lh.color.from(color.asString).asInt == color.asInt)
-                end
-                """, "color-constructors");
-    }
-
-    @Test void mutationsUpdateConversionsAndTablesAreIndependentSnapshots() throws Exception {
-        var registry = new ApiRegistry(ignored -> {});
-        var api = registry.registrar("luahud");
-        var model = ColorModel.register(api);
-        ColorModule.register(api, model);
-        var source = new AtomicInteger(0x78B4FF);
-        api.root().model("sky", model, "Test biome color", () -> ColorModel.fromRgb(source.get()));
-        registry.freeze();
+    @Test void helpersReturnPackedArgbIntegers() throws Exception {
+        var registry = registry();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        runtime.execute("saved = lh.sky; saved.a = 128; saved.r = 0", "color-mutation");
-        source.set(0x112233);
         runtime.execute("""
-                assert(saved.asString == '#8000B4FF')
-                assert(saved.asInt == lh.color.from('#8000B4FF').asInt)
-                assert(lh.sky.asString == '#FF112233')
-                local count = 0
-                for k, v in pairs(saved) do count = count + 1 end
-                assert(count == 4)
-                local other = lh.color.rgb(0, 0, 0)
-                other.a = 0
-                assert(other.asString == '#00000000' and saved.a == 128)
-                """, "color-snapshot");
+                local opaque = 0xFF78B4FF - 0x100000000
+                local translucent = 0x8078B4FF - 0x100000000
+                assert(lh.color.rgb(120, 180, 255) == opaque)
+                assert(lh.color.rgb(120, 180, 255, 128) == translucent)
+                assert(lh.color.from('#78B4FF') == opaque)
+                assert(lh.color.from('8078b4ff') == translucent)
+                assert(lh.color.from(0x8078B4FF) == translucent)
+                assert(lh.color.from(translucent) == translucent)
+                assert(lh.color.from(0) == 0)
+                assert(lh.color.from(0x112233) == 0x112233)
+                assert(lh.color.fromRgb(0x112233) == 0xFF112233 - 0x100000000)
+                assert(lh.color.fromRgb(0x80112233) == lh.color.fromRgb(0x112233))
+                """, "color-helpers");
     }
 
-    @Test void invalidColorsFailInsteadOfSilentlyWrapping() throws Exception {
-        var runtime = runtime();
+    @Test void rejectsInvalidChannelsHexStringsAndTables() throws Exception {
+        var runtime = new CobaltRuntime(registry(), () -> {}, 0);
+        runtime.start();
         for (String expression : new String[] {
                 "lh.color.rgb(-1, 0, 0)", "lh.color.rgb(0, 256, 0)", "lh.color.rgb(0, 0, 0, 256)",
                 "lh.color.from('#123')", "lh.color.from('#GG112233')", "lh.color.from('#123456789')",
-                "local c = lh.color.rgb(0, 0, 0); c.r = 256; result = c.asInt",
-                "local c = lh.color.rgb(0, 0, 0); c.r = nil; result = c.asString"
+                "lh.color.from({r = 1, g = 2, b = 3})"
         }) {
             assertThrows(LuaError.class, () -> runtime.execute(expression, "invalid-color"), expression);
         }
     }
 
-    @Test void stubsDocumentChannelsAndConstructorSignatures() {
-        var registry = new ApiRegistry(ignored -> {});
-        var api = registry.registrar("luahud");
-        ColorModule.register(api, ColorModel.register(api));
-        registry.freeze();
-        String stub = StubGenerator.generate(registry);
-        assertTrue(stub.contains("---@class Color"));
-        assertTrue(stub.contains("---@class LuaHUD_color\nlh.color = {}\n"));
+    @Test void stubUsesOneDescribedAliasForRenderOptionsHelpersAndBiomeColors() {
+        String stub = StubGenerator.generate(registry());
         assertTrue(stub.contains("""
-                ---Create a Color from an ARGB integer or a 6-digit RGB / 8-digit ARGB hex string.
-                ---@param value integer | string ARGB integer or RGB/ARGB hex string, optionally prefixed with #
+                ---Packed ARGB integer (0xAARRGGBB) or a 6-digit RGB / 8-digit ARGB hex string with an optional #. Six-digit strings are opaque. Integer alpha is always read from the top byte.
+                ---@alias Color string | integer
+                """));
+        assertFalse(stub.contains("---@class Color"));
+        assertTrue(stub.contains("""
+                ---Convert a Color to a packed ARGB integer.
+                ---@param value Color Color to convert
                 ---@return Color
                 function lh.color.from(value) end
                 """));
-        assertTrue(stub.contains("---@field asInt integer"));
-        assertTrue(stub.contains("---@field asString string"));
-        assertTrue(stub.contains("function lh.color.rgb(r, g, b, a) end"));
-        assertTrue(stub.contains("function lh.color.from(value) end"));
-        assertTrue(stub.contains("function lh.color.fromRgb(value) end"));
+        assertTrue(stub.contains("---@return Color\nfunction lh.color.rgb(r, g, b, a) end"));
+        assertTrue(stub.contains("---@return Color\nfunction lh.color.fromRgb(value) end"));
+        for (String field : new String[]{"waterColor", "skyColor", "foliageColor", "grassColor"}) {
+            assertTrue(stub.contains("---@field " + field + " Color "), field);
+        }
+        for (String field : new String[]{"textColor?", "backgroundColor?", "color?", "borderColor?", "fromColor", "toColor"}) {
+            assertTrue(stub.contains("---@field " + field + " Color "), field);
+        }
     }
 
-    private CobaltRuntime runtime() throws Exception {
+    private ApiRegistry registry() {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        ColorModule.register(api, ColorModel.register(api));
+        var models = CoreModels.register(api);
+        ColorModule.register(api);
+        PositionModule.register(api, null, models);
+        RenderModule.register(api, models);
         registry.freeze();
-        var runtime = new CobaltRuntime(registry, () -> {}, 0);
-        runtime.start();
-        return runtime;
+        return registry;
     }
 }

@@ -1,6 +1,7 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.*;
+import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.render.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
@@ -10,6 +11,8 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import static dev.ifair.luahud.api.models.ColorType.COLOR;
 
 /** Canvas-only primitives and resource-backed image options. */
 final class CanvasModule {
@@ -32,22 +35,22 @@ final class CanvasModule {
         return value;
     }
 
-    static void register(LuaApiRegistrar api, LuaType<Object> color) {
+    static void register(LuaApiRegistrar api) {
         LuaType<LuaTableValue> rect = LuaType.inputTable("RectOptions", fields -> fields
                 .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
-                .optional("color", color, "Fill color; defaults to white")
+                .optional("color", COLOR, "Fill color; defaults to white")
                 .optional("radius", LuaType.number(), "Corner radius; defaults to zero")
-                .optional("borderColor", color, "Border color; defaults to white")
+                .optional("borderColor", COLOR, "Border color; defaults to white")
                 .optional("borderWidth", LuaType.number(), "Inset border width; defaults to zero"));
         LuaType<LuaTableValue> gradient = LuaType.inputTable("GradientOptions", fields -> fields
                 .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
-                .field("fromColor", color, "Top or left color")
-                .field("toColor", color, "Bottom or right color")
+                .field("fromColor", COLOR, "Top or left color")
+                .field("toColor", COLOR, "Bottom or right color")
                 .optional("direction", LuaType.union(LuaType.literal("horizontal"), LuaType.literal("vertical")),
                         "Gradient direction; defaults to vertical"));
         LuaType<LuaTableValue> stroke = LuaType.inputTable("StrokeOptions", fields -> fields
                 .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
-                .optional("color", color, "Color; defaults to white")
+                .optional("color", COLOR, "Color; defaults to white")
                 .optional("thickness", LuaType.number(), "Stroke width; circle defaults to filled, line and arc to 1"));
         registerShape(api, "drawRect", List.of("x", "y", "width", "height"), rect, false,
                 (p, o) -> CanvasGeometry.rect(p[0], p[1], p[2], p[3], length(o, "radius", 0),
@@ -106,7 +109,7 @@ final class CanvasModule {
     }
 
     private static int color(LuaTableValue options, String key) {
-        return options.contains(key) ? RenderModule.color(options.get(key)) : 0xFFFFFFFF;
+        return options.contains(key) ? ColorType.toArgb(options.get(key)) : 0xFFFFFFFF;
     }
 
     static void drawImage(Identifier texture, LuaTableValue options, CanvasTransform transform) {

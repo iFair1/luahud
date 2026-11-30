@@ -207,11 +207,11 @@ class RenderModuleTest {
         assertTrue(missing.getMessage().contains("Item not found: minecraft:doesntexist"));
     }
 
-    @Test void renderOptionsAcceptMutableColorsAndExistingLiterals() throws Exception {
+    @Test void renderOptionsAcceptPackedAndHexColors() throws Exception {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        ColorModule.register(api, models.color());
+        ColorModule.register(api);
         RenderModule.register(api, models);
         var states = new java.util.ArrayList<SectionState>();
         api.root().function("captureState", dev.ifair.luahud.api.LuaType.nil(), "Capture rendering state")
@@ -221,17 +221,15 @@ class RenderModuleTest {
         runtime.start();
         try {
             runtime.execute("""
-                    local color = lh.color.rgb(120, 180, 255)
-                    color.a = 128
+                    local color = lh.color.rgb(120, 180, 255, 128)
                     lh.section({textColor = color, backgroundColor = '#112233'})
                     lh.captureState()
-                    color.r = 0
-                    lh.section({textColor = color, backgroundColor = 0})
+                    lh.section({textColor = '8000b4ff', backgroundColor = 0})
                     lh.captureState()
                     lh.canvas({width = 10, height = 10, textColor = color})
                     lh.drawRect(0, 0, 10, 10, {color = color, borderColor = '#FFFFFF'})
                     lh.endCanvas()
-                    lh.section({textColor = {r = 1, g = 2, b = 3}})
+                    lh.section({textColor = 0xFF010203})
                     lh.captureState()
                     """, "color-render");
             assertEquals(0x8078B4FF, states.get(0).textColor());
@@ -240,21 +238,13 @@ class RenderModuleTest {
             assertEquals(0, states.get(1).backgroundColor());
             assertEquals(0xFF010203, states.get(2).textColor());
             assertThrows(LuaError.class, () -> runtime.execute(
-                    "lh.section({textColor = {r = 256, g = 0, b = 0}})", "invalid-color-table"));
+                    "lh.section({textColor = {r = 1, g = 2, b = 3}})", "invalid-color-table"));
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.section({textColor = '#123'})", "invalid-hex-color"));
         } finally {
             RenderBuffer.clear();
             RenderModule.resetSection();
         }
-    }
-
-    @Test void numericColorsAreStrictArgb() {
-        assertEquals(0x00000000, RenderModule.color(0x0));
-        assertEquals(0xFF00FF00, RenderModule.color(0xFF00FF00));
-    }
-
-    @Test void sixDigitStringsRemainOpaqueRgb() {
-        assertEquals(0xFF00FF00, RenderModule.color("#00FF00"));
-        assertEquals(0x00000000, RenderModule.color("#00000000"));
     }
 
     @Test void sectionsDefaultToZeroOffsetsForEveryAnchor() {
