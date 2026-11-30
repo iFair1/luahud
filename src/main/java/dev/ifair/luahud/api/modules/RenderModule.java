@@ -19,6 +19,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -35,6 +36,11 @@ public final class RenderModule {
     private static final int ENTITY_CACHE_SIZE = 128;
     private static final Map<UUID, Integer> ENTITY_IDS = new LinkedHashMap<>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<UUID, Integer> eldest) {
+            return size() > ENTITY_CACHE_SIZE;
+        }
+    };
+    private static final Map<EntityType<?>, Entity> ENTITY_PREVIEWS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<EntityType<?>, Entity> eldest) {
             return size() > ENTITY_CACHE_SIZE;
         }
     };
@@ -147,12 +153,13 @@ public final class RenderModule {
         });
 
         FunctionBuilder<Void> drawEntity = api.root().function(
-                "drawEntity", LuaType.nil(), "Draw a loaded entity by UUID or a table with a uuid field (including lh.player).");
-        LuaParameter<Object> entityUuid = drawEntity.parameter(
-                "uuid", LuaType.union(LuaType.string(), models.entity().inputType()), "Entity UUID or any table with a string uuid field");
+                "drawEntity", LuaType.nil(), "Draw a default entity model by type ID without spawning it, or draw a loaded entity by UUID.");
+        LuaParameter<Object> entityArg = drawEntity.parameter(
+                "entity", LuaType.union(RegistryIds.ENTITY_TYPE, LuaType.string(), models.entity().inputType()),
+                "Entity type ID, UUID, or a table with a string uuid field (including lh.player)");
         LuaParameter<LuaTableValue> entityOpts = drawEntity.optionalParameter("options", entityOptions, "Rendering options");
         drawEntity.call(arguments -> {
-            drawEntity(arguments.get(entityUuid), arguments.get(entityOpts));
+            drawEntity(arguments.get(entityArg), arguments.get(entityOpts));
             return null;
         });
 
@@ -500,41 +507,70 @@ public final class RenderModule {
     private static void drawEntity(Object reference, LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
         prepareDraw(options);
-        Entity entity = reference instanceof Entity value ? value : findEntity((String) reference);
+        Entity entity = reference instanceof Entity value ? value : resolveEntity((String) reference);
         RenderBuffer.addEntity(entity, iconScale(options), angle(options, "yaw"), angle(options, "pitch"),
                 bool(options, "fullBright", true), bool(options, "useEntityRotation", false),
                 resolveColor(options, "backgroundColor", currentState.backgroundColor()),
                 offset(options, "offsetX"), offset(options, "offsetY"), newLine(options));
     }
 
-    private static Entity findEntity(String value) {
+    private static Entity resolveEntity(String value) {
         UUID uuid;
         try {
             uuid = UUID.fromString(value);
         } catch (IllegalArgumentException error) {
-            throw new IllegalArgumentException("Invalid entity UUID: " + value, error);
+            return previewEntity(value);
         }
+        return findEntity(uuid, entityWorld());
+    }
 
+    private static ClientWorld entityWorld() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null) throw new IllegalStateException("Cannot draw an entity without a loaded world");
-        if (entityCacheWorld != client.world) {
-            entityCacheWorld = client.world;
+        ClientWorld world = client == null ? null : client.world;
+        if (entityCacheWorld != world) {
+            entityCacheWorld = world;
             ENTITY_IDS.clear();
+            ENTITY_PREVIEWS.clear();
         }
+        if (world == null) throw new IllegalStateException("Cannot draw an entity without a loaded world");
+        return world;
+    }
 
+    private static Entity previewEntity(String id) {
+        Identifier identifier = Identifier.tryParse(id);
+        if (identifier == null) throw new IllegalArgumentException("Invalid entity type ID or UUID: " + id);
+        if (!Registries.ENTITY_TYPE.containsId(identifier)) {
+            throw new IllegalArgumentException("Entity type not found: " + id);
+        }
+        EntityType<?> type = Registries.ENTITY_TYPE.get(identifier);
+        ClientWorld world = entityWorld();
+        Entity preview = ENTITY_PREVIEWS.computeIfAbsent(type, value ->
+                //? if <1.21.2 {
+                value.create(world)
+                //?} else {
+                /*value.create(world, net.minecraft.entity.SpawnReason.LOAD)
+                *///?}
+        );
+        if (preview == null) throw new IllegalArgumentException("Entity type cannot be drawn by ID: " + id);
+        var player = MinecraftClient.getInstance().player;
+        if (player != null) preview.setPosition(player.getX(), player.getY(), player.getZ());
+        return preview;
+    }
+
+    private static Entity findEntity(UUID uuid, ClientWorld world) {
         Integer entityId = ENTITY_IDS.get(uuid);
         if (entityId != null) {
-            Entity cached = client.world.getEntityById(entityId);
+            Entity cached = world.getEntityById(entityId);
             if (cached != null && cached.getUuid().equals(uuid)) return cached;
             ENTITY_IDS.remove(uuid);
         }
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : world.getEntities()) {
             if (entity.getUuid().equals(uuid)) {
                 ENTITY_IDS.put(uuid, entity.getId());
                 return entity;
             }
         }
-        throw new IllegalArgumentException("No loaded entity found for UUID: " + value);
+        throw new IllegalArgumentException("No loaded entity found for UUID: " + uuid);
     }
 
     private static void drawTexture(String path, LuaTableValue options) {

@@ -65,14 +65,15 @@ class RenderModuleTest {
 
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@param id ItemId | ItemStack | ItemStackInput Namespaced item ID or ItemStack model"));
-        assertTrue(stub.contains("---@param uuid string | Entity | EntityInput Entity UUID or any table with a string uuid field"));
+        assertTrue(stub.contains("---@param entity EntityTypeId | string | Entity | EntityInput "
+                + "Entity type ID, UUID, or a table with a string uuid field (including lh.player)"));
         assertTrue(stub.contains("---@param options? EntityOptions Rendering options"));
         assertTrue(stub.contains("---@field pitch? number Vertical viewing angle offset in degrees"));
         assertTrue(stub.contains("---@field yaw? number Horizontal viewing angle offset in degrees"));
         assertTrue(stub.contains("---@field fullBright? boolean Use maximum lighting; defaults to true"));
         assertTrue(stub.contains("---@field useEntityRotation? boolean "
                 + "Use the entity's current rotation as the base for yaw and pitch offsets"));
-        assertTrue(stub.contains("function lh.drawEntity(uuid, options) end"));
+        assertTrue(stub.contains("function lh.drawEntity(entity, options) end"));
         assertTrue(stub.contains("---@field textScale? number Default text scale relative to the section; defaults to 1"));
         assertFalse(stub.contains("Canvas-only text scale"));
         assertTrue(stub.contains("---@field rowHeight? integer | \"auto\" Fixed unscaled row height"));
@@ -100,6 +101,28 @@ class RenderModuleTest {
         String entityOptions = stub.substring(stub.indexOf("---@class EntityOptions"));
         entityOptions = entityOptions.substring(0, entityOptions.indexOf("\n\n"));
         assertTrue(entityOptions.contains("---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
+    }
+
+    @Test void entityDrawValidatesTypeIdsAndStillAcceptsUuidStrings() throws Exception {
+        var registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        RenderModule.register(api, CoreModels.register(api));
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        var malformed = assertThrows(LuaError.class,
+                () -> runtime.execute("lh.drawEntity('minecraft:Invalid ID')", "invalid-entity"));
+        assertTrue(malformed.getMessage().contains("Invalid entity type ID or UUID"));
+        var missing = assertThrows(LuaError.class,
+                () -> runtime.execute("lh.drawEntity('minecraft:doesntexist')", "missing-entity"));
+        assertTrue(missing.getMessage().contains("Entity type not found"));
+
+        for (String reference : List.of("minecraft:pig", "pig", "12345678-1234-1234-1234-123456789abc")) {
+            var noWorld = assertThrows(LuaError.class,
+                    () -> runtime.execute("lh.drawEntity('" + reference + "')", "no-world"));
+            assertTrue(noWorld.getMessage().contains("Cannot draw an entity without a loaded world"), reference);
+        }
     }
 
     @Test void drawingOptionsRejectMisspelledFields() throws Exception {
