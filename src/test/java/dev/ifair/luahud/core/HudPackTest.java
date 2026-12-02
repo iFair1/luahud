@@ -30,7 +30,8 @@ class HudPackTest {
         Path zip = directory.resolve("Archive.zip");
         String main = """
                 local value = require('widgets.health')
-                assert(_G == _ENV and package.loaded['widgets.health'] == value)
+                assert(_G == _ENV and load('return _G')() == _G)
+                assert(package.loaded['widgets.health'] == value)
                 lh.on('tick', function()
                     assert(require('widgets.health') == value)
                     assert(require('late').owner == value.owner)

@@ -26,27 +26,21 @@ final class LuaModules {
 
     static void install(LuaState state, Path scriptsDirectory) throws LuaError {
         Path root = scriptsDirectory == null ? null : scriptsDirectory.toAbsolutePath().normalize();
-        install(state, state.globals(), state.registry().get(), File.separator, requested -> {
+        install(state, File.separator, requested -> {
             Path file = resolve(root, requested);
             return file == null ? null : Files.newInputStream(file);
         });
     }
 
-    static LuaTable packEnvironment(LuaState state, HudPack pack) throws LuaError {
-        LuaTable environment = new LuaTable();
-        LuaTable metatable = new LuaTable();
-        metatable.rawset("__index", state.globals());
-        environment.setMetatable(state, metatable);
-        environment.rawset("_G", environment);
-        install(state, environment, new LuaTable(), "/", pack::open);
-        return environment;
+    static void installPack(LuaState state, HudPack pack) throws LuaError {
+        install(state, "/", pack::open);
     }
 
-    private static void install(LuaState state, LuaTable environment, LuaTable registry,
-                                String separator, OpenModule modules) throws LuaError {
+    private static void install(LuaState state, String separator, OpenModule modules) throws LuaError {
+        LuaTable environment = state.globals();
         LuaTable host = new LuaTable();
         host.rawset("separator", ValueFactory.valueOf(separator));
-        host.rawset("registry", registry);
+        host.rawset("registry", state.registry().get());
         host.rawset("readable", LibFunction.create((luaState, requested) -> {
             try (InputStream source = modules.open(requested.checkString())) {
                 return source == null ? Constants.FALSE : Constants.TRUE;

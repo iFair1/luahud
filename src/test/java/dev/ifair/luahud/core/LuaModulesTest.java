@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicLong;
 import java.io.File;
 
+import static dev.ifair.luahud.core.RuntimeTestSupport.executeProfile;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LuaModulesTest {
@@ -20,20 +21,28 @@ class LuaModulesTest {
         Files.writeString(directory.resolve("utils.lua"),
                 "loads=(loads or 0)+1; local name, file=...; return { label='Merhaba', name=name, file=file }");
         CobaltRuntime runtime = runtime();
-        runtime.execute("first=require('utils')", "first-profile");
-        runtime.execute("second=require('utils'); same=(first==second); "
-                + "cached=(package.loaded.utils==first); label=second.label; name=second.name; file=second.file", "second-profile");
-        assertTrue(runtime.global("same").checkBoolean());
-        assertTrue(runtime.global("cached").checkBoolean());
-        assertEquals("Merhaba", runtime.global("label").checkString());
-        assertEquals("utils", runtime.global("name").checkString());
-        assertEquals("utils.lua", runtime.global("file").checkString());
-        assertEquals(1, runtime.global("loads").checkInteger());
+        executeProfile(runtime, "first", """
+                assert(_G == _ENV and require('_G') == _G)
+                local utils = require('utils')
+                assert(utils == require('utils') and utils == package.loaded.utils)
+                assert(utils.label == 'Merhaba' and utils.name == 'utils' and utils.file == 'utils.lua')
+                assert(load('return loads')() == 1)
+                utils.label = 'First profile'
+                package.preload.localOnly = function() return true end
+                string.extra = true
+                lh.extra = true
+                """);
+        String checkFreshEnvironment = """
+                assert(loads == nil and string.extra == nil and lh.extra == nil)
+                assert(package.loaded.utils == nil and package.preload.localOnly == nil)
+                assert(require('utils').label == 'Merhaba' and loads == 1)
+                """;
+        executeProfile(runtime, "system/second", checkFreshEnvironment);
+        executeProfile(runtime, "second", checkFreshEnvironment);
 
-        Files.writeString(directory.resolve("utils.lua"), "return {label='Updated'}");
-        runtime.start(directory);
-        runtime.execute("label=require('utils').label", "reloaded");
-        assertEquals("Updated", runtime.global("label").checkString());
+        runtime.unloadProfile("first");
+        executeProfile(runtime, "first", checkFreshEnvironment);
+        assertEquals(1, runtime.global("second", "loads").checkInteger());
     }
 
     @Test void dottedNamesInitFilesAndCustomPathsWork() throws Exception {
@@ -116,10 +125,10 @@ class LuaModulesTest {
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 25, clock::get);
         runtime.start(directory);
-        runtime.execute("lh.on('tick', function() result=require('utils') end)", "callbacks");
+        executeProfile(runtime, "callbacks", "lh.on('tick', function() result=require('utils') end)");
         runtime.fireEvent("tick");
-        assertEquals(42, runtime.global("result").checkInteger());
-        LuaError error = assertThrows(LuaError.class, () -> runtime.execute("require('loop')", "timeout"));
+        assertEquals(42, runtime.global("callbacks", "result").checkInteger());
+        LuaError error = assertThrows(LuaError.class, () -> executeProfile(runtime, "callbacks", "require('loop')"));
         assertTrue(error.getMessage().contains("exceeded 25 ms"));
     }
 

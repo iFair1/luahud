@@ -26,12 +26,13 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.function.LongSupplier;
 
-/** Owns the Lua state, API bindings, and callback execution lifecycle. */
+/** Owns profile Lua environments, API bindings, and callback execution lifecycle. */
 public final class CobaltRuntime {
     private static final int DEFAULT_TIMEOUT_MS = 25;
     private static final int WATCHDOG_HOOK_INTERVAL = 1000;
 
-    private record Callback(LuaFunction function, String profile, String key) {}
+    private record Environment(LuaState state, LuaValueConverter converter) {}
+    private record Callback(Environment environment, LuaFunction function, String profile, String key) {}
     private record Timer(int interval, String event, Callback callback, int[] elapsed) {}
 
     private final ApiRegistry registry;
@@ -40,12 +41,13 @@ public final class CobaltRuntime {
     private final LongSupplier nanoTime;
     private final Map<String, List<Callback>> listeners = new HashMap<>();
     private final List<Timer> timers = new ArrayList<>();
+    private final Map<String, Environment> profileEnvironments = new HashMap<>();
     private final Map<String, Object> loadOwners = new HashMap<>();
     private final Map<String, HudPackTextures> packTextures = new HashMap<>();
     private final Map<String, Map<String, Object>> packSettings = new HashMap<>();
     private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
-    private LuaState state;
-    private LuaValueConverter converter;
+    private Environment standalone;
+    private Path scriptsDirectory;
     private String currentProfile;
     private boolean watchdogActive;
     private boolean watchdogTimedOut;
@@ -79,36 +81,52 @@ public final class CobaltRuntime {
     }
 
     public void start(Path scriptsDirectory) throws LuaError {
+        this.scriptsDirectory = scriptsDirectory;
+        standalone = null;
         closePackTextures();
         packSettings.clear();
         listeners.clear(); timers.clear(); loadOwners.clear();
+        profileEnvironments.clear();
         hudHideRequests.clear();
         RenderBuffer.clear();
         RenderModule.resetSection();
-        state = new LuaState();
-        converter = new LuaValueConverter(state);
+        standalone = createEnvironment(null);
+    }
+
+    private Environment createEnvironment(HudPack pack) throws LuaError {
+        LuaState state = new LuaState();
+        Environment environment = new Environment(state, new LuaValueConverter(state));
+        CoreLibraries.standardGlobals(state);
+        if (pack == null) LuaModules.install(state, scriptsDirectory);
+        else LuaModules.installPack(state, pack);
+        state.globals().rawset("lh", namespace(environment, registry.rootNode(), "lh"));
         if (timeoutMs > 0) {
             state.getMainThread().getDebugState().setHook(new WatchdogHook(), false, false, false,
                     WATCHDOG_HOOK_INTERVAL);
         }
-        CoreLibraries.standardGlobals(state);
-        LuaModules.install(state, scriptsDirectory);
-        state.globals().rawset("lh", namespace(registry.rootNode(), "lh"));
+        return environment;
     }
 
-    public boolean isReady() { return state != null; }
+    public boolean isReady() { return standalone != null; }
 
     public Varargs execute(String source, String name) throws LuaError, CompileException {
-        return execute(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)), name, name);
+        return execute(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)), name);
     }
 
+    /** Executes a standalone snippet outside the environments of loaded profiles. */
     public Varargs execute(InputStream source, String name) throws LuaError, CompileException {
-        return execute(source, name, name);
+        ready();
+        return execute(source, name, name, standalone);
     }
 
     Varargs execute(InputStream source, String name, String profile) throws LuaError, CompileException {
         ready();
-        return execute(source, name, profile, state.globals());
+        Environment environment = profileEnvironments.get(profile);
+        if (environment == null) {
+            environment = createEnvironment(null);
+            profileEnvironments.put(profile, environment);
+        }
+        return execute(source, name, profile, environment);
     }
 
     void executePack(Path file, String profile, JsonObject overrides) throws IOException, LuaError, CompileException {
@@ -116,7 +134,8 @@ public final class CobaltRuntime {
         HudPack pack = new HudPack(file);
         try (InputStream source = pack.open(HudPack.ENTRYPOINT)) {
             if (source == null) throw new IOException("Hudpack is missing " + HudPack.ENTRYPOINT);
-            LuaTable environment = LuaModules.packEnvironment(state, pack);
+            Environment environment = createEnvironment(pack);
+            profileEnvironments.put(profile, environment);
             packTextures.put(profile, new HudPackTextures(pack));
             Map<String, Object> settings = new HashMap<>();
             for (HudPack.Setting setting : pack.settings()) {
@@ -136,7 +155,7 @@ public final class CobaltRuntime {
         }
     }
 
-    private Varargs execute(InputStream source, String name, String profile, LuaTable environment)
+    private Varargs execute(InputStream source, String name, String profile, Environment environment)
             throws LuaError, CompileException {
         String previousProfile = currentProfile;
         currentProfile = profile;
@@ -145,7 +164,8 @@ public final class CobaltRuntime {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
             try {
-                Varargs result = LuaThread.runMain(state, LoadState.load(state, source, name, environment));
+                LuaState state = environment.state();
+                Varargs result = LuaThread.runMain(state, LoadState.load(state, source, name, state.globals()));
                 throwIfTimedOut();
                 return result;
             } catch (LuaError error) {
@@ -161,7 +181,12 @@ public final class CobaltRuntime {
         }
     }
 
-    public LuaValue global(String name) { ready(); return state.globals().rawget(name); }
+    public LuaValue global(String name) { ready(); return standalone.state().globals().rawget(name); }
+
+    LuaValue global(String profile, String name) {
+        Environment environment = profileEnvironments.get(profile);
+        return environment == null ? Constants.NIL : environment.state().globals().rawget(name);
+    }
 
     public void fireEvent(String eventName) { fireEvent(eventName, null); }
 
@@ -211,8 +236,9 @@ public final class CobaltRuntime {
             WatchdogState previousWatchdog = beginWatchdog();
             try {
                 Varargs arguments = callback.key == null && event != null && event.hasPayload()
-                        ? converter.toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
+                        ? callback.environment.converter().toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
                         : Constants.NONE;
+                LuaState state = callback.environment.state();
                 LuaThread.run(new LuaThread(state, callback.function), arguments);
                 throwIfTimedOut();
                 return false;
@@ -279,6 +305,7 @@ public final class CobaltRuntime {
     }
 
     void unloadProfile(String profile) {
+        profileEnvironments.remove(profile);
         clearHudHideRequests(profile);
         Object owner = loadOwners.remove(profile);
         if (owner != null) RenderBuffer.removeOwner(owner);
@@ -312,28 +339,29 @@ public final class CobaltRuntime {
         }
     }
 
-    private LuaTable namespace(ApiRegistry.NamespaceNode definition, String path) throws LuaError {
+    private LuaTable namespace(Environment environment, ApiRegistry.NamespaceNode definition, String path) throws LuaError {
         LuaTable table = new LuaTable();
         Map<String, ApiRegistry.ValueNode> lazy = new HashMap<>();
         for (ApiRegistry.Node child : definition.children().values()) {
             String childPath = path + "." + child.name();
-            if (child instanceof ApiRegistry.NamespaceNode namespace) table.rawset(child.name(), namespace(namespace, childPath));
+            if (child instanceof ApiRegistry.NamespaceNode namespace) table.rawset(child.name(), namespace(environment, namespace, childPath));
             else if (child instanceof ApiRegistry.ValueNode value) lazy.put(child.name(), value);
-            else if (child instanceof ApiRegistry.FunctionNode function) table.rawset(child.name(), function(function, childPath));
+            else if (child instanceof ApiRegistry.FunctionNode function) table.rawset(child.name(), function(environment, function, childPath));
         }
         if (!lazy.isEmpty()) {
             LuaTable metatable = new LuaTable();
             metatable.rawset("__index", LibFunction.create((luaState, ignored, key) -> {
                 ApiRegistry.ValueNode value = key.isString() ? lazy.get(key.checkString()) : null;
                 if (value == null) return Constants.NIL;
-                return converter.supplied(value.supplier(), value.type(), path + "." + value.name(), value.providerId());
+                return environment.converter().supplied(value.supplier(), value.type(), path + "." + value.name(), value.providerId());
             }));
-            table.setMetatable(state, metatable);
+            table.setMetatable(environment.state(), metatable);
         }
         return table;
     }
 
-    private LuaFunction function(ApiRegistry.FunctionNode definition, String path) {
+    private LuaFunction function(Environment environment, ApiRegistry.FunctionNode definition, String path) {
+        LuaValueConverter converter = environment.converter();
         return LibFunction.createV((luaState, args) -> {
             try {
                 if (definition.special() == ApiRegistry.SpecialFunction.EVENT) {
@@ -341,7 +369,7 @@ public final class CobaltRuntime {
                     try { registry.event(event); }
                     catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
                     listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
-                            .add(new Callback(args.arg(2).checkFunction(), currentProfile, null));
+                            .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, null));
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS
@@ -349,7 +377,7 @@ public final class CobaltRuntime {
                     String event = definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS ? "key-press" : "key-release";
                     String key = (String) converter.fromLua(args.arg(1), definition.parameters().getFirst().type());
                     listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
-                            .add(new Callback(args.arg(2).checkFunction(), currentProfile, key));
+                            .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, key));
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.INTERVAL) {
@@ -357,7 +385,7 @@ public final class CobaltRuntime {
                     String event = args.arg(2).checkString();
                     try { registry.event(event); }
                     catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
-                    timers.add(new Timer(interval, event, new Callback(args.arg(3).checkFunction(), currentProfile, null), new int[]{0}));
+                    timers.add(new Timer(interval, event, new Callback(environment, args.arg(3).checkFunction(), currentProfile, null), new int[]{0}));
                     return Constants.NIL;
                 }
 
@@ -386,7 +414,7 @@ public final class CobaltRuntime {
         });
     }
 
-    private void ready() { if (state == null) throw new IllegalStateException("Cobalt runtime is not ready"); }
+    private void ready() { if (!isReady()) throw new IllegalStateException("Cobalt runtime is not ready"); }
 
     private static final class Arguments implements LuaArguments {
         private final ApiRegistry.FunctionNode owner; private final List<Object> values;

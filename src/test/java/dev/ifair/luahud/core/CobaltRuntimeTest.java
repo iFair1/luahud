@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static dev.ifair.luahud.core.RuntimeTestSupport.executeProfile;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CobaltRuntimeTest {
@@ -24,20 +25,22 @@ class CobaltRuntimeTest {
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        runtime.execute("first=0; lh.on('tick', function() first=first+1 end); "
-                + "lh.setInterval(1, 'tick', function() first=first+10 end)", "first");
-        runtime.execute("second=0; lh.on('tick', function() second=second+1 end); "
-                + "lh.setInterval(2, 'tick', function() second=second+10 end); "
+        executeProfile(runtime, "first", "count=0; lh.on('tick', function() count=count+1 end); "
+                + "lh.setInterval(1, 'tick', function() count=count+10 end)");
+        executeProfile(runtime, "second", "count=0; lh.on('tick', function() count=count+1 end); "
+                + "lh.setInterval(2, 'tick', function() count=count+10 end); "
                 + "lh.on('reload', function(profiles) assert(#profiles==1); "
                 + "assert(profiles[1].name=='first' and profiles[1].active); "
-                + "assert(profiles[1].hidden and profiles[1].keybind=='key.keyboard.j') end)", "second");
+                + "assert(profiles[1].hidden and profiles[1].keybind=='key.keyboard.j') end)");
         runtime.fireEvent("tick");
+        assertEquals(11, runtime.global("first", "count").checkInteger());
         runtime.unloadProfile("first");
-        runtime.execute("lh.on('tick', function() first=first+100 end)", "first");
+        assertTrue(runtime.global("first", "count").isNil());
+        executeProfile(runtime, "first", "assert(count == nil); count=0; lh.on('tick', function() count=count+100 end)");
         runtime.fireEvent("reload", List.of(new Profile("first", true, true, "key.keyboard.j")));
         runtime.fireEvent("tick");
-        assertEquals(111, runtime.global("first").checkInteger());
-        assertEquals(12, runtime.global("second").checkInteger());
+        assertEquals(100, runtime.global("first", "count").checkInteger());
+        assertEquals(12, runtime.global("second", "count").checkInteger());
     }
 
     private record Data(String label, Integer count) {}
@@ -511,8 +514,8 @@ class CobaltRuntimeTest {
 
         clock.set(0);
         runtime.fireEvent("tick");
-        assertEquals(0, runtime.global("events").checkInteger());
-        assertEquals(0, runtime.global("timers").checkInteger());
+        assertEquals(0, runtime.global("Broken", "events").checkInteger());
+        assertEquals(0, runtime.global("Broken", "timers").checkInteger());
     }
 
     @Test void timedOutCallbacksAreDroppedWithoutAffectingHealthyCallbacks() throws Exception {
@@ -629,7 +632,7 @@ class CobaltRuntimeTest {
 
         for (int i = 0; i < 1000; i++) runtime.fireEvent("tick");
 
-        assertEquals(1000, runtime.global("healthy").checkInteger());
+        assertEquals(1000, runtime.global("Healthy", "healthy").checkInteger());
         ErrorEntry error = ErrorManager.snapshot().stream()
                 .filter(entry -> entry.group().equals("Broken"))
                 .findFirst().orElseThrow();
@@ -698,13 +701,12 @@ class CobaltRuntimeTest {
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 25, () -> clock.get() * 1_000_000L);
         current.set(runtime);
         runtime.start();
-        runtime.execute("outerCalls=0; innerCalls=0; "
-                + "lh.on('outer', function() outerCalls=outerCalls+1; lh.emit() end); "
-                + "lh.on('inner', function() innerCalls=innerCalls+1 end)", "nested");
+        executeProfile(runtime, "outer", "calls=0; lh.on('outer', function() calls=calls+1; lh.emit() end)");
+        executeProfile(runtime, "inner", "calls=0; lh.on('inner', function() calls=calls+1 end)");
         runtime.fireEvent("outer");
         clock.set(0);
         runtime.fireEvent("outer");
-        assertEquals(1, runtime.global("outerCalls").checkInteger());
-        assertEquals(1, runtime.global("innerCalls").checkInteger());
+        assertEquals(1, runtime.global("outer", "calls").checkInteger());
+        assertEquals(1, runtime.global("inner", "calls").checkInteger());
     }
 }

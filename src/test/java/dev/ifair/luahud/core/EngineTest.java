@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static dev.ifair.luahud.core.RuntimeTestSupport.executeProfile;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
@@ -43,30 +44,30 @@ class EngineTest {
         CobaltRuntime first = current.get();
         assertTrue(engine.isReady());
         assertEquals(1, creations.get());
-        assertEquals(1, first.global("loads").checkInteger());
-        assertEquals(1, first.global("initialized").checkInteger());
+        assertEquals(1, first.global("Profile", "loads").checkInteger());
+        assertEquals(1, first.global("Profile", "initialized").checkInteger());
         engine.fireEvent("tick");
         engine.checkForUpdates();
         assertEquals(1, creations.get());
-        assertEquals(1, first.global("ticks").checkInteger());
-        assertEquals(1, first.global("timers").checkInteger());
+        assertEquals(1, first.global("Profile", "ticks").checkInteger());
+        assertEquals(1, first.global("Profile", "timers").checkInteger());
 
         // Execution must stop immediately, before the next lifecycle tick.
         inWorld.set(false);
         engine.fireEvent("tick");
         engine.runScript(profile);
         assertFalse(engine.isReady());
-        assertEquals(1, first.global("ticks").checkInteger());
-        assertEquals(1, first.global("timers").checkInteger());
+        assertEquals(1, first.global("Profile", "ticks").checkInteger());
+        assertEquals(1, first.global("Profile", "timers").checkInteger());
         engine.checkForUpdates();
 
         inWorld.set(true);
         engine.checkForUpdates();
         assertEquals(2, creations.get());
         assertNotSame(first, current.get());
-        assertEquals(1, current.get().global("initialized").checkInteger());
-        assertEquals(0, current.get().global("ticks").checkInteger());
-        assertEquals(0, current.get().global("timers").checkInteger());
+        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
+        assertEquals(0, current.get().global("Profile", "ticks").checkInteger());
+        assertEquals(0, current.get().global("Profile", "timers").checkInteger());
     }
 
     @Test void menuChangesAreLoadedOnEntryAndInWorldReloadRunsReloadOnce() throws Exception {
@@ -84,8 +85,8 @@ class EngineTest {
         engine.checkForUpdates();
         engine.checkForUpdates();
         assertEquals(2, creations.get());
-        assertEquals(2, current.get().global("version").checkInteger());
-        assertEquals(1, current.get().global("initialized").checkInteger());
+        assertEquals(2, current.get().global("Profile", "version").checkInteger());
+        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
 
         inWorld.set(false);
         engine.checkForUpdates();
@@ -97,8 +98,8 @@ class EngineTest {
         inWorld.set(true);
         engine.checkForUpdates();
         assertEquals(3, creations.get());
-        assertEquals(3, current.get().global("version").checkInteger());
-        assertEquals(1, current.get().global("initialized").checkInteger());
+        assertEquals(3, current.get().global("Profile", "version").checkInteger());
+        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
     }
 
     @Test void manualReloadReadsEditedProfilesWithoutAFileWatcherSignal() throws Exception {
@@ -119,8 +120,8 @@ class EngineTest {
         assertTrue(engine.isReady());
         assertEquals(2, creations.get());
         assertNotSame(first, current.get());
-        assertEquals(2, current.get().global("version").checkInteger());
-        assertEquals(1, current.get().global("initialized").checkInteger());
+        assertEquals(2, current.get().global("Profile", "version").checkInteger());
+        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
     }
 
     @Test void reloadSignalsCanRecoverAnUnreadyRuntime() throws Exception {
@@ -171,19 +172,19 @@ class EngineTest {
 
         try {
             engine.checkForUpdates();
-            runtime.execute("""
+            executeProfile(runtime, "Observer", """
                     assert(#errors == 1)
                     assert(errors[1].phase == 'load' and errors[1].isNew)
                     assert(errors[1].line == 1)
                     assert(errors[1].message == 'load failed')
-                    """, "verify-load");
+                    """);
             engine.checkForUpdates();
-            runtime.execute("assert(#errors == 1)", "verify-no-recursion");
+            executeProfile(runtime, "Observer", "assert(#errors == 1)");
             engine.fireEvent("tick");
             engine.fireEvent("tick");
             engine.fireEvent("render");
             engine.checkForUpdates();
-            runtime.execute("""
+            executeProfile(runtime, "Observer", """
                     assert(#errors == 4)
                     assert(errors[2].id == errors[3].id)
                     assert(errors[2].count == 1 and errors[2].isNew)
@@ -193,7 +194,7 @@ class EngineTest {
                     assert(errors[2].line == 9)
                     assert(errors[2].message == 'tick failed')
                     assert(errors[4].phase == 'timer')
-                    """, "verify-occurrences");
+                    """);
             ErrorEntry handlerError = ErrorManager.snapshot().stream()
                     .filter(error -> error.group().equals("Observer") && error.phase().equals("error"))
                     .findFirst().orElseThrow();
@@ -201,14 +202,14 @@ class EngineTest {
 
             ErrorManager.reportSystem("error-event-test", "system failure");
             engine.checkForUpdates();
-            runtime.execute("""
+            executeProfile(runtime, "Observer", """
                     assert(#errors == 5)
                     assert(errors[5].system and errors[5].group == 'LuaHUD')
                     assert(errors[5].line == -1)
                     assert(errors[5].message == 'system failure')
-                    """, "verify-system");
+                    """);
             engine.checkForUpdates();
-            runtime.execute("assert(#errors == 5)", "verify-no-delayed-recursion");
+            executeProfile(runtime, "Observer", "assert(#errors == 5)");
         } finally {
             engine.shutdown();
             ErrorManager.beginProfileReload();
