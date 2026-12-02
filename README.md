@@ -3,7 +3,7 @@ An extremely customizable and powerful Minecraft mod which allows you to draw HU
 
 Visit the [website](https://luahud.ifair.dev) for  more information.
 
-[Download the mod on Modrinth](https://modrinth.com/mod/luahud)
+~~[Download the mod on Modrinth](https://modrinth.com/mod/luahud)~~ waiting for review since 28th October :(
 
 ## Development
 Minecraft **1.21** is the development baseline. Stonecutter shares the root
