@@ -21,6 +21,7 @@ import net.minecraft.entity.passive.DonkeyEntity;
 import net.minecraft.entity.passive.MuleEntity;
 import net.minecraft.entity.passive.LlamaEntity;
 import net.minecraft.entity.passive.CamelEntity;
+import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.entity.mob.SkeletonHorseEntity;
 import net.minecraft.entity.mob.ZombieHorseEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -289,6 +290,7 @@ class CoreModelsTest {
         assertTrue(EntityAttributes.JUMP_STRENGTH.value().isTracked());
         *///?}
         assertNull(HorseModel.horse(null));
+        assertFalse(models.horse().javaType().isAssignableFrom(PigEntity.class));
     }
 
     @Test void horseAndRiderCyclesHaveCompleteStubsAndSeparateInputFields() {
@@ -302,7 +304,7 @@ class CoreModelsTest {
         registry.freeze();
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field horse? Horse"));
-        assertTrue(stub.contains("---@field horse Horse? Currently ridden horse-family animal, or nil"));
+        assertTrue(stub.contains("---@field horse Entity? Currently ridden horse-family entity, or nil"));
         assertTrue(stub.contains("---@field rider? Entity"));
         assertTrue(stub.contains("---@field movementSpeed number Steady forward speed on ordinary flat ground in blocks per second"));
         assertTrue(stub.contains("---@field jumpHeight number Full-charge jump height on ordinary ground in blocks"));

@@ -61,7 +61,7 @@ public final class PlayerModule {
                     .string("gamemode", "Current game mode", () -> gameMode(client))
                     .value("effects", LuaType.map(RegistryIds.STATUS_EFFECT, models.statusEffect().type()), LuaDoc.of("Active status effects keyed by namespaced ID"),
                             () -> EntityModel.statusEffects(client.player))
-                    .value("horse", LuaType.optional(models.horse().type()), LuaDoc.of("Currently ridden horse-family animal, or nil"),
+                    .value("horse", LuaType.optional(models.entity().type()), LuaDoc.of("Currently ridden horse-family entity, or nil"),
                             () -> HorseModel.horse(client.player.getVehicle()));
             player.namespace("hunger", hunger -> hunger
                     .number("food", "Food level", () -> (double) client.player.getHungerManager().getFoodLevel())
