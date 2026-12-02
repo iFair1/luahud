@@ -31,6 +31,7 @@ public final class EntityModel {
         model.field("effects", LuaType.map(RegistryIds.STATUS_EFFECT, statusEffect.type()), "Active status effects keyed by namespaced ID", EntityModel::statusEffects);
         model.bool("isLiving", "Whether the entity is a living entity", value -> value instanceof LivingEntity);
         model.bool("isBaby", "Whether the entity is a baby", value -> value instanceof LivingEntity living && living.isBaby());
+        model.optionalField("riding", model.type(), "Entity this entity is riding, or nil", Entity::getVehicle);
         model.optionalField("equipment", equipment.type(), "Equipment slots, or nil for non-living entities",
                 value -> value instanceof LivingEntity living ? living : null);
         model.optionalField("horse", horse.type(), "Horse-family properties, or nil for other entities", HorseModel::horse);

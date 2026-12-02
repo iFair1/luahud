@@ -11,6 +11,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -275,6 +276,31 @@ class CoreModelsTest {
         assertTrue(stub.contains("---@field saddle? ItemStack"));
     }
 
+    @Test void entityRidingReturnsTheVehicleModelAndFollowsDismounts() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var models = CoreModels.register(api);
+        var vehicle = new AtomicReference<Entity>(new EndCrystalEntity(EntityType.END_CRYSTAL, null));
+        var rider = new ArmorStandEntity(EntityType.ARMOR_STAND, null) {
+            @Override
+            public Entity getVehicle() {
+                return vehicle.get();
+            }
+        };
+        api.root().value("rider", models.entity().type(), LuaDoc.NONE, () -> rider);
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        runtime.execute("""
+                rider = lh.rider
+                assert(rider.riding.id == 'minecraft:end_crystal')
+                assert(rider.riding.riding == nil)
+                """, "mounted-entity");
+        vehicle.set(null);
+        runtime.execute("assert(rider.riding == nil)", "dismounted-entity");
+    }
+
     @Test void horseFamilyUsesClientTrackedAttributesAndIncludesDonkeysAndMules() {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         CoreModels models = CoreModels.register(registry.registrar("luahud"));
@@ -304,6 +330,7 @@ class CoreModelsTest {
         registry.freeze();
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field horse? Horse"));
+        assertTrue(stub.contains("---@field riding? Entity"));
         assertTrue(stub.contains("---@field riding Entity? Entity the player is riding, or nil"));
         assertFalse(stub.contains("---@field horse Entity?"));
         assertTrue(stub.contains("---@field rider? Entity"));
@@ -317,6 +344,7 @@ class CoreModelsTest {
         input = input.substring(0, input.indexOf("\n\n"));
         assertTrue(input.contains("---@field uuid string"));
         assertFalse(input.contains("health"));
+        assertFalse(input.contains("riding"));
         assertEquals(stub, StubGenerator.generate(registry));
     }
 }
