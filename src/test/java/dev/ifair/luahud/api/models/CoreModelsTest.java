@@ -304,7 +304,8 @@ class CoreModelsTest {
         registry.freeze();
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field horse? Horse"));
-        assertTrue(stub.contains("---@field horse Entity? Currently ridden horse-family entity, or nil"));
+        assertTrue(stub.contains("---@field riding Entity? Entity the player is riding, or nil"));
+        assertFalse(stub.contains("---@field horse Entity?"));
         assertTrue(stub.contains("---@field rider? Entity"));
         assertTrue(stub.contains("---@field movementSpeed number Steady forward speed on ordinary flat ground in blocks per second"));
         assertTrue(stub.contains("---@field jumpHeight number Full-charge jump height on ordinary ground in blocks"));
