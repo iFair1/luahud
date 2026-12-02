@@ -304,9 +304,9 @@ class CoreModelsTest {
         assertTrue(stub.contains("---@field horse? Horse"));
         assertTrue(stub.contains("---@field horse Horse? Currently ridden horse-family animal, or nil"));
         assertTrue(stub.contains("---@field rider? Entity"));
-        for (String name : new String[] {"movementSpeed", "jumpStrength"}) {
-            assertTrue(stub.contains("---@field " + name + " number"));
-        }
+        assertTrue(stub.contains("---@field movementSpeed number Steady forward speed on ordinary flat ground in blocks per second"));
+        assertTrue(stub.contains("---@field jumpHeight number Full-charge jump height on ordinary ground in blocks"));
+        assertFalse(stub.contains("---@field jumpStrength "));
         for (String name : new String[] {"isSaddled", "isTamed", "hasChest"}) {
             assertTrue(stub.contains("---@field " + name + " boolean"));
         }
