@@ -29,7 +29,6 @@ public final class CoreApi {
         CoreModels models = CoreModels.register(api);
         var death = DeathModel.register(api, models);
 
-        ColorModule.register(api);
         RenderModule.register(api, models);
         PcModule.register(api, client);
         PerformanceModule.register(api, client);

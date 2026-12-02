@@ -211,7 +211,6 @@ class RenderModuleTest {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        ColorModule.register(api);
         RenderModule.register(api, models);
         var states = new java.util.ArrayList<SectionState>();
         api.root().function("captureState", dev.ifair.luahud.api.LuaType.nil(), "Capture rendering state")
@@ -221,7 +220,7 @@ class RenderModuleTest {
         runtime.start();
         try {
             runtime.execute("""
-                    local color = lh.color.rgb(120, 180, 255, 128)
+                    local color = 0x8078B4FF
                     lh.section({textColor = color, backgroundColor = '#112233'})
                     lh.captureState()
                     lh.section({textColor = '8000b4ff', backgroundColor = 0})
