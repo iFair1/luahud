@@ -11,7 +11,11 @@ import net.minecraft.SharedConstants;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.passive.HorseEntity;
 import net.minecraft.entity.passive.DonkeyEntity;
 import net.minecraft.entity.passive.MuleEntity;
@@ -32,6 +36,7 @@ import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -220,6 +225,53 @@ class CoreModelsTest {
         assertFalse(ItemStackModel.isEnchantable(log, registries));
         pumpkin.remove(DataComponentTypes.ENCHANTMENTS);
         assertFalse(ItemStackModel.isEnchantable(pumpkin, registries));
+    }
+
+    @Test void entityEquipmentExposesClientStacksInLua() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var models = CoreModels.register(api);
+        var stacks = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
+        stacks.put(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        stacks.put(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        stacks.put(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        stacks.put(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        stacks.put(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        stacks.put(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+        //? if >=1.21.5 {
+        /*stacks.put(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+        *///?}
+        var stand = new ArmorStandEntity(EntityType.ARMOR_STAND, null) {
+            @Override
+            public ItemStack getEquippedStack(EquipmentSlot slot) {
+                return stacks.getOrDefault(slot, ItemStack.EMPTY);
+            }
+        };
+        api.root().value("stand", models.entity().type(), LuaDoc.NONE, () -> stand);
+        api.root().value("crystal", models.entity().type(), LuaDoc.NONE, () -> new EndCrystalEntity(EntityType.END_CRYSTAL, null));
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        runtime.execute("""
+                equipment = lh.stand.equipment
+                assert(equipment.head.id == 'minecraft:iron_helmet')
+                assert(equipment.chest.id == 'minecraft:iron_chestplate')
+                assert(equipment.legs.id == 'minecraft:iron_leggings')
+                assert(equipment.feet.id == 'minecraft:air' and equipment.feet.count == 0)
+                assert(equipment.mainHand.id == 'minecraft:iron_sword')
+                assert(equipment.offHand.id == 'minecraft:shield')
+                assert(equipment.body.id == 'minecraft:wolf_armor')
+                assert(lh.crystal.equipment == nil)
+                """, "entity-equipment");
+        //? if <1.21.5 {
+        runtime.execute("assert(equipment.saddle == nil)", "entity-saddle");
+        //?} else {
+        /*runtime.execute("assert(equipment.saddle.id == 'minecraft:saddle')", "entity-saddle");
+        *///?}
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@field equipment? EntityEquipment"));
+        assertTrue(stub.contains("---@field saddle? ItemStack"));
     }
 
     @Test void horseFamilyUsesClientTrackedAttributesAndIncludesDonkeysAndMules() {

@@ -37,12 +37,13 @@ public record CoreModels(
 
     public static CoreModels register(LuaApiRegistrar api) {
         ModelBuilder<StatusEffectInstance> statusEffect = StatusEffectModel.register(api);
+        ModelBuilder<ItemStack> itemStack = ItemStackModel.register(api);
         ModelBuilder<Entity> entity = api.model("Entity", Entity.class);
         ModelBuilder<AbstractHorseEntity> horse = HorseModel.register(api, entity);
-        EntityModel.register(entity, statusEffect, horse);
+        EntityModel.register(entity, statusEffect, horse, EntityModel.registerEquipment(api, itemStack));
 
         ModelBuilder<BlockView> block = BlockModel.register(api);
 
-        return new CoreModels(block, FluidModel.register(api), entity, ItemStackModel.register(api), statusEffect, horse);
+        return new CoreModels(block, FluidModel.register(api), entity, itemStack, statusEffect, horse);
     }
 }
