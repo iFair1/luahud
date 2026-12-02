@@ -166,6 +166,8 @@ class DocumentationGeneratorTest {
         api.event("reload", "Reloaded");
         var alias = LuaType.alias("Choice", LuaType.union(LuaType.literal("one"), LuaType.literal("two")));
         api.root().value("choice", alias, LuaDoc.NONE, () -> "one");
+        var fixed = LuaType.fixedStringAlias("Fixed", "Fixed IDs", java.util.List.of("two", "one", "two"));
+        api.root().value("fixed", fixed, LuaDoc.NONE, () -> "one");
         registry.freeze();
 
         JsonObject document = JsonParser.parseString(DocumentationGenerator.generate(registry)).getAsJsonObject();
@@ -173,6 +175,8 @@ class DocumentationGeneratorTest {
         assertJson("{id:'ItemId',name:'ItemId',kind:'alias',description:'Namespaced item registry ID',type:{kind:'primitive',name:'string'}}",
                 definition(types, "ItemId"));
         assertEquals("union", definition(types, "Choice").getAsJsonObject("type").get("kind").getAsString());
+        assertJson("{id:'Fixed',name:'Fixed',kind:'alias',description:'Fixed IDs',type:{kind:'primitive',name:'string'},values:['one','two']}",
+                definition(types, "Fixed"));
         assertJson("{name:'pickup',description:'Picked up an item',payloadType:{kind:'reference',id:'Pickup'}}",
                 document.getAsJsonArray("events").get(0).getAsJsonObject());
         assertJson("{name:'reload',description:'Reloaded',payloadType:{kind:'primitive',name:'nil'}}",

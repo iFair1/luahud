@@ -139,6 +139,11 @@ public final class DocumentationGenerator {
                     item.addProperty("kind", "alias");
                     item.addProperty("description", named.doc().description());
                     item.add("type", type(named.elementType()));
+                    if (!named.alternatives().isEmpty()) {
+                        JsonArray values = new JsonArray();
+                        named.alternatives().forEach(value -> values.add(value.displayName()));
+                        item.add("values", values);
+                    }
                     definitions.add(item);
                     return;
                 }

@@ -112,6 +112,14 @@ public final class LuaType<T> {
                 LuaDoc.of(description));
     }
 
+    /** Creates a string alias with fixed values included in the API documentation. */
+    public static LuaType<String> fixedStringAlias(String name, String description, Collection<String> values) {
+        validateName(name);
+        List<String> snapshot = values.stream().distinct().sorted().toList();
+        List<LuaType<?>> literals = snapshot.stream().<LuaType<?>>map(LuaType::literal).toList();
+        return new LuaType<>(Kind.ALIAS, name, literals, string(), null, null, () -> snapshot, null, LuaDoc.of(description));
+    }
+
     /** Returns a fresh, deterministic snapshot of the alias's documented string literals. */
     public List<String> stringValues() {
         return stringValues == null ? List.of() : stringValues.get().stream().distinct().sorted().toList();

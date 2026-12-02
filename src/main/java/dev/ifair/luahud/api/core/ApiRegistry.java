@@ -130,8 +130,8 @@ public final class ApiRegistry {
                         + "while any active profile hides it. Vanilla HUD spacing is preserved."),
                 LuaType.nil(), SpecialFunction.SET_HUD_HIDDEN);
         leaf(display, setHidden, "lh.display.setHidden");
-        param(setHidden, "element", LuaType.stringAlias("VanillaHudElement",
-                "Vanilla HUD element that can be hidden individually.", VanillaHudElement::ids),
+        param(setHidden, "element", LuaType.fixedStringAlias("VanillaHudElement",
+                "Vanilla HUD element that can be hidden individually.", VanillaHudElement.ids()),
                 "Element to hide or restore. The experience bar and level number are separate elements");
         param(setHidden, "hidden", LuaType.bool(), "Whether this profile wants the element hidden");
     }
