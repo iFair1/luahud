@@ -106,8 +106,10 @@ final class CanvasPainter {
         float shrinkY = Math.min(1, image.height() / Math.max(1, image.top() + image.bottom()));
         float[] dx = {0, image.left() * shrinkX, image.width() - image.right() * shrinkX, image.width()};
         float[] dy = {0, image.top() * shrinkY, image.height() - image.bottom() * shrinkY, image.height()};
-        int[] sx = {0, image.left(), image.sourceWidth() - image.right(), image.sourceWidth()};
-        int[] sy = {0, image.top(), image.sourceHeight() - image.bottom(), image.sourceHeight()};
+        int x = image.sourceX(), right = x + image.regionWidth();
+        int y = image.sourceY(), bottom = y + image.regionHeight();
+        int[] sx = {x, x + image.left(), right - image.right(), right};
+        int[] sy = {y, y + image.top(), bottom - image.bottom(), bottom};
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
                 patch(context, image, dx[col], dy[row], dx[col + 1] - dx[col], dy[row + 1] - dy[row],

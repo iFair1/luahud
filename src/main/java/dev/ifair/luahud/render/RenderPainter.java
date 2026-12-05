@@ -63,8 +63,24 @@ final class RenderPainter {
                     x, y);
             case RenderElement.Texture texture -> {
                 int size = RenderElementMeasurer.scaledIconSize(texture.scale(), positioned.sectionScale());
-                GuiCompat.drawTexture(context, texture.value(), x, y - 1, 0, 0, size, size, size, size);
+                paintTexture(context, texture, x, y - 1, size);
             }
+        }
+    }
+
+    private static void paintTexture(DrawContext context, RenderElement.Texture texture, int x, int y, int size) {
+        TextureImage image = texture.image();
+        if (image == null) {
+            GuiCompat.drawTexture(context, texture.value(), x, y, 0, 0, size, size, size, size);
+            return;
+        }
+        GuiCompat.push(context, x, y, 1);
+        try {
+            CanvasCompat.scale(context, (float) size / image.width(), (float) size / image.height());
+            GuiCompat.drawTexture(context, texture.value(), 0, 0, image.x(), image.y(),
+                    image.width(), image.height(), image.sourceWidth(), image.sourceHeight());
+        } finally {
+            GuiCompat.pop(context);
         }
     }
 

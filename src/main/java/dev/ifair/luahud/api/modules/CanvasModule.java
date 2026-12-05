@@ -119,16 +119,26 @@ final class CanvasModule {
 
     static void drawImage(Identifier texture, int sourceWidth, int sourceHeight,
                           LuaTableValue options, CanvasTransform transform) {
+        drawImage(texture, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight, options, transform);
+    }
+
+    static void drawImage(TextureImage image, LuaTableValue options, CanvasTransform transform) {
+        drawImage(image.id(), image.sourceWidth(), image.sourceHeight(), image.x(), image.y(),
+                image.width(), image.height(), options, transform);
+    }
+
+    private static void drawImage(Identifier texture, int sourceWidth, int sourceHeight,
+                                  int x, int y, int width, int height,
+                                  LuaTableValue options, CanvasTransform transform) {
         options = LuaTableValue.orEmpty(options);
-        ImageSize size = new ImageSize(sourceWidth, sourceHeight);
         LuaTableValue region = options.table("region");
         LuaTableValue slice = options.table("nineSlice");
         if (region != null && slice != null) throw new IllegalArgumentException("region and nineSlice cannot be combined");
         int sx = region == null ? 0 : region.integer("x", 0);
         int sy = region == null ? 0 : region.integer("y", 0);
-        int sw = region == null ? size.width : region.integer("width", size.width);
-        int sh = region == null ? size.height : region.integer("height", size.height);
-        if (sx < 0 || sy < 0 || sw <= 0 || sh <= 0 || (long) sx + sw > size.width || (long) sy + sh > size.height) {
+        int sw = region == null ? width : region.integer("width", width);
+        int sh = region == null ? height : region.integer("height", height);
+        if (sx < 0 || sy < 0 || sw <= 0 || sh <= 0 || (long) sx + sw > width || (long) sy + sh > height) {
             throw new IllegalArgumentException("Texture region must be inside the source image");
         }
         int left = slice == null ? 0 : slice.integer("left", 0);
@@ -136,11 +146,11 @@ final class CanvasModule {
         int top = slice == null ? 0 : slice.integer("top", 0);
         int bottom = slice == null ? 0 : slice.integer("bottom", 0);
         if (left < 0 || right < 0 || top < 0 || bottom < 0
-                || (long) left + right >= size.width || (long) top + bottom >= size.height) {
+                || (long) left + right >= width || (long) top + bottom >= height) {
             throw new IllegalArgumentException("Nine-slice borders must leave a nonempty source center");
         }
-        RenderBuffer.addImage(texture, size.width, size.height, length(options, "width", sw), length(options, "height", sh),
-                sx, sy, sw, sh, left, right, top, bottom, slice != null, transform);
+        RenderBuffer.addImage(texture, sourceWidth, sourceHeight, length(options, "width", sw), length(options, "height", sh),
+                x + sx, y + sy, sw, sh, left, right, top, bottom, slice != null, transform);
     }
 
     static void clearImageSizes() { IMAGE_SIZES.clear(); }

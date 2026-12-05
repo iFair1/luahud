@@ -216,7 +216,7 @@ public final class RenderModule {
                     .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
             fields.optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
                     .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
-                    .optional("region", region, "Canvas-only source rectangle")
+                    .optional("region", region, "Canvas-only source rectangle relative to the supplied image")
                     .optional("nineSlice", slice, "Canvas-only nine-slice borders; incompatible with region");
         });
     }
@@ -621,14 +621,14 @@ public final class RenderModule {
                 id -> resources.get().getResource(id).isPresent()) : image.id();
         if (RenderBuffer.isCanvas()) {
             if (image == null) CanvasModule.drawImage(texture, options, transform);
-            else CanvasModule.drawImage(texture, image.width(), image.height(), options, transform);
+            else CanvasModule.drawImage(image, options, transform);
             return;
         }
         if (options.contains("width") || options.contains("height")
                 || options.contains("region") || options.contains("nineSlice")) {
             throw new IllegalArgumentException("Texture size, region and nineSlice require a canvas");
         }
-        RenderBuffer.addTexture(texture, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
+        RenderBuffer.addTexture(texture, image, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
                 transform.x(), transform.y(), newLine(options));
     }
 

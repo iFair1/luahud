@@ -202,11 +202,12 @@ class RenderModuleTest {
         assertTrue(error.getMessage().contains("Invalid texture path: minecraft:Invalid Path"));
     }
 
-    @Test void loadTextureExposesImageMetadataAndAcceptsTheImageInDrawTexture() throws Exception {
+    @Test void loadedImagesExposePixelsAndCanBeCroppedAndDrawn() throws Exception {
         Identifier id = Identifier.of("test", "image.png");
-        var pixels = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
+        var pixels = new BufferedImage(3, 2, BufferedImage.TYPE_INT_ARGB);
         pixels.setRGB(0, 0, 0xFFFF0000);
-        pixels.setRGB(1, 0, 0x000000FF);
+        pixels.setRGB(1, 1, 0x000000FF);
+        pixels.setRGB(2, 1, 0x80402010);
         var bytes = new ByteArrayOutputStream();
         ImageIO.write(pixels, "png", bytes);
         byte[] png = bytes.toByteArray();
@@ -222,15 +223,40 @@ class RenderModuleTest {
         try {
             runtime.execute("""
                     local image = lh.loadTexture('test:image.png')
-                    assert(image.width == 2 and image.height == 1)
-                    color = image.averageColor
+                    assert(image.width == 3 and image.height == 2)
+                    redPixel = image:getPixel(0, 0)
+                    color = image:subImage(0, 0, 2, 1).averageColor
+                    local strip = image:subImage(1, 1, 2, 1)
+                    crop = strip:subImage(1, 0, 1, 1)
+                    assert(crop.width == 1 and crop.height == 1)
+                    bluePixel = strip:getPixel(0, 0)
+                    cropPixel = crop:getPixel(0, 0)
+                    cropAverage = crop.averageColor
+
+                    assert(not pcall(function() return image:getPixel(-1, 0) end))
+                    assert(not pcall(function() return crop:getPixel(1, 0) end))
+                    assert(not pcall(function() return strip:getPixel(0, 1) end))
+                    assert(not pcall(function() return crop:subImage(0, 0, 2, 1) end))
+                    assert(not pcall(function() return image:subImage(0, 0, 1, 0) end))
+                    assert(not pcall(function() return image:subImage(2147483647, 0, 2147483647, 1) end))
+
                     lh.drawTexture('test:image.png')
                     lh.drawTexture(image)
+                    lh.drawTexture(crop, {opacity = 0.5})
                     lh.canvas({width = 10, height = 10})
-                    lh.drawTexture(image, {region = {x = 1, y = 0, width = 1, height = 1}})
+                    lh.drawTexture(crop)
+                    lh.drawTexture(strip, {region = {x = 1, y = 0, width = 1, height = 1}})
+                    lh.drawTexture(strip, {width = 10, nineSlice = {left = 1, right = 0, top = 0, bottom = 0}})
+                    assert(not pcall(function()
+                        lh.drawTexture(strip, {region = {x = 1, y = 0, width = 2, height = 1}})
+                    end))
                     lh.endCanvas()
                     """, "texture-image");
             assertEquals(0x80FF0000, runtime.global("color").checkInteger());
+            assertEquals(0xFFFF0000, runtime.global("redPixel").checkInteger());
+            assertEquals(0x000000FF, runtime.global("bluePixel").checkInteger());
+            assertEquals(0x80402010, runtime.global("cropPixel").checkInteger());
+            assertEquals(0x80402010, runtime.global("cropAverage").checkInteger());
             assertThrows(LuaError.class, () -> runtime.execute("lh.drawTexture({width = 2, height = 1})", "fake-image"));
         } finally {
             RenderBuffer.clear();

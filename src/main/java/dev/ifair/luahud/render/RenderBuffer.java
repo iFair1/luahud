@@ -168,6 +168,7 @@ public final class RenderBuffer {
 
     public static void addTexture(
             Identifier texture,
+            TextureImage image,
             float scale,
             int backgroundColor,
             float offsetX,
@@ -175,7 +176,7 @@ public final class RenderBuffer {
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Texture(
-                texture, scale, backgroundColor, offsetX, offsetY), newLine);
+                texture, scale, backgroundColor, offsetX, offsetY, 1, image), newLine);
         invalidateLayout();
     }
 
