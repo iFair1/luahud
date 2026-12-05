@@ -26,21 +26,44 @@ import java.util.Map;
 import static dev.ifair.luahud.api.models.ModelRegistryValues.*;
 
 public final class ItemStackModel {
+    private record Durability(Integer damage, Integer damageLeft, Integer maxDamage) {
+        static Durability of(ItemStack stack) {
+            if (!stack.isDamageable()) return null;
+            int damage = stack.getDamage();
+            int maxDamage = stack.getMaxDamage();
+            return new Durability(damage, maxDamage - damage, maxDamage);
+        }
+
+        void applyTo(ItemStack stack) {
+            if (damage != null && damage != -1) {
+                stack.setDamage(damage);
+            } else if (damageLeft != null && damageLeft != -1) {
+                stack.setDamage(stack.getMaxDamage() - damageLeft);
+            }
+        }
+    }
+
     static ModelBuilder<ItemStack> register(LuaApiRegistrar api) {
+        var durabilityModel = api.model("ItemDurability", Durability.class);
+        var damage = durabilityModel.integer("damage", "Current item damage", Durability::damage).inputOptional();
+        var damageLeft = durabilityModel.integer("damageLeft", "Remaining durability", Durability::damageLeft).inputOptional();
+        durabilityModel.integer("maxDamage", "Maximum durability", Durability::maxDamage);
+        durabilityModel.fromFields(fields -> new Durability(
+                fields.isExplicit(damageLeft) && !fields.isExplicit(damage) ? null : fields.get(damage),
+                fields.get(damageLeft), null));
+
         ModelBuilder<ItemStack> model = api.model("ItemStack", ItemStack.class);
         var id = model.field("id", RegistryIds.ITEM, "Namespaced item ID", value -> Registries.ITEM.getId(value.getItem()).toString()).inputRequired();
         model.string("name", "Localized item name", value -> value.getName().getString());
         var count = model.integer("count", "Stack count; defaults to 1 for input tables", ItemStack::getCount).inputDefault(1);
         model.integer("maxCount", "Maximum stack count", ItemStack::getMaxCount);
-        model.bool("breakable", "Whether this stack can take durability damage", ItemStack::isDamageable);
         model.bool("enchantable", "Whether this stack supports enchanting at a table or an anvil using the loaded world's enchantments", stack -> {
             MinecraftClient client = MinecraftClient.getInstance();
             ClientWorld world = client == null ? null : client.world;
             return isEnchantable(stack, world == null ? null : world.getRegistryManager());
         });
-        var damage = model.integer("damage", "Current item damage, or -1 if unbreakable", value -> value.isDamageable() ? value.getDamage() : -1).inputOptional();
-        var damageLeft = model.integer("damageLeft", "Remaining durability, or -1 if unbreakable", value -> value.isDamageable() ? value.getMaxDamage() - value.getDamage() : -1).inputOptional();
-        model.integer("maxDamage", "Maximum durability, or -1 if unbreakable", value -> value.isDamageable() ? value.getMaxDamage() : -1);
+        var durability = model.optionalField("durability", durabilityModel.type(),
+                "Durability, or nil if this stack cannot take durability damage", Durability::of).inputOptional();
         var enchantments = model.optionalField("enchantments", LuaType.map(RegistryIds.ENCHANTMENT, LuaType.integer()), "Enchantments keyed by namespaced ID", ItemStackModel::enchantments).inputOptional();
         model.fromFields(fields -> {
             Item item = registryValue(Registries.ITEM, fields.get(id), "item");
@@ -48,15 +71,9 @@ public final class ItemStackModel {
             boolean sameItem = source != null && source.isOf(item);
             ItemStack stack = sameItem ? source.copy() : new ItemStack(item);
             stack.setCount(fields.get(count));
-            if (stack.isDamageable()) {
-                boolean explicitRemaining = fields.isExplicit(damageLeft);
-                Integer itemDamage = fields.isExplicit(damage) || (!sameItem && !explicitRemaining) ? fields.get(damage) : null;
-                if (itemDamage != null && itemDamage != -1) {
-                    stack.setDamage(itemDamage);
-                } else if (explicitRemaining || !sameItem) {
-                    Integer remaining = fields.get(damageLeft);
-                    if (remaining != null && remaining != -1) stack.setDamage(stack.getMaxDamage() - remaining);
-                }
+            if (stack.isDamageable() && (!sameItem || fields.isExplicit(durability))) {
+                Durability value = fields.get(durability);
+                if (value != null) value.applyTo(stack);
             }
             if (!sameItem || fields.isExplicit(enchantments)) {
                 if (fields.isExplicit(enchantments)) stack.set(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);

@@ -178,26 +178,36 @@ class CoreModelsTest {
         source.setDamage(100);
         source.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Custom pickaxe"));
         api.root().value("stack", models.itemStack().type(), LuaDoc.NONE, () -> source);
+        api.root().value("stone", models.itemStack().type(), LuaDoc.NONE, () -> new ItemStack(Items.STONE));
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
-        runtime.execute("lh.capture({id='minecraft:stone'})", "minimal-stack");
+        runtime.execute("assert(lh.stone.durability == nil); lh.capture({id='minecraft:stone'})", "minimal-stack");
         assertEquals(Items.STONE, result.get().getItem());
         assertEquals(1, result.get().getCount());
         runtime.execute("""
-                assert(lh.stack.breakable and lh.stack.enchantable)
-                assert(lh.stack.damage == 100 and lh.stack.maxDamage > lh.stack.damage)
-                assert(lh.stack.damageLeft == lh.stack.maxDamage - lh.stack.damage)
-                lh.capture({id='minecraft:diamond_pickaxe', damageLeft=-1})
+                assert(lh.stack.enchantable and lh.stack.breakable == nil)
+                assert(lh.stack.damage == nil and lh.stack.damageLeft == nil and lh.stack.maxDamage == nil)
+                local durability=lh.stack.durability
+                assert(durability.damage == 100 and durability.maxDamage > durability.damage)
+                assert(durability.damageLeft == durability.maxDamage - durability.damage)
+                lh.capture({id='minecraft:diamond_pickaxe', durability={damageLeft=-1}})
                 """, "durability-sentinel-input");
         assertEquals(0, result.get().getDamage());
-        runtime.execute("stack=lh.stack; stack.damageLeft=10; lh.capture(stack)", "remaining-durability");
+        runtime.execute("""
+                lh.capture({id='minecraft:diamond_pickaxe', durability={damage=7, damageLeft=10}})
+                """, "explicit-damage");
+        assertEquals(7, result.get().getDamage());
+        runtime.execute("stack=lh.stack; stack.durability={damageLeft=10}; lh.capture(stack)", "remaining-durability");
         assertEquals(source.getMaxDamage() - 10, result.get().getDamage());
         assertEquals(source.get(DataComponentTypes.CUSTOM_NAME), result.get().get(DataComponentTypes.CUSTOM_NAME));
         assertEquals(100, source.getDamage());
         runtime.execute("lh.capture(lh.stack)", "unchanged");
         assertSame(source, result.get());
+        runtime.execute("stack=lh.stack; stack.id='minecraft:iron_pickaxe'; lh.capture(stack)", "copy-durability");
+        assertEquals(Items.IRON_PICKAXE, result.get().getItem());
+        assertEquals(100, result.get().getDamage());
 
         //? if <1.21.5 {
         source.set(DataComponentTypes.UNBREAKABLE, new net.minecraft.component.type.UnbreakableComponent(true));
@@ -205,8 +215,7 @@ class CoreModelsTest {
         /*source.set(DataComponentTypes.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
         *///?}
         runtime.execute("""
-                assert(not lh.stack.breakable)
-                assert(lh.stack.damage == -1 and lh.stack.damageLeft == -1 and lh.stack.maxDamage == -1)
+                assert(lh.stack.durability == nil)
                 stack=lh.stack; stack.id='minecraft:iron_pickaxe'; lh.capture(stack)
                 """, "unbreakable-stack");
         assertEquals(Items.IRON_PICKAXE, result.get().getItem());
