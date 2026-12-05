@@ -61,6 +61,10 @@ final class ApiTypeContext {
             if (model.canDecode()) add(input, model.providerId(), model.name() + "Input");
             if (!collected.add(model)) return;
             model.fields().forEach(field -> collect(field.type(), model.providerId()));
+            model.methods().forEach(method -> {
+                collect(method.returnType(), model.providerId());
+                method.parameters().forEach(parameter -> collect(parameter.type(), model.providerId()));
+            });
         }
         if (type.kind() == LuaType.Kind.INPUT_TABLE || type.kind() == LuaType.Kind.ALIAS) {
             owners.put(type, provider);

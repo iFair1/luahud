@@ -47,6 +47,17 @@ public final class StubGenerator {
             out.append("---@class ").append(name).append('\n');
             if (definition instanceof ModelBuilder<?> model) {
                 model.fields().stream().sorted(Comparator.comparing(ModelBuilder.Field::name)).forEach(field -> field(out, field.name(), context.type(field.type(), model.providerId()), field.doc().description(), field.optional()));
+                model.methods().stream().sorted(Comparator.comparing(ModelBuilder.Method::name)).forEach(method -> {
+                    StringBuilder signature = new StringBuilder("fun(self: ").append(name);
+                    for (LuaParameter<?> argument : method.parameters()) {
+                        ParameterInfo argumentType = parameter(argument.type(), model.providerId(), context);
+                        signature.append(", ").append(argument.name());
+                        if (argumentType.optional()) signature.append('?');
+                        signature.append(": ").append(argumentType.type());
+                    }
+                    signature.append("): ").append(context.type(method.returnType(), model.providerId()));
+                    field(out, method.name(), signature.toString(), method.doc().description(), false);
+                });
             } else if (definition instanceof ApiTypeContext.InputModel input) {
                 input.model().fields().stream().filter(field -> field.inputMode() != ModelBuilder.InputMode.OUTPUT_ONLY)
                         .sorted(Comparator.comparing(ModelBuilder.Field::name))

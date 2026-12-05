@@ -1,8 +1,10 @@
 package dev.ifair.luahud.api.models;
 
+import com.google.gson.JsonParser;
 import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.core.DocumentationGenerator;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.modules.PlayerModule;
 import dev.ifair.luahud.core.CobaltRuntime;
@@ -37,6 +39,7 @@ import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.squiddev.cobalt.LuaError;
 
 import java.util.EnumMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -274,6 +277,51 @@ class CoreModelsTest {
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field equipment? EntityEquipment"));
         assertTrue(stub.contains("---@field saddle? ItemStack"));
+    }
+
+    @Test void entityDistanceUsesCurrentPositionsAndTheLuaReceiver() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var entity = CoreModels.register(api).entity();
+        var origin = new EndCrystalEntity(EntityType.END_CRYSTAL, null);
+        var target = new EndCrystalEntity(EntityType.END_CRYSTAL, null);
+        target.setPosition(1, 2, 2);
+        api.root().value("origin", entity.type(), LuaDoc.NONE, () -> origin);
+        api.root().value("target", entity.type(), LuaDoc.NONE, () -> target);
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        runtime.execute("""
+                origin, target = lh.origin, lh.target
+                assert(origin:distanceTo(target) == 3)
+                assert(origin:distanceTo(origin) == 0)
+                distanceTo = origin.distanceTo
+                assert(distanceTo(target, origin) == 3)
+                assert(distanceTo(target, target) == 0)
+                """, "entity-distance");
+        target.setPosition(0, 0, 0.5);
+        runtime.execute("assert(origin:distanceTo(target) == 0.5)", "moving-target");
+        LuaError error = assertThrows(LuaError.class, () -> runtime.execute("origin:distanceTo()", "missing-target"));
+        assertTrue(error.getMessage().contains("bad argument #1 ('entity')"));
+    }
+
+    @Test void entityDistanceAppearsInStubsAndApiDocumentation() {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        CoreModels.register(registry.registrar("luahud"));
+        registry.freeze();
+
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@field distanceTo fun(self: Entity, entity: Entity | EntityInput): number"));
+        var types = JsonParser.parseString(DocumentationGenerator.generate(registry)).getAsJsonObject().getAsJsonArray("types");
+        var definitions = types.asList().stream().map(value -> value.getAsJsonObject()).toList();
+        var entity = definitions.stream().filter(value -> value.get("id").getAsString().equals("Entity")).findFirst().orElseThrow();
+        var distanceTo = entity.getAsJsonArray("methods").get(0).getAsJsonObject();
+        assertEquals("distanceTo", distanceTo.get("name").getAsString());
+        assertEquals("entity", distanceTo.getAsJsonArray("parameters").get(0).getAsJsonObject().get("name").getAsString());
+        assertEquals("number", distanceTo.getAsJsonObject("returnType").get("name").getAsString());
+        var input = definitions.stream().filter(value -> value.get("id").getAsString().equals("EntityInput")).findFirst().orElseThrow();
+        assertFalse(input.has("methods"));
     }
 
     @Test void entityRidingReturnsTheVehicleModelAndFollowsDismounts() throws Exception {

@@ -59,19 +59,7 @@ public final class DocumentationGenerator {
             item.add("type", type(value.type()));
         } else if (node instanceof ApiRegistry.FunctionNode function) {
             item.addProperty("kind", "function");
-            JsonArray parameters = new JsonArray();
-            for (LuaParameter<?> parameter : function.parameters()) {
-                JsonObject field = new JsonObject();
-                field.addProperty("name", parameter.name());
-                field.addProperty("description", parameter.doc().description());
-                boolean optional = parameter.type().kind() == LuaType.Kind.OPTIONAL;
-                field.addProperty("optional", optional);
-                // Argument omission is represented by the parameter flag; nullable values
-                // elsewhere retain their optional type wrapper.
-                field.add("type", type(optional ? parameter.type().elementType() : parameter.type()));
-                parameters.add(field);
-            }
-            item.add("parameters", parameters);
+            item.add("parameters", parameters(function.parameters()));
             item.add("returnType", type(function.returnType()));
         }
         return item;
@@ -125,6 +113,18 @@ public final class DocumentationGenerator {
                 item.addProperty("name", model.name());
                 model.fields().stream().sorted(Comparator.comparing(ModelBuilder.Field::name)).forEach(field ->
                         fields.add(field(field.name(), field.doc().description(), type(field.type()), field.optional())));
+                if (!model.methods().isEmpty()) {
+                    JsonArray methods = new JsonArray();
+                    model.methods().stream().sorted(Comparator.comparing(ModelBuilder.Method::name)).forEach(method -> {
+                        JsonObject member = new JsonObject();
+                        member.addProperty("name", method.name());
+                        member.addProperty("description", method.doc().description());
+                        member.add("parameters", parameters(method.parameters()));
+                        member.add("returnType", type(method.returnType()));
+                        methods.add(member);
+                    });
+                    item.add("methods", methods);
+                }
             } else if (definition instanceof ApiTypeContext.InputModel input) {
                 item.addProperty("kind", "input");
                 item.addProperty("name", input.model().name() + "Input");
@@ -164,6 +164,17 @@ public final class DocumentationGenerator {
         field.addProperty("optional", optional);
         field.add("type", type);
         return field;
+    }
+
+    private JsonArray parameters(Iterable<LuaParameter<?>> arguments) {
+        JsonArray parameters = new JsonArray();
+        for (LuaParameter<?> argument : arguments) {
+            LuaType<?> type = argument.type();
+            boolean optional = type.kind() == LuaType.Kind.OPTIONAL;
+            parameters.add(field(argument.name(), argument.doc().description(),
+                    type(optional ? type.elementType() : type), optional));
+        }
+        return parameters;
     }
 
     private JsonObject modelInput(ModelBuilder<?> model) {

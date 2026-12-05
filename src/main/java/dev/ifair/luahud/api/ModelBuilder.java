@@ -11,6 +11,59 @@ import java.util.function.Supplier;
 public final class ModelBuilder<T> {
     public enum InputMode { OUTPUT_ONLY, REQUIRED, OPTIONAL, DEFAULT }
 
+    @FunctionalInterface
+    public interface MethodCallable<T, R> {
+        R call(T self, LuaArguments arguments) throws Exception;
+    }
+
+    /** An instance method called from Lua with {@code value:method(...)}. */
+    public static final class Method<T, R> {
+        private final String name;
+        private final LuaType<R> returnType;
+        private final LuaDoc doc;
+        private final List<LuaParameter<?>> parameters = new ArrayList<>();
+        private MethodCallable<T, R> callable;
+        private boolean frozen;
+
+        private Method(String name, LuaType<R> returnType, LuaDoc doc) {
+            this.name = name;
+            this.returnType = returnType;
+            this.doc = doc;
+        }
+
+        public <V> LuaParameter<V> parameter(String name, LuaType<V> type, String description) {
+            ensureMutable();
+            validateName(name);
+            if (name.equals("self") || parameters.stream().anyMatch(parameter -> parameter.name().equals(name))) {
+                throw new IllegalArgumentException("Duplicate method parameter: " + name);
+            }
+            if (type.kind() == LuaType.Kind.FUNCTION) throw new IllegalArgumentException("Model methods cannot receive Lua callbacks");
+            LuaParameter<V> parameter = new LuaParameter<>(this, parameters.size(), name, type, LuaDoc.of(description));
+            parameters.add(parameter);
+            return parameter;
+        }
+
+        public <V> LuaParameter<V> optionalParameter(String name, LuaType<V> type, String description) {
+            return parameter(name, LuaType.optional(type), description);
+        }
+
+        public void call(MethodCallable<T, R> callable) {
+            ensureMutable();
+            if (this.callable != null) throw new IllegalStateException("Model method already implemented: " + name);
+            this.callable = Objects.requireNonNull(callable);
+        }
+
+        public String name() { return name; }
+        public LuaType<R> returnType() { return returnType; }
+        public LuaDoc doc() { return doc; }
+        public List<LuaParameter<?>> parameters() { return Collections.unmodifiableList(parameters); }
+        public MethodCallable<T, R> callable() { return callable; }
+
+        private void ensureMutable() {
+            if (frozen) throw new IllegalStateException("Lua model method registration is closed");
+        }
+    }
+
     /** A typed field handle shared by accessors, input conversion, and documentation. */
     public static final class Field<T, V> {
         private final ModelBuilder<?> owner;
@@ -96,13 +149,14 @@ public final class ModelBuilder<T> {
     private final String name;
     private final Class<T> javaType;
     private final List<Field<? super T, ?>> fields = new ArrayList<>();
+    private final List<Method<? super T, ?>> methods = new ArrayList<>();
     private Function<Fields<T>, ? extends T> decoder;
     private boolean frozen;
     private boolean mutableTable;
 
     public ModelBuilder(String providerId, String name, Class<T> javaType) {
         this.providerId = Objects.requireNonNull(providerId);
-        if (name == null || !name.matches("[A-Za-z_][A-Za-z0-9_]*")) throw new IllegalArgumentException("Invalid Lua identifier: " + name);
+        validateName(name);
         this.name = name;
         this.javaType = Objects.requireNonNull(javaType);
     }
@@ -119,11 +173,30 @@ public final class ModelBuilder<T> {
     private <V> Field<T, V> field(String name, LuaType<V> type, String description, boolean optional,
                                 Function<? super T, ? extends V> accessor) {
         ensureMutable();
-        if (name == null || !name.matches("[A-Za-z_][A-Za-z0-9_]*")) throw new IllegalArgumentException("Invalid Lua identifier: " + name);
-        if (fields.stream().anyMatch(field -> field.name().equals(name))) throw new IllegalArgumentException("Duplicate model field: " + name);
+        validateNewMember(name);
         Field<T, V> field = new Field<>(this, name, Objects.requireNonNull(type), LuaDoc.of(description), optional, Objects.requireNonNull(accessor));
         fields.add(field);
         return field;
+    }
+
+    public <R> Method<T, R> method(String name, LuaType<R> returnType, String description) {
+        ensureMutable();
+        validateNewMember(name);
+        Method<T, R> method = new Method<>(name, Objects.requireNonNull(returnType), LuaDoc.of(description));
+        methods.add(method);
+        return method;
+    }
+
+    private void validateNewMember(String name) {
+        validateName(name);
+        if (fields.stream().anyMatch(field -> field.name().equals(name))
+                || methods.stream().anyMatch(method -> method.name().equals(name))) {
+            throw new IllegalArgumentException("Duplicate model member: " + name);
+        }
+    }
+
+    private static void validateName(String name) {
+        if (name == null || !name.matches("[A-Za-z_][A-Za-z0-9_]*")) throw new IllegalArgumentException("Invalid Lua identifier: " + name);
     }
 
     public Field<T, String> string(String name, String description, Function<? super T, String> accessor) { return field(name, LuaType.string(), description, accessor); }
@@ -153,12 +226,10 @@ public final class ModelBuilder<T> {
 
     public ModelBuilder<T> include(ModelBuilder<? super T> parent) {
         ensureMutable();
-        for (Field<? super T, ?> field : parent.fields()) {
-            if (fields.stream().anyMatch(existing -> existing.name().equals(field.name()))) {
-                throw new IllegalArgumentException("Duplicate inherited model field: " + field.name());
-            }
-            fields.add(field);
-        }
+        parent.fields().forEach(field -> validateNewMember(field.name()));
+        parent.methods().forEach(method -> validateNewMember(method.name()));
+        fields.addAll(parent.fields());
+        methods.addAll(parent.methods());
         return this;
     }
 
@@ -169,6 +240,7 @@ public final class ModelBuilder<T> {
     public String name() { return name; }
     public Class<T> javaType() { return javaType; }
     public List<Field<? super T, ?>> fields() { return Collections.unmodifiableList(fields); }
+    public List<Method<? super T, ?>> methods() { return Collections.unmodifiableList(methods); }
     public boolean canDecode() { return decoder != null; }
     public T decode(LuaTableValue value) { return decode(value, () -> null); }
 
@@ -179,7 +251,11 @@ public final class ModelBuilder<T> {
     }
     public void freeze() {
         if (mutableTable && decoder == null) throw new IllegalStateException("Mutable table model needs a decoder: " + name);
+        for (Method<?, ?> method : methods) {
+            if (method.callable() == null) throw new IllegalStateException("Model method has no implementation: " + name + ":" + method.name());
+        }
         fields.forEach(field -> field.frozen = true);
+        methods.forEach(method -> method.frozen = true);
         frozen = true;
     }
     private void ensureMutable() { if (frozen) throw new IllegalStateException("Lua model registration is closed; the registry has already been frozen"); }

@@ -389,12 +389,7 @@ public final class CobaltRuntime {
                     return Constants.NIL;
                 }
 
-                List<Object> converted = new ArrayList<>(definition.parameters().size());
-                for (int i = 0; i < definition.parameters().size(); i++) {
-                    LuaParameter<?> parameter = definition.parameters().get(i);
-                    try { converted.add(converter.fromLua(args.arg(i + 1), parameter.type())); }
-                    catch (LuaError error) { throw new LuaError("bad argument #" + (i + 1) + " ('" + parameter.name() + "'): " + error.getMessage()); }
-                }
+                List<Object> converted = converter.convertArguments(args, 0, definition.parameters());
                 if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
                     setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
                     return Constants.NIL;
@@ -403,7 +398,7 @@ public final class CobaltRuntime {
                     Object value = packSettings.getOrDefault(currentProfile, Map.of()).get((String) converted.getFirst());
                     return converter.toLua(value, definition.returnType(), path, definition.providerId());
                 }
-                LuaArguments arguments = new Arguments(definition, converted);
+                LuaArguments arguments = new LuaValueConverter.Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);
                 return converter.toLua(result, definition.returnType(), path, definition.providerId());
             } catch (LuaError error) {
@@ -416,12 +411,4 @@ public final class CobaltRuntime {
 
     private void ready() { if (!isReady()) throw new IllegalStateException("Cobalt runtime is not ready"); }
 
-    private static final class Arguments implements LuaArguments {
-        private final ApiRegistry.FunctionNode owner; private final List<Object> values;
-        private Arguments(ApiRegistry.FunctionNode owner, List<Object> values) { this.owner = owner; this.values = values; }
-        @SuppressWarnings("unchecked") public <T> T get(LuaParameter<T> parameter) {
-            if (parameter.owner() != owner) throw new IllegalArgumentException("Parameter belongs to another function");
-            return (T) values.get(parameter.index());
-        }
-    }
 }

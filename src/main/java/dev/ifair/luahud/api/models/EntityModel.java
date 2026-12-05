@@ -36,6 +36,10 @@ public final class EntityModel {
                 value -> value instanceof LivingEntity living ? living : null);
         model.optionalField("horse", horse.type(), "Horse-family properties, or nil for other entities", HorseModel::horse);
         model.fromFields(fields -> getEntityBy(fields.get(uuid)));
+
+        var distanceTo = model.method("distanceTo", LuaType.number(), "Straight-line distance to another entity in blocks");
+        var entity = distanceTo.parameter("entity", model.inputType(), "Target entity");
+        distanceTo.call((self, arguments) -> (double) self.distanceTo(arguments.get(entity)));
     }
 
     static ModelBuilder<LivingEntity> registerEquipment(LuaApiRegistrar api, ModelBuilder<ItemStack> itemStack) {

@@ -1,10 +1,13 @@
 package dev.ifair.luahud.core;
 
+import dev.ifair.luahud.api.LuaArguments;
+import dev.ifair.luahud.api.LuaParameter;
 import dev.ifair.luahud.api.LuaTableValue;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.ModelBuilder;
 import org.squiddev.cobalt.*;
 import org.squiddev.cobalt.function.LibFunction;
+import org.squiddev.cobalt.function.LuaFunction;
 
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
@@ -19,6 +22,7 @@ final class LuaValueConverter {
     private final LuaState state;
     // Keep model metadata owned by each Lua table so unreachable tables remain collectible.
     private final LuaValue modelValueKey = new LuaUserdata(new Object());
+    private final Map<ModelBuilder<?>, LuaTable> modelMethods = new IdentityHashMap<>();
     private final CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
@@ -100,8 +104,12 @@ final class LuaValueConverter {
             metatable.rawset(modelValueKey, new LuaUserdata(new ModelValue(object, model)));
         }
         metatable.rawset("__index", LibFunction.create((luaState, ignored, key) -> {
-            ModelBuilder.Field<? super Object, ?> field = key.isString() ? fields.get(key.checkString()) : null;
-            if (field == null) return Constants.NIL;
+            if (!key.isString()) return Constants.NIL;
+            ModelBuilder.Field<? super Object, ?> field = fields.get(key.checkString());
+            if (field == null) {
+                return model.methods().isEmpty() ? Constants.NIL
+                        : modelMethods.computeIfAbsent(model, this::createModelMethods).rawget(key);
+            }
             // A removed input field must stay nil rather than recursively decoding itself.
             if (model.isMutableTable() && field.inputMode() != ModelBuilder.InputMode.OUTPUT_ONLY) return Constants.NIL;
             try {
@@ -112,6 +120,50 @@ final class LuaValueConverter {
         }));
         table.setMetatable(state, metatable);
         return table;
+    }
+
+    private <T> LuaTable createModelMethods(ModelBuilder<T> model) {
+        LuaTable methods = new LuaTable();
+        for (ModelBuilder.Method<? super T, ?> method : model.methods()) {
+            methods.rawset(method.name(), modelMethod(model, method));
+        }
+        return methods;
+    }
+
+    private <T> LuaFunction modelMethod(ModelBuilder<T> model, ModelBuilder.Method<? super T, ?> method) {
+        String path = model.name() + ":" + method.name();
+        LuaType<T> selfType = model.type();
+        return LibFunction.createV((luaState, args) -> {
+            try {
+                T self;
+                try { self = model.javaType().cast(fromLua(args.arg(1), selfType)); }
+                catch (LuaError error) { throw new LuaError(path + ": bad receiver: " + error.getMessage()); }
+                List<Object> values = convertArguments(args, 1, method.parameters());
+                Object result = method.callable().call(self, new Arguments(method, values));
+                return toLua(result, method.returnType(), path, model.providerId());
+            } catch (LuaError error) {
+                throw error;
+            } catch (Throwable error) {
+                throw providerError(path, error);
+            }
+        });
+    }
+
+    List<Object> convertArguments(Varargs args, int offset, List<LuaParameter<?>> parameters) throws LuaError {
+        List<Object> values = new ArrayList<>(parameters.size());
+        for (int i = 0; i < parameters.size(); i++) {
+            LuaParameter<?> parameter = parameters.get(i);
+            try { values.add(fromLua(args.arg(offset + i + 1), parameter.type())); }
+            catch (LuaError error) { throw new LuaError("bad argument #" + (i + 1) + " ('" + parameter.name() + "'): " + error.getMessage()); }
+        }
+        return values;
+    }
+
+    record Arguments(Object owner, List<Object> values) implements LuaArguments {
+        @SuppressWarnings("unchecked") public <T> T get(LuaParameter<T> parameter) {
+            if (parameter.owner() != owner) throw new IllegalArgumentException("Parameter belongs to another function");
+            return (T) values.get(parameter.index());
+        }
     }
 
     private LuaValue tableValueToLua(LuaTableValue value, LuaType<?> type, String path, String provider) throws LuaError {
