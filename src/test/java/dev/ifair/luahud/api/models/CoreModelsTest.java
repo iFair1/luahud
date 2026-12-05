@@ -81,7 +81,7 @@ class CoreModelsTest {
         assertTrue(stub.contains("---@field id ItemId Namespaced item ID"));
         assertTrue(stub.contains("---@field id BlockId Namespaced block ID"));
         assertTrue(stub.contains("---@field id EntityTypeId Namespaced entity type"));
-        assertTrue(stub.contains("---@field id EntityTypeId Namespaced player entity type"));
+        assertTrue(stub.contains("---@class Player: Entity"));
         var enchantmentIds = net.minecraft.registry.BuiltinRegistries.createWrapperLookup()
                 //? if <1.21.2 {
                 .getWrapperOrThrow(net.minecraft.registry.RegistryKeys.ENCHANTMENT)
@@ -268,6 +268,9 @@ class CoreModelsTest {
                 assert(equipment.offHand.id == 'minecraft:shield')
                 assert(equipment.body.id == 'minecraft:wolf_armor')
                 assert(lh.crystal.equipment == nil)
+                local armor = lh.stand.armor
+                assert(type(armor.value) == 'number' and type(armor.toughness) == 'number')
+                assert(type(armor.knockbackResistance) == 'number' and lh.crystal.armor == nil)
                 """, "entity-equipment");
         //? if <1.21.5 {
         runtime.execute("assert(equipment.saddle == nil)", "entity-saddle");
@@ -276,6 +279,7 @@ class CoreModelsTest {
         *///?}
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field equipment? EntityEquipment"));
+        assertTrue(stub.contains("---@field armor? EntityArmor"));
         assertTrue(stub.contains("---@field saddle? ItemStack"));
     }
 
@@ -379,7 +383,7 @@ class CoreModelsTest {
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field horse? Horse"));
         assertTrue(stub.contains("---@field riding? Entity"));
-        assertTrue(stub.contains("---@field riding Entity? Entity the player is riding, or nil"));
+        assertTrue(stub.contains("---@class Player: Entity"));
         assertFalse(stub.contains("---@field horse Entity?"));
         assertTrue(stub.contains("---@field rider? Entity"));
         assertTrue(stub.contains("---@field movementSpeed number Steady forward speed on ordinary flat ground in blocks per second"));

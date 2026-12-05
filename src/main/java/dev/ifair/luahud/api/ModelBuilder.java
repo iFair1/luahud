@@ -18,6 +18,7 @@ public final class ModelBuilder<T> {
 
     /** An instance method called from Lua with {@code value:method(...)}. */
     public static final class Method<T, R> {
+        private final ModelBuilder<T> owner;
         private final String name;
         private final LuaType<R> returnType;
         private final LuaDoc doc;
@@ -25,7 +26,8 @@ public final class ModelBuilder<T> {
         private MethodCallable<T, R> callable;
         private boolean frozen;
 
-        private Method(String name, LuaType<R> returnType, LuaDoc doc) {
+        private Method(ModelBuilder<T> owner, String name, LuaType<R> returnType, LuaDoc doc) {
+            this.owner = owner;
             this.name = name;
             this.returnType = returnType;
             this.doc = doc;
@@ -54,6 +56,7 @@ public final class ModelBuilder<T> {
         }
 
         public String name() { return name; }
+        public ModelBuilder<T> owner() { return owner; }
         public LuaType<R> returnType() { return returnType; }
         public LuaDoc doc() { return doc; }
         public List<LuaParameter<?>> parameters() { return Collections.unmodifiableList(parameters); }
@@ -148,6 +151,7 @@ public final class ModelBuilder<T> {
     private final String providerId;
     private final String name;
     private final Class<T> javaType;
+    private final List<ModelBuilder<? super T>> parents = new ArrayList<>();
     private final List<Field<? super T, ?>> fields = new ArrayList<>();
     private final List<Method<? super T, ?>> methods = new ArrayList<>();
     private Function<Fields<T>, ? extends T> decoder;
@@ -182,7 +186,7 @@ public final class ModelBuilder<T> {
     public <R> Method<T, R> method(String name, LuaType<R> returnType, String description) {
         ensureMutable();
         validateNewMember(name);
-        Method<T, R> method = new Method<>(name, Objects.requireNonNull(returnType), LuaDoc.of(description));
+        Method<T, R> method = new Method<>(this, name, Objects.requireNonNull(returnType), LuaDoc.of(description));
         methods.add(method);
         return method;
     }
@@ -226,11 +230,19 @@ public final class ModelBuilder<T> {
 
     public ModelBuilder<T> include(ModelBuilder<? super T> parent) {
         ensureMutable();
+        if (parent.isA(this)) throw new IllegalArgumentException("Cyclic model inheritance: " + name);
+        if (parents.contains(parent)) return this;
         parent.fields().forEach(field -> validateNewMember(field.name()));
         parent.methods().forEach(method -> validateNewMember(method.name()));
         fields.addAll(parent.fields());
         methods.addAll(parent.methods());
+        parents.add(parent);
         return this;
+    }
+
+    public List<ModelBuilder<? super T>> parents() { return Collections.unmodifiableList(parents); }
+    public boolean isA(ModelBuilder<?> model) {
+        return this == model || parents.stream().anyMatch(parent -> parent.isA(model));
     }
 
     public LuaType<T> type() { return LuaType.model(this); }

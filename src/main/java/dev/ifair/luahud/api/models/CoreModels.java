@@ -42,7 +42,7 @@ public record CoreModels(
         ModelBuilder<ItemStack> itemStack = ItemStackModel.register(api);
         ModelBuilder<Entity> entity = api.model("Entity", Entity.class);
         ModelBuilder<AbstractHorseEntity> horse = HorseModel.register(api, entity);
-        EntityModel.register(entity, statusEffect, horse, EntityModel.registerEquipment(api, itemStack));
+        EntityModel.register(api, entity, statusEffect, horse, itemStack);
 
         ModelBuilder<BlockView> block = BlockModel.register(api);
 

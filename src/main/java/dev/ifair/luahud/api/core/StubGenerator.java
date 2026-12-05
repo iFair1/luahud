@@ -44,10 +44,17 @@ public final class StubGenerator {
             if (definition instanceof ApiTypeContext.InputModel) {
                 out.append("---Table schema: additional fields are accepted; no constructor is required.\n");
             }
-            out.append("---@class ").append(name).append('\n');
+            out.append("---@class ").append(name);
             if (definition instanceof ModelBuilder<?> model) {
-                model.fields().stream().sorted(Comparator.comparing(ModelBuilder.Field::name)).forEach(field -> field(out, field.name(), context.type(field.type(), model.providerId()), field.doc().description(), field.optional()));
-                model.methods().stream().sorted(Comparator.comparing(ModelBuilder.Method::name)).forEach(method -> {
+                if (!model.parents().isEmpty()) {
+                    out.append(": ").append(String.join(", ", model.parents().stream().map(context.namedTypes::get).toList()));
+                }
+                out.append('\n');
+                model.fields().stream().filter(field -> model.parents().stream().noneMatch(parent -> parent.fields().contains(field)))
+                        .sorted(Comparator.comparing(ModelBuilder.Field::name))
+                        .forEach(field -> field(out, field.name(), context.type(field.type(), model.providerId()), field.doc().description(), field.optional()));
+                model.methods().stream().filter(method -> method.owner() == model)
+                        .sorted(Comparator.comparing(ModelBuilder.Method::name)).forEach(method -> {
                     StringBuilder signature = new StringBuilder("fun(self: ").append(name);
                     for (LuaParameter<?> argument : method.parameters()) {
                         ParameterInfo argumentType = parameter(argument.type(), model.providerId(), context);
@@ -59,11 +66,13 @@ public final class StubGenerator {
                     field(out, method.name(), signature.toString(), method.doc().description(), false);
                 });
             } else if (definition instanceof ApiTypeContext.InputModel input) {
+                out.append('\n');
                 input.model().fields().stream().filter(field -> field.inputMode() != ModelBuilder.InputMode.OUTPUT_ONLY)
                         .sorted(Comparator.comparing(ModelBuilder.Field::name))
                         .forEach(field -> field(out, field.name(), context.inputFieldType(field.type(), input.model().providerId()),
                                 field.doc().description(), field.inputMode() != ModelBuilder.InputMode.REQUIRED));
             } else if (definition instanceof LuaType<?> input) {
+                out.append('\n');
                 input.inputFields().values().stream().sorted(Comparator.comparing(LuaType.InputField::name)).forEach(field -> field(out, field.name(), context.type(field.type(), context.owners.get(input)), field.doc().description(), field.optional()));
             }
             out.append('\n');

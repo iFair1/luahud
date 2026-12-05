@@ -60,6 +60,7 @@ final class ApiTypeContext {
             InputModel input = inputModels.computeIfAbsent(model, InputModel::new);
             if (model.canDecode()) add(input, model.providerId(), model.name() + "Input");
             if (!collected.add(model)) return;
+            model.parents().forEach(parent -> collect(parent.type(), parent.providerId()));
             model.fields().forEach(field -> collect(field.type(), model.providerId()));
             model.methods().forEach(method -> {
                 collect(method.returnType(), model.providerId());

@@ -125,12 +125,13 @@ final class LuaValueConverter {
     private <T> LuaTable createModelMethods(ModelBuilder<T> model) {
         LuaTable methods = new LuaTable();
         for (ModelBuilder.Method<? super T, ?> method : model.methods()) {
-            methods.rawset(method.name(), modelMethod(model, method));
+            methods.rawset(method.name(), modelMethod(method));
         }
         return methods;
     }
 
-    private <T> LuaFunction modelMethod(ModelBuilder<T> model, ModelBuilder.Method<? super T, ?> method) {
+    private <T> LuaFunction modelMethod(ModelBuilder.Method<T, ?> method) {
+        ModelBuilder<T> model = method.owner();
         String path = model.name() + ":" + method.name();
         LuaType<T> selfType = model.type();
         return LibFunction.createV((luaState, args) -> {
@@ -236,10 +237,10 @@ final class LuaValueConverter {
         Map<String, Object> fields = new LinkedHashMap<>();
         Set<String> lazyKeys = new LinkedHashSet<>();
         ModelValue source = modelValue(table);
-        boolean matchingSource = source != null && source.model() == model;
+        boolean matchingSource = source != null && source.model().isA(model);
         Supplier<Object> sourceInstance = matchingSource ? memoize(source.supplier()) : () -> null;
         Function<String, Object> sourceField = matchingSource
-                ? key -> resolveModelField(source.model(), sourceInstance.get(), key)
+                ? key -> resolveModelField(model, sourceInstance.get(), key)
                 : ignored -> null;
         for (ModelBuilder.Field<?, ?> field : model.fields()) {
             if (field.inputMode() == ModelBuilder.InputMode.OUTPUT_ONLY) continue;
@@ -294,10 +295,10 @@ final class LuaValueConverter {
                 : null;
     }
 
-    private Object resolveModelField(ModelBuilder<Object> model, Object instance, String key) {
+    private <T> Object resolveModelField(ModelBuilder<T> model, Object instance, String key) {
         if (instance == null) return null;
-        for (ModelBuilder.Field<? super Object, ?> field : model.fields()) {
-            if (field.name().equals(key)) return field.accessor().apply(instance);
+        for (ModelBuilder.Field<? super T, ?> field : model.fields()) {
+            if (field.name().equals(key)) return field.accessor().apply(model.javaType().cast(instance));
         }
         return null;
     }
