@@ -86,7 +86,10 @@ def release_plan():
             "name": f"LuaHUD {version} - Minecraft {label}",
             "version_number": jar.stem.removeprefix("luahud-"),
             "changelog": changelog,
-            "dependencies": [],
+            "dependencies": [
+                {"project_id": "P7dR8mSH", "dependency_type": "required"},  # Fabric API
+                {"project_id": "mOgUt4GM", "dependency_type": "optional"},  # Mod Menu
+            ],
             "game_versions": games,
             "version_type": "beta",
             "loaders": ["fabric"],
