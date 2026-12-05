@@ -74,7 +74,7 @@ class CoreApiTest {
     @Test
     void displayStatesAreExposedAsBooleanProperties() {
         var display = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("display");
-        for (String name : new String[]{"isPlayerListOn", "isScreenOn"}) {
+        for (String name : new String[]{"isPlayerListOpen", "isScreenOpen"}) {
             var property = (ApiRegistry.ValueNode) display.children().get(name);
             assertEquals(LuaType.Kind.BOOLEAN, property.type().kind());
         }

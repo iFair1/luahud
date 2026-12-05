@@ -16,10 +16,10 @@ public class DisplayModule {
                         .integer("windowWidth", "Window width", () -> client.getWindow().getWidth())
                         .integer("windowHeight", "Window height", () -> client.getWindow().getHeight())
                         .integer("hz", "Monitor refresh rate", () -> client.getWindow().getRefreshRate())
-                        .bool("isF3On", "Whether the debug menu is on", () -> client.getDebugHud().shouldShowDebugHud())
-                        .bool("isChatOn", "Whether the chat is on", () -> client.inGameHud.getChatHud().isChatFocused())
-                        .bool("isPlayerListOn", "Whether the player list is visible", () -> isPlayerListOn(client))
-                        .bool("isScreenOn", "Whether a GUI screen is open, including chat and menus", () -> client.currentScreen != null)
+                        .bool("isF3Open", "Whether the debug menu is open", () -> client.getDebugHud().shouldShowDebugHud())
+                        .bool("isChatOpen", "Whether the chat is open", () -> client.inGameHud.getChatHud().isChatFocused())
+                        .bool("isPlayerListOpen", "Whether the player list is visible", () -> isPlayerListOn(client))
+                        .bool("isScreenOpen", "Whether a GUI screen is open, including chat and menus", () -> client.currentScreen != null)
                         .bool("isHudHidden", "Whether the hud is hidden", () -> client.options.hudHidden));
     }
 
