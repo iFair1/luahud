@@ -12,10 +12,16 @@ import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.RenderBuffer;
 import dev.ifair.luahud.render.SectionState;
+import net.minecraft.resource.Resource;
+import net.minecraft.resource.ResourceFactory;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.Test;
 import org.squiddev.cobalt.LuaError;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -192,6 +198,43 @@ class RenderModuleTest {
                 () -> runtime.execute("lh.drawTexture('minecraft:Invalid Path')", "invalid-texture"));
 
         assertTrue(error.getMessage().contains("Invalid texture path: minecraft:Invalid Path"));
+    }
+
+    @Test void loadTextureExposesImageMetadataAndAcceptsTheImageInDrawTexture() throws Exception {
+        Identifier id = Identifier.of("test", "image.png");
+        var pixels = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
+        pixels.setRGB(0, 0, 0xFFFF0000);
+        pixels.setRGB(1, 0, 0x000000FF);
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(pixels, "png", bytes);
+        byte[] png = bytes.toByteArray();
+        var resources = ResourceFactory.fromMap(Map.of(id, new Resource(null, () -> new ByteArrayInputStream(png))));
+
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        RenderModule.register(api, CoreModels.register(api), () -> resources);
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        try {
+            runtime.execute("""
+                    local image = lh.loadTexture('test:image.png')
+                    assert(image.width == 2 and image.height == 1)
+                    color = image.averageColor
+                    lh.drawTexture('test:image.png')
+                    lh.drawTexture(image)
+                    lh.canvas({width = 10, height = 10})
+                    lh.drawTexture(image, {region = {x = 1, y = 0, width = 1, height = 1}})
+                    lh.endCanvas()
+                    """, "texture-image");
+            assertEquals(0x80FF0000, runtime.global("color").checkInteger());
+            assertThrows(LuaError.class, () -> runtime.execute("lh.drawTexture({width = 2, height = 1})", "fake-image"));
+        } finally {
+            RenderBuffer.clear();
+            RenderModule.resetSection();
+            RenderModule.clearTextureCache();
+        }
     }
 
     @Test void itemIdsMustBeValidAndReferToARegisteredItem() {

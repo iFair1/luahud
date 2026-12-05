@@ -4,6 +4,7 @@ import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.BlockModel;
 import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.api.models.CoreModels;
+import dev.ifair.luahud.api.models.ImageModel;
 import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
 import dev.ifair.luahud.render.CanvasTransform;
@@ -15,8 +16,10 @@ import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.SectionLayout;
 import dev.ifair.luahud.render.SectionState;
+import dev.ifair.luahud.render.TextureImage;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
@@ -24,18 +27,25 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.resource.ResourceFactory;
 import net.minecraft.util.Identifier;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static dev.ifair.luahud.api.models.ColorType.COLOR;
 
 public final class RenderModule {
+    private static final LuaType<String> TEXTURE_PATH = LuaType.alias("TexturePath", LuaType.string(),
+            "Namespaced Minecraft resource path or path relative to the current hudpack's assets directory");
+    private static final Map<Identifier, TextureImage> RESOURCE_IMAGES = new HashMap<>();
     private static final int ENTITY_CACHE_SIZE = 128;
     private static final Map<UUID, Integer> ENTITY_IDS = new LinkedHashMap<>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<UUID, Integer> eldest) {
@@ -86,6 +96,10 @@ public final class RenderModule {
     }
 
     public static void register(LuaApiRegistrar api, CoreModels models) {
+        register(api, models, () -> MinecraftClient.getInstance().getResourceManager());
+    }
+
+    static void register(LuaApiRegistrar api, CoreModels models, Supplier<ResourceFactory> resources) {
         LuaType<LuaTableValue> sectionOptions = optionsType("SectionOptions", true, true, false, false);
         LuaType<LuaTableValue> textOptions = optionsType("TextOptions", false, true, false, false);
         LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", false, false, false, false);
@@ -165,16 +179,26 @@ public final class RenderModule {
             return null;
         });
 
-        FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture from Minecraft resources or the current hudpack.");
-        LuaParameter<String> texturePath = drawTexture.parameter("path", LuaType.string(), "Namespaced texture path or a path relative to the hudpack assets directory");
+        var image = ImageModel.register(api);
+        FunctionBuilder<TextureImage> loadTexture = api.root().function("loadTexture", image.type(),
+                "Load a PNG from Minecraft resources or the current hudpack as an Image.");
+        LuaParameter<String> texturePath = loadTexture.parameter("path", TEXTURE_PATH, "Texture to load");
+        loadTexture.call(arguments -> loadTexture(arguments.get(texturePath), resources));
+
+        FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture or a loaded Image.");
+        LuaParameter<Object> textureArg = drawTexture.parameter("texture", LuaType.union(TEXTURE_PATH, image.type()),
+                "Texture path or Image");
         LuaParameter<LuaTableValue> textureOpts = drawTexture.optionalParameter("options", textureOptions, "Rendering options");
         drawTexture.call(arguments -> {
-            drawTexture(arguments.get(texturePath), arguments.get(textureOpts));
+            drawTexture(arguments.get(textureArg), arguments.get(textureOpts), resources);
             return null;
         });
     }
 
-    public static void clearTextureCache() { CanvasModule.clearImageSizes(); }
+    public static void clearTextureCache() {
+        RESOURCE_IMAGES.clear();
+        CanvasModule.clearImageSizes();
+    }
 
     private static LuaType<LuaTableValue> textureOptions() {
         var region = LuaType.inputTable("TextureRegion", fields -> fields
@@ -571,15 +595,33 @@ public final class RenderModule {
         throw new IllegalArgumentException("No loaded entity found for UUID: " + uuid);
     }
 
-    private static void drawTexture(String path, LuaTableValue options) {
+    private static TextureImage loadTexture(String path, Supplier<ResourceFactory> resources) {
+        TextureImage asset = hudPackImage(path);
+        if (asset != null) return asset;
+        return RESOURCE_IMAGES.computeIfAbsent(parseTexturePath(path), id -> {
+            var resource = resources.get().getResource(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Texture not found: " + path));
+            try (var stream = resource.getInputStream(); NativeImage pixels = NativeImage.read(stream)) {
+                return TextureImage.fromPixels(id, pixels);
+            } catch (IOException error) {
+                throw new IllegalArgumentException("Cannot read texture: " + path, error);
+            }
+        });
+    }
+
+    private static TextureImage hudPackImage(String path) {
+        return packTextures != null && path.indexOf(':') < 0 ? packTextures.get(path) : null;
+    }
+
+    private static void drawTexture(Object source, LuaTableValue options, Supplier<ResourceFactory> resources) {
         options = LuaTableValue.orEmpty(options);
         CanvasTransform transform = prepareDraw(options);
-        HudPackTextures.Texture asset = packTextures != null && path.indexOf(':') < 0 ? packTextures.get(path) : null;
-        Identifier texture = asset == null ? textureIdentifier(path, identifier ->
-                MinecraftClient.getInstance().getResourceManager().getResource(identifier).isPresent()) : asset.id();
+        TextureImage image = source instanceof TextureImage loaded ? loaded : hudPackImage((String) source);
+        Identifier texture = image == null ? textureIdentifier((String) source,
+                id -> resources.get().getResource(id).isPresent()) : image.id();
         if (RenderBuffer.isCanvas()) {
-            if (asset == null) CanvasModule.drawImage(texture, options, transform);
-            else CanvasModule.drawImage(texture, asset.width(), asset.height(), options, transform);
+            if (image == null) CanvasModule.drawImage(texture, options, transform);
+            else CanvasModule.drawImage(texture, image.width(), image.height(), options, transform);
             return;
         }
         if (options.contains("width") || options.contains("height")
@@ -591,13 +633,16 @@ public final class RenderModule {
     }
 
     static Identifier textureIdentifier(String path, Predicate<Identifier> resourceExists) {
-        Identifier texture = Identifier.tryParse(path);
-        if (texture == null) {
-            throw new IllegalArgumentException("Invalid texture path: " + path);
-        }
+        Identifier texture = parseTexturePath(path);
         if (!resourceExists.test(texture)) {
             throw new IllegalArgumentException("Texture not found: " + path);
         }
+        return texture;
+    }
+
+    private static Identifier parseTexturePath(String path) {
+        Identifier texture = Identifier.tryParse(path);
+        if (texture == null) throw new IllegalArgumentException("Invalid texture path: " + path);
         return texture;
     }
 

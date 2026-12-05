@@ -15,16 +15,14 @@ import java.util.UUID;
 
 /** Dynamic textures owned by one loaded hudpack. */
 public final class HudPackTextures {
-    public record Texture(Identifier id, int width, int height) {}
-
     private final HudPack pack;
-    private final Map<String, Texture> textures = new HashMap<>();
+    private final Map<String, TextureImage> textures = new HashMap<>();
 
     public HudPackTextures(HudPack pack) {
         this.pack = pack;
     }
 
-    public Texture get(String path) {
+    public TextureImage get(String path) {
         return textures.computeIfAbsent(path, this::load);
     }
 
@@ -35,7 +33,7 @@ public final class HudPackTextures {
         textures.clear();
     }
 
-    private Texture load(String path) {
+    private TextureImage load(String path) {
         Identifier id = Identifier.of(LuaHUD.MOD_ID, "hudpack/" + UUID.randomUUID());
         NativeImage image = null;
         try {
@@ -43,7 +41,7 @@ public final class HudPackTextures {
                 if (stream == null) throw new IOException("Texture not found in hudpack assets: " + path);
                 image = NativeImage.read(stream);
             }
-            Texture texture = new Texture(id, image.getWidth(), image.getHeight());
+            TextureImage texture = TextureImage.fromPixels(id, image);
             //? if <1.21.5 {
             var backing = new NativeImageBackedTexture(image);
             //?} else {
