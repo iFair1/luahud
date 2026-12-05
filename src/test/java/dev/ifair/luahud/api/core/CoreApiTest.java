@@ -72,6 +72,15 @@ class CoreApiTest {
     }
 
     @Test
+    void displayStatesAreExposedAsBooleanProperties() {
+        var display = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("display");
+        for (String name : new String[]{"isPlayerListOn", "isScreenOn"}) {
+            var property = (ApiRegistry.ValueNode) display.children().get(name);
+            assertEquals(LuaType.Kind.BOOLEAN, property.type().kind());
+        }
+    }
+
+    @Test
     void keybindLookupAndStubIncludeRegisteredActions() throws Exception {
         String id = "key.luahud.test";
         KeyBinding binding = new KeyBinding(id, InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT,

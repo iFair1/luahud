@@ -2,6 +2,7 @@ package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.LuaApiRegistrar;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 
 public class DisplayModule {
     private DisplayModule() {}
@@ -17,6 +18,17 @@ public class DisplayModule {
                         .integer("hz", "Monitor refresh rate", () -> client.getWindow().getRefreshRate())
                         .bool("isF3On", "Whether the debug menu is on", () -> client.getDebugHud().shouldShowDebugHud())
                         .bool("isChatOn", "Whether the chat is on", () -> client.inGameHud.getChatHud().isChatFocused())
+                        .bool("isPlayerListOn", "Whether the player list is visible", () -> isPlayerListOn(client))
+                        .bool("isScreenOn", "Whether a GUI screen is open, including chat and menus", () -> client.currentScreen != null)
                         .bool("isHudHidden", "Whether the hud is hidden", () -> client.options.hudHidden));
+    }
+
+    private static boolean isPlayerListOn(MinecraftClient client) {
+        // Match vanilla's render condition so reads before HUD rendering use the current state.
+        return client.player != null && client.world != null && !client.options.hudHidden
+                && client.options.playerListKey.isPressed()
+                && (!client.isInSingleplayer()
+                    || client.player.networkHandler.getListedPlayerListEntries().size() > 1
+                    || client.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.LIST) != null);
     }
 }
