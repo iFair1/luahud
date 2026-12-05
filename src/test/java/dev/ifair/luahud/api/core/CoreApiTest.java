@@ -2,12 +2,14 @@ package dev.ifair.luahud.api.core;
 
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.core.CobaltRuntime;
+import dev.ifair.luahud.mixin.FishingBobberAccessor;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.projectile.FishingBobberEntity;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.util.Language;
@@ -80,6 +82,41 @@ class CoreApiTest {
             var property = (ApiRegistry.ValueNode) display.children().get(name);
             assertEquals(LuaType.Kind.BOOLEAN, property.type().kind());
         }
+    }
+
+    @Test
+    void fishingExposesInactiveDefaultsAndAnOptionalEntity() throws Exception {
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                assert(lh.fishing.isCast == false)
+                assert(lh.fishing.isOpenWater == false)
+                assert(lh.fishing.hasCaught == false)
+                assert(lh.fishing.hooked == nil)
+                """, "inactive-fishing");
+
+        var fishing = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("fishing");
+        var hooked = (ApiRegistry.ValueNode) fishing.children().get("hooked");
+        assertEquals(LuaType.Kind.OPTIONAL, hooked.type().kind());
+        assertEquals("Entity", hooked.type().elementType().displayName());
+    }
+
+    @Test
+    void fishingBobberReceivesClientMixin() {
+        assertTrue(FishingBobberAccessor.class.isAssignableFrom(FishingBobberEntity.class));
+    }
+
+    @Test
+    void fishingBiteCallbackReceivesNoArguments() throws Exception {
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                lh.on("fishing-bite", function(...)
+                    biteArguments = select("#", ...)
+                end)
+                """, "fishing-bite");
+        runtime.fireEvent("fishing-bite");
+        assertEquals(0, runtime.global("biteArguments").checkInteger());
     }
 
     @Test
@@ -216,7 +253,7 @@ class CoreApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"reload, Profile[]", "tick, nil", "render, nil", "item-pickup, ItemStack", "item-drop, ItemStack",
+    @CsvSource({"reload, Profile[]", "tick, nil", "render, nil", "item-pickup, ItemStack", "item-drop, ItemStack", "fishing-bite, nil",
             "damage, Damage", "attack, Damage", "death, Death", "kill, Death", "error, Error"})
     void builtInEventsHaveMatchingRegistryAndLuaOverloads(String name, String payload) {
         var event = registry.event(name);

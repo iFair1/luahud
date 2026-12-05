@@ -34,6 +34,7 @@ public final class CoreApi {
         PerformanceModule.register(api, client);
         TimeModule.register(api, client);
         FacingModule.register(api, client, models);
+        FishingModule.register(api, client, models);
         WeatherModule.register(api, client);
         SoundModule.register(api, client);
         PositionModule.register(api, client, models);
@@ -58,6 +59,7 @@ public final class CoreApi {
                 "Runs when the local player picks up an item.");
         api.event("item-drop", models.itemStack().type(),
                 "Runs when the local player drops an item.");
+        api.event("fishing-bite", "Runs once when a bite starts on the local player's line.");
         var damage = DamageModel.register(api, models);
         api.event("damage", damage.type(),
                 "Runs when the local player takes damage.");

@@ -12,6 +12,8 @@
         "ClientDamageMixin",
         "ClientAttackMixin",
         "ClientPlayerInteractionManagerAccessor",
+        "FishingBobberAccessor",
+        "FishingBobberMixin",
         "ClientItemPickupMixin",
         "ClientItemDropMixin",
         "PlayerItemDropMixin",
