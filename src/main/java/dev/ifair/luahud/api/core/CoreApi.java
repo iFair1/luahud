@@ -42,6 +42,7 @@ public final class CoreApi {
         SlotsModule.register(api, client, models);
         SessionModule.register(api, client, models);
         FunctionsModule.register(api, client, models);
+        StatsModule.register(api, client);
         ChatModule.register(api, client);
         DisplayModule.register(api, client);
         KeysModule.register(api);

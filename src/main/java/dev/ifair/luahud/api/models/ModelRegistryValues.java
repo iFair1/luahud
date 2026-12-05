@@ -3,10 +3,8 @@ package dev.ifair.luahud.api.models;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
-import static dev.ifair.luahud.api.models.ModelRegistryValues.*;
-
 public final class ModelRegistryValues {
-    static <T> T registryValue(Registry<T> registry, String id, String kind) {
+    public static <T> T registryValue(Registry<T> registry, String id, String kind) {
         Identifier identifier = identifier(id, kind);
         //? if <1.21.2 {
         return registry.getOrEmpty(identifier)
