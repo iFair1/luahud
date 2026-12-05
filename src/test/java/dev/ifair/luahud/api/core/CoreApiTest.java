@@ -2,6 +2,8 @@ package dev.ifair.luahud.api.core;
 
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.core.CobaltRuntime;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.option.KeyBinding;
@@ -78,6 +80,33 @@ class CoreApiTest {
             var property = (ApiRegistry.ValueNode) display.children().get(name);
             assertEquals(LuaType.Kind.BOOLEAN, property.type().kind());
         }
+    }
+
+    @Test
+    void sessionModsExposeLoadedClientModMetadata() throws Exception {
+        var expected = FabricLoader.getInstance().getModContainer("luahud").orElseThrow().getMetadata();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                for _, mod in ipairs(lh.session.mods) do
+                    if mod.id == 'luahud' then
+                        modName = mod.name
+                        modVersion = mod.version
+                        modDescription = mod.description
+                        modAuthors = table.concat(mod.authors, '\\n')
+                        break
+                    end
+                end
+                """, "session-mods");
+        assertEquals(expected.getName(), runtime.global("modName").checkString());
+        assertEquals(expected.getVersion().getFriendlyString(), runtime.global("modVersion").checkString());
+        assertEquals(expected.getDescription(), runtime.global("modDescription").checkString());
+        assertEquals(String.join("\n", expected.getAuthors().stream().map(Person::getName).toList()),
+                runtime.global("modAuthors").checkString());
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@field mods Mod[]"));
+        assertTrue(stub.contains("---@field description string"));
+        assertTrue(stub.contains("---@field authors string[]"));
     }
 
     @Test

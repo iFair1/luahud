@@ -2,6 +2,7 @@ package dev.ifair.luahud.api.models;
 
 import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.ModelBuilder;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.world.ClientWorld;
@@ -18,7 +19,8 @@ public record CoreModels(
         ModelBuilder<Entity> entity,
         ModelBuilder<ItemStack> itemStack,
         ModelBuilder<StatusEffectInstance> statusEffect,
-        ModelBuilder<AbstractHorseEntity> horse
+        ModelBuilder<AbstractHorseEntity> horse,
+        ModelBuilder<ModMetadata> mod
 ) {
     public record BlockView(ClientWorld world, BlockPos pos, BlockState snapshot) {
         public BlockView {
@@ -44,6 +46,6 @@ public record CoreModels(
 
         ModelBuilder<BlockView> block = BlockModel.register(api);
 
-        return new CoreModels(block, FluidModel.register(api), entity, itemStack, statusEffect, horse);
+        return new CoreModels(block, FluidModel.register(api), entity, itemStack, statusEffect, horse, ModModel.register(api));
     }
 }
