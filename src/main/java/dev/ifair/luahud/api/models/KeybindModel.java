@@ -22,6 +22,8 @@ public final class KeybindModel {
         model.field("defaultKey", RegistryIds.KEY, "Default input ID, or key.keyboard.unknown when unbound",
                 binding -> binding.getDefaultKey().getTranslationKey());
         model.bool("isDefault", "Whether the current assignment equals the default", KeyBinding::isDefault);
+        model.bool("active", "Whether Minecraft considers the binding pressed, including when toggled on",
+                KeyBinding::isPressed);
         model.string("categoryId", "Minecraft category ID or legacy category translation key", KeybindModel::categoryId);
         model.string("categoryName", "Localized category name", KeybindModel::categoryName);
         return model;

@@ -16,7 +16,8 @@ public final class TimeModule {
                 .integer("day", "Days elapsed in the world", () -> (int) (worldTime(client) / TICKS_PER_DAY))
                 .integer("hour", "Minecraft hour", () -> (int) (shiftedTime(client) / TICKS_PER_HOUR))
                 .integer("minute", "Minecraft minute", () -> (int) ((shiftedTime(client) % TICKS_PER_HOUR) * 60 / TICKS_PER_HOUR))
-                .integer("second", "Minecraft second", () -> (int) (((shiftedTime(client) % TICKS_PER_HOUR) * 3600 / TICKS_PER_HOUR) % 60)));
+                .integer("second", "Minecraft second", () -> (int) (((shiftedTime(client) % TICKS_PER_HOUR) * 3600 / TICKS_PER_HOUR) % 60))
+                .bool("canSleep", "Whether it is night or thundering", () -> client.world.isNight() || client.world.isThundering()));
     }
 
     private static long worldTime(MinecraftClient client) {

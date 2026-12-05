@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.StickyKeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.projectile.FishingBobberEntity;
 import net.minecraft.text.OrderedText;
@@ -181,6 +182,33 @@ class CoreApiTest {
         assertTrue(stub.contains("---| \"key.luahud.test\""));
         assertTrue(stub.contains("---@param id KeybindId"));
         assertTrue(stub.contains("function lh.keys.getKeybind(id) end"));
+    }
+
+    @Test
+    void keybindActiveFollowsHoldAndToggleModes() throws Exception {
+        boolean[] toggleMode = {false};
+        var binding = new StickyKeyBinding("key.luahud.testActive", GLFW.GLFW_KEY_K,
+                //? if <1.21.9 {
+                KeyBinding.INVENTORY_CATEGORY, () -> toggleMode[0]
+                //?} else {
+                /*KeyBinding.Category.INVENTORY, () -> toggleMode[0], false
+                *///?}
+        );
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("binding = assert(lh.keys.getKeybind('key.luahud.testActive'))", "keybind-lookup");
+
+        binding.setPressed(true);
+        runtime.execute("assert(binding.active == true)", "held-keybind");
+        binding.setPressed(false);
+        runtime.execute("assert(binding.active == false)", "released-keybind");
+
+        toggleMode[0] = true;
+        binding.setPressed(true);
+        binding.setPressed(false);
+        runtime.execute("assert(binding.active == true)", "toggled-keybind");
+        binding.setPressed(true);
+        runtime.execute("assert(binding.active == false)", "untoggled-keybind");
     }
 
     @Test

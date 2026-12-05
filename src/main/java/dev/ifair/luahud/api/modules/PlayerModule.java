@@ -50,9 +50,6 @@ public final class PlayerModule {
 
         var local = api.model("LocalPlayer", ClientPlayerEntity.class).include(player);
         local.bool("flying", "Whether flight from player abilities is active", value -> value.getAbilities().flying);
-        local.bool("canSleep", "Whether it is night or thundering", value -> client.world.isNight() || client.world.isThundering());
-        local.bool("sprintHeld", "Whether the sprint key is held or toggled", value -> client.options.sprintKey.isPressed());
-        local.bool("sneakHeld", "Whether the sneak key is held or toggled", value -> client.options.sneakKey.isPressed());
         local.field("hunger", hunger.type(), "Current hunger", ClientPlayerEntity::getHungerManager);
         local.field("xp", xp.type(), "Current experience", value -> value);
         local.optionalField("lastDeath", death.type(),
