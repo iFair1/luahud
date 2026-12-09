@@ -299,5 +299,7 @@ class CanvasRenderingTest {
         assertTrue(stub.contains("---@class CanvasOptions"));
         assertTrue(stub.contains("---@class TextureRegion"));
         assertTrue(stub.contains("---@class NineSlice"));
+        assertTrue(stub.contains("---@return number\n---@return number\nfunction lh.measureText(text, options) end"));
+        assertFalse(stub.contains("---@class TextDimensions"));
     }
 }

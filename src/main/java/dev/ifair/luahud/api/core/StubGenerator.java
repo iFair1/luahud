@@ -112,7 +112,7 @@ public final class StubGenerator {
                     if (parameter.optional()) out.append('?');
                     out.append(": ").append(parameter.type());
                 }
-                out.append("): ").append(signature.returnType()).append('\n');
+                out.append("): ").append(String.join(", ", signature.returnTypes())).append('\n');
             }
             for (int i = 0; i < primary.parameters().size(); i++) {
                 LuaParameter<?> parameter = function.parameters().get(i);
@@ -123,7 +123,9 @@ public final class StubGenerator {
                 appendDescription(out, parameter.doc().description());
                 out.append('\n');
             }
-            out.append("---@return ").append(primary.returnType()).append('\n');
+            for (String returnType : primary.returnTypes()) {
+                out.append("---@return ").append(returnType).append('\n');
+            }
             out.append("function ").append(info.path()).append('(')
                     .append(String.join(", ", function.parameters().stream().map(LuaParameter::name).toList()))
                     .append(") end\n\n");
@@ -136,7 +138,7 @@ public final class StubGenerator {
         for (ApiRegistry.FunctionOverload overload : function.overloads()) {
             signatures.add(new Signature(overload.parameterTypes().stream()
                     .map(type -> parameter(type, function.providerId(), context)).toList(),
-                    context.type(overload.returnType(), function.providerId())));
+                    List.of(context.type(overload.returnType(), function.providerId()))));
         }
         if (function.special() == ApiRegistry.SpecialFunction.EVENT || function.special() == ApiRegistry.SpecialFunction.INTERVAL) {
             registry.events().stream().sorted(Comparator.comparing(EventType::name)).forEach(event -> {
@@ -147,24 +149,24 @@ public final class StubGenerator {
                 parameters.add(new ParameterInfo(LuaType.literal(event.name()).luaName(), false));
                 String payload = event.hasPayload() ? "event: " + context.type(event.payloadType(), event.providerId()) : "";
                 parameters.add(new ParameterInfo("fun(" + payload + ")", false));
-                signatures.add(new Signature(parameters, "nil"));
+                signatures.add(new Signature(parameters, List.of("nil")));
             });
             if (signatures.isEmpty()) {
                 // No event name can be valid in an empty registry.
                 signatures.add(new Signature(function.parameters().stream().map(value ->
                         value.name().equals("event") ? new ParameterInfo("nil", false)
-                                : parameter(value.type(), function.providerId(), context)).toList(), "nil"));
+                                : parameter(value.type(), function.providerId(), context)).toList(), List.of("nil")));
             }
         }
         if (function.special() == ApiRegistry.SpecialFunction.KEY_PRESS || function.special() == ApiRegistry.SpecialFunction.KEY_RELEASE) {
             signatures.add(new Signature(List.of(
                     parameter(function.parameters().get(0).type(), function.providerId(), context),
-                    new ParameterInfo("fun()", false)), "nil"));
+                    new ParameterInfo("fun()", false)), List.of("nil")));
         }
         if (signatures.isEmpty()) {
             signatures.add(new Signature(function.parameters().stream()
                     .map(value -> parameter(value.type(), function.providerId(), context)).toList(),
-                    context.type(function.returnType(), function.providerId())));
+                    function.returnTypes().stream().map(type -> context.type(type, function.providerId())).toList()));
         }
         return signatures;
     }
@@ -175,7 +177,7 @@ public final class StubGenerator {
     }
 
     private record ParameterInfo(String type, boolean optional) {}
-    private record Signature(List<ParameterInfo> parameters, String returnType) {}
+    private record Signature(List<ParameterInfo> parameters, List<String> returnTypes) {}
 
     public static boolean writeIfChanged(Path target, String content) throws IOException {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);

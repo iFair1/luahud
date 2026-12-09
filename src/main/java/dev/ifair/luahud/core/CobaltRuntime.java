@@ -400,6 +400,17 @@ public final class CobaltRuntime {
                 }
                 LuaArguments arguments = new LuaValueConverter.Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);
+                List<LuaType<?>> types = definition.returnTypes();
+                if (types.size() > 1) {
+                    if (!(result instanceof List<?> values) || values.size() != types.size()) {
+                        throw new IllegalStateException("Expected " + types.size() + " return values");
+                    }
+                    LuaValue[] returns = new LuaValue[types.size()];
+                    for (int i = 0; i < returns.length; i++) {
+                        returns[i] = converter.toLua(values.get(i), types.get(i), path, definition.providerId());
+                    }
+                    return ValueFactory.varargsOf(returns);
+                }
                 return converter.toLua(result, definition.returnType(), path, definition.providerId());
             } catch (LuaError error) {
                 throw error;

@@ -16,6 +16,23 @@ import static dev.ifair.luahud.core.RuntimeTestSupport.executeProfile;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CobaltRuntimeTest {
+    @Test void returnsMultipleValuesInDeclarationOrder() throws Exception {
+        var registry = new ApiRegistry(ignored -> {});
+        registry.registrar("luahud").root()
+                .functionWithReturns("dimensions", List.of(LuaType.number(), LuaType.number()), "")
+                .call(args -> List.of(12.5, 9.0));
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        var result = runtime.execute("""
+                local width, height = lh.dimensions()
+                return width, height, select('#', lh.dimensions())
+                """, "multiple-returns");
+        assertEquals(12.5, result.arg(1).checkDouble());
+        assertEquals(9.0, result.arg(2).checkDouble());
+        assertEquals(2, result.arg(3).checkInteger());
+    }
+
     @Test void replacingOneProfilePreservesOtherCallbacksAndTimers() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");

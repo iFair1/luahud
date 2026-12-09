@@ -43,7 +43,7 @@ final class ApiTypeContext {
             if (child instanceof ApiRegistry.NamespaceNode table) collect(table);
             else if (child instanceof ApiRegistry.ValueNode value) collect(value.type(), value.providerId());
             else if (child instanceof ApiRegistry.FunctionNode function) {
-                collect(function.returnType(), function.providerId());
+                function.returnTypes().forEach(type -> collect(type, function.providerId()));
                 function.parameters().forEach(parameter -> collect(parameter.type(), function.providerId()));
                 function.overloads().forEach(overload -> {
                     collect(overload.returnType(), function.providerId());

@@ -18,7 +18,6 @@ import static dev.ifair.luahud.api.models.ColorType.COLOR;
 final class CanvasModule {
     private static final Map<Identifier, ImageSize> IMAGE_SIZES = new LinkedHashMap<>();
     private record ImageSize(int width, int height) {}
-    private record TextDimensions(double width, double height) {}
     private CanvasModule() {}
 
     static float number(LuaTableValue options, String key, float fallback) {
@@ -67,18 +66,15 @@ final class CanvasModule {
 
         var measureOptions = LuaType.inputTable("MeasureTextOptions", fields -> fields
                 .optional("scale", LuaType.number(), "Text scale; defaults to 1"));
-        var dimensions = api.model("TextDimensions", TextDimensions.class);
-        dimensions.field("width", LuaType.number(), "Text width in local GUI units", TextDimensions::width);
-        dimensions.field("height", LuaType.number(), "Text height in local GUI units", TextDimensions::height);
-        var measure = api.root().function("measureText", dimensions.type(),
-                "Measure text without drawing. Returns width and height in local GUI units, excluding shadow.");
+        var measure = api.root().functionWithReturns("measureText", List.of(LuaType.number(), LuaType.number()),
+                "Measure text without drawing. Returns width first and height second in local GUI units, excluding shadow.");
         var text = measure.parameter("text", LuaType.any(), "Value converted to text");
         var opts = measure.optionalParameter("options", measureOptions, "Measurement options");
         measure.call(args -> {
             var renderer = MinecraftClient.getInstance().textRenderer;
             float scale = length(args.get(opts), "scale", 1);
             if (scale == 0) throw new IllegalArgumentException("Scale must be greater than zero");
-            return new TextDimensions(renderer.getWidth(String.valueOf(args.get(text))) * (double) scale,
+            return List.of(renderer.getWidth(String.valueOf(args.get(text))) * (double) scale,
                     renderer.fontHeight * (double) scale);
         });
     }

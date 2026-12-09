@@ -61,6 +61,11 @@ public final class DocumentationGenerator {
             item.addProperty("kind", "function");
             item.add("parameters", parameters(function.parameters()));
             item.add("returnType", type(function.returnType()));
+            if (function.returnTypes().size() > 1) {
+                JsonArray returns = new JsonArray();
+                function.returnTypes().forEach(value -> returns.add(type(value)));
+                item.add("returnTypes", returns);
+            }
         }
         return item;
     }

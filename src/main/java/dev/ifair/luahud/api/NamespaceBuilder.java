@@ -1,5 +1,6 @@
 package dev.ifair.luahud.api;
 
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -29,4 +30,7 @@ public interface NamespaceBuilder {
     }
 
     <R> FunctionBuilder<R> function(String name, LuaType<R> returnType, String description);
+
+    /** Registers a function returning one Lua value per list entry, in declaration order. */
+    FunctionBuilder<List<?>> functionWithReturns(String name, List<LuaType<?>> returnTypes, String description);
 }

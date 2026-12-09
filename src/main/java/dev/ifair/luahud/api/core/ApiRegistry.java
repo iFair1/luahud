@@ -42,16 +42,22 @@ public final class ApiRegistry {
     public static final class FunctionNode implements Node {
         private final String name, providerId;
         private final LuaDoc doc;
-        private final LuaType<?> returnType;
+        private final List<LuaType<?>> returnTypes;
         private final List<LuaParameter<?>> parameters = new ArrayList<>();
         private final List<FunctionOverload> overloads = new ArrayList<>();
         private LuaCallable<?> callable;
         private final SpecialFunction special;
         private FunctionNode(String name, String providerId, LuaDoc doc, LuaType<?> returnType, SpecialFunction special) {
-            this.name = name; this.providerId = providerId; this.doc = doc; this.returnType = returnType; this.special = special;
+            this(name, providerId, doc, List.of(returnType), special);
+        }
+        private FunctionNode(String name, String providerId, LuaDoc doc, List<LuaType<?>> returnTypes, SpecialFunction special) {
+            this.name = name; this.providerId = providerId; this.doc = doc;
+            this.returnTypes = List.copyOf(returnTypes); this.special = special;
         }
         public String name() { return name; } public String providerId() { return providerId; } public LuaDoc doc() { return doc; }
-        public LuaType<?> returnType() { return returnType; } public List<LuaParameter<?>> parameters() { return List.copyOf(parameters); }
+        public LuaType<?> returnType() { return returnTypes.getFirst(); }
+        public List<LuaType<?>> returnTypes() { return returnTypes; }
+        public List<LuaParameter<?>> parameters() { return List.copyOf(parameters); }
         public LuaCallable<?> callable() { return callable; } public SpecialFunction special() { return special; }
         public List<FunctionOverload> overloads() { return List.copyOf(overloads); }
     }
@@ -248,7 +254,14 @@ public final class ApiRegistry {
             mutable(); name(childName); leaf(node, new ValueNode(childName, provider, doc, type, supplier), path + "." + childName); return this;
         }
         public <R> FunctionBuilder<R> function(String childName, LuaType<R> result, String doc) {
-            mutable(); name(childName); FunctionNode fn = new FunctionNode(childName, provider, LuaDoc.of(doc), result, SpecialFunction.NONE);
+            return registerFunction(childName, List.of(result), doc);
+        }
+        public FunctionBuilder<List<?>> functionWithReturns(String childName, List<LuaType<?>> results, String doc) {
+            if (results.size() < 2) throw new IllegalArgumentException("Multiple returns require at least two types");
+            return registerFunction(childName, results, doc);
+        }
+        private <R> FunctionBuilder<R> registerFunction(String childName, List<LuaType<?>> results, String doc) {
+            mutable(); name(childName); FunctionNode fn = new FunctionNode(childName, provider, LuaDoc.of(doc), results, SpecialFunction.NONE);
             return leaf(node, fn, path + "." + childName) ? new Function<>(fn) : new IgnoredFunction<>();
         }
     }
