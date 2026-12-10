@@ -278,7 +278,7 @@ class RenderModuleTest {
         assertTrue(missing.getMessage().contains("Item not found: minecraft:doesntexist"));
     }
 
-    @Test void renderOptionsAcceptPackedAndHexColors() throws Exception {
+    @Test void renderOptionsAcceptPackedHexAndTransparentColors() throws Exception {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
@@ -301,12 +301,19 @@ class RenderModuleTest {
                     lh.endCanvas()
                     lh.section({textColor = 0xFF010203})
                     lh.captureState()
+                    lh.section({textColor = 'transparent', backgroundColor = 'transparent'})
+                    lh.captureState()
+                    lh.canvas({width = 10, height = 10})
+                    lh.drawRect(0, 0, 10, 10, {color = 'transparent', borderColor = 'transparent'})
+                    lh.endCanvas()
                     """, "color-render");
             assertEquals(0x8078B4FF, states.get(0).textColor());
             assertEquals(0xFF112233, states.get(0).backgroundColor());
             assertEquals(0x8000B4FF, states.get(1).textColor());
             assertEquals(0, states.get(1).backgroundColor());
             assertEquals(0xFF010203, states.get(2).textColor());
+            assertEquals(0, states.get(3).textColor());
+            assertEquals(0, states.get(3).backgroundColor());
             assertThrows(LuaError.class, () -> runtime.execute(
                     "lh.section({textColor = {r = 1, g = 2, b = 3}})", "invalid-color-table"));
             assertThrows(LuaError.class, () -> runtime.execute(

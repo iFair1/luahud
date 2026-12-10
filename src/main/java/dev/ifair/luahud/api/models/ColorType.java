@@ -5,7 +5,7 @@ import dev.ifair.luahud.api.LuaType;
 public final class ColorType {
     public static final LuaType<Object> COLOR = LuaType.alias("Color", LuaType.union(LuaType.string(), LuaType.integer()),
             "Packed ARGB integer (0xAARRGGBB) or a 6-digit RGB / 8-digit ARGB hex string with an optional #. "
-                    + "Six-digit strings are opaque. Integer alpha is always read from the top byte.");
+                    + "Use 'transparent' for a fully transparent color. Six-digit strings are opaque. Integer alpha is always read from the top byte.");
 
     private ColorType() {}
 
@@ -20,9 +20,10 @@ public final class ColorType {
     public static int toArgb(Object value) {
         if (value instanceof Number number) return number.intValue();
         String hex = (String) value;
+        if (hex.equals("transparent")) return 0;
         if (hex.startsWith("#")) hex = hex.substring(1);
         if (!hex.matches("[0-9a-fA-F]{6}|[0-9a-fA-F]{8}")) {
-            throw new IllegalArgumentException("Expected RGB (#RRGGBB) or ARGB (#AARRGGBB) hex color");
+            throw new IllegalArgumentException("Expected 'transparent', RGB (#RRGGBB), or ARGB (#AARRGGBB) color");
         }
         int packed = (int) Long.parseLong(hex, 16);
         return hex.length() == 6 ? fromRgb(packed) : packed;
