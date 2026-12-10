@@ -95,11 +95,11 @@ public final class RenderModule {
         return currentState;
     }
 
-    public static void register(LuaApiRegistrar api, CoreModels models) {
-        register(api, models, () -> MinecraftClient.getInstance().getResourceManager());
+    public static LuaType<TextureImage> register(LuaApiRegistrar api, CoreModels models) {
+        return register(api, models, () -> MinecraftClient.getInstance().getResourceManager());
     }
 
-    static void register(LuaApiRegistrar api, CoreModels models, Supplier<ResourceFactory> resources) {
+    static LuaType<TextureImage> register(LuaApiRegistrar api, CoreModels models, Supplier<ResourceFactory> resources) {
         LuaType<LuaTableValue> sectionOptions = optionsType("SectionOptions", true, true, false, false);
         LuaType<LuaTableValue> textOptions = optionsType("TextOptions", false, true, false, false);
         LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", false, false, false, false);
@@ -193,6 +193,7 @@ public final class RenderModule {
             drawTexture(arguments.get(textureArg), arguments.get(textureOpts), resources);
             return null;
         });
+        return image.type();
     }
 
     public static void clearTextureCache() {

@@ -1,7 +1,12 @@
 package dev.ifair.luahud.render;
 
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.texture.TextureManager;
 import net.minecraft.util.Identifier;
+
+import java.io.IOException;
+import java.io.InputStream;
 
 public final class TextureImage {
     private record Pixels(Identifier id, int width, int height, int[] argb) {}
@@ -28,6 +33,31 @@ public final class TextureImage {
     public int y() { return y; }
     public int width() { return width; }
     public int height() { return height; }
+
+    public static TextureImage upload(TextureManager manager, Identifier id, InputStream stream) throws IOException {
+        NativeImage image = null;
+        try {
+            try (stream) {
+                image = NativeImage.read(stream);
+            }
+            TextureImage texture = fromPixels(id, image);
+            //? if <1.21.5 {
+            var backing = new NativeImageBackedTexture(image);
+            //?} else {
+            /*var backing = new NativeImageBackedTexture(id::toString, image);
+            *///?}
+            image = null;
+            try {
+                manager.registerTexture(id, backing);
+            } catch (RuntimeException | Error error) {
+                backing.close();
+                throw error;
+            }
+            return texture;
+        } finally {
+            if (image != null) image.close();
+        }
+    }
 
     public static TextureImage fromPixels(Identifier id, NativeImage image) {
         int width = image.getWidth();

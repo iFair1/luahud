@@ -29,7 +29,7 @@ public final class CoreApi {
         CoreModels models = CoreModels.register(api);
         var death = DeathModel.register(api, models);
 
-        RenderModule.register(api, models);
+        var image = RenderModule.register(api, models);
         PcModule.register(api, client);
         PerformanceModule.register(api, client);
         TimeModule.register(api, client);
@@ -40,7 +40,7 @@ public final class CoreApi {
         PositionModule.register(api, client, models);
         PlayerModule.register(api, client, models, death);
         SlotsModule.register(api, client, models);
-        SessionModule.register(api, client, models);
+        SessionModule.register(api, client, models, image);
         FunctionsModule.register(api, client, models);
         StatsModule.register(api, client);
         ChatModule.register(api, client);

@@ -121,6 +121,18 @@ class CoreApiTest {
     }
 
     @Test
+    void sessionIconIsAnOptionalImageAndReturnsNilWithoutAWorld() throws Exception {
+        var session = (ApiRegistry.NamespaceNode) registry.rootNode().children().get("session");
+        var icon = (ApiRegistry.ValueNode) session.children().get("icon");
+        assertEquals(LuaType.Kind.OPTIONAL, icon.type().kind());
+        assertEquals("Image", icon.type().elementType().displayName());
+
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("assert(lh.session.icon == nil)", "session-icon");
+    }
+
+    @Test
     void sessionModsExposeLoadedClientModMetadata() throws Exception {
         var expected = FabricLoader.getInstance().getModContainer("luahud").orElseThrow().getMetadata();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);

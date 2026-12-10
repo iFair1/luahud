@@ -3,8 +3,6 @@ package dev.ifair.luahud.render;
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.core.HudPack;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
 import java.io.IOException;
@@ -35,30 +33,13 @@ public final class HudPackTextures {
 
     private TextureImage load(String path) {
         Identifier id = Identifier.of(LuaHUD.MOD_ID, "hudpack/" + UUID.randomUUID());
-        NativeImage image = null;
+        var manager = MinecraftClient.getInstance().getTextureManager();
         try {
-            try (InputStream stream = pack.openAsset(path)) {
-                if (stream == null) throw new IOException("Texture not found in hudpack assets: " + path);
-                image = NativeImage.read(stream);
-            }
-            TextureImage texture = TextureImage.fromPixels(id, image);
-            //? if <1.21.5 {
-            var backing = new NativeImageBackedTexture(image);
-            //?} else {
-            /*var backing = new NativeImageBackedTexture(id::toString, image);
-            *///?}
-            image = null;
-            try {
-                MinecraftClient.getInstance().getTextureManager().registerTexture(id, backing);
-            } catch (RuntimeException | Error error) {
-                backing.close();
-                throw error;
-            }
-            return texture;
+            InputStream stream = pack.openAsset(path);
+            if (stream == null) throw new IOException("Texture not found in hudpack assets: " + path);
+            return TextureImage.upload(manager, id, stream);
         } catch (IOException error) {
             throw new IllegalArgumentException(error.getMessage(), error);
-        } finally {
-            if (image != null) image.close();
         }
     }
 }
