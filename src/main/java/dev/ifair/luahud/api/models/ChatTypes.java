@@ -40,6 +40,9 @@ public final class ChatTypes {
 
     private static LuaType<?> click() {
         return LuaType.alias("ChatClickEvent", LuaType.union(
+                LuaType.inputTable("ChatRunLua", fields -> fields
+                        .field("action", LuaType.literal("run_lua"), "Run a local Lua function")
+                        .field("callback", LuaType.function(), "Called without arguments on each click")),
                 LuaType.inputTable("ChatOpenUrl", fields -> fields
                         .field("action", LuaType.literal("open_url"), "Open a URL")
                         .field("url", LuaType.string(), "HTTP or HTTPS URL")),

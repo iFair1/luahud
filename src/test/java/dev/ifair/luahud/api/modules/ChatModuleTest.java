@@ -4,6 +4,7 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.core.DocumentationGenerator;
 import com.google.gson.JsonParser;
+import dev.ifair.luahud.compat.ChatText;
 import dev.ifair.luahud.core.CobaltRuntime;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.render.RenderBuffer;
@@ -111,6 +112,41 @@ class ChatModuleTest {
         *///?}
     }
 
+    @Test void clickingNestedTextRunsItsOriginalLuaClosureUntilReload() throws Exception {
+        CobaltRuntime runtime = runtime();
+        runtime.execute("""
+                local count = 0
+                lh.sendMessage({text='', extra={
+                    {text='First', click_event={action='run_lua', callback=function()
+                        count = count + 1
+                        lh.sendMessage('Clicked ' .. count)
+                    end}},
+                    {text='Second', click_event={action='run_lua', callback=function()
+                        lh.sendMessage('Second callback')
+                    end}}
+                }})
+                """, "lua-click");
+        var children = messages.getFirst().getSiblings();
+        var first = children.getFirst().getStyle();
+        var second = children.get(1).getStyle();
+        assertEquals(1, messages.size());
+        assertNotEquals(first, second);
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var codec = net.minecraft.text.TextCodecs.CODEC;
+        String encoded = codec.encodeStart(ops, children.getFirst()).getOrThrow().toString();
+        var decodedCopy = codec.parse(ops, JsonParser.parseString(encoded)).getOrThrow();
+        assertFalse(ChatText.runClickCallback(decodedCopy.getStyle()));
+        assertTrue(ChatText.runClickCallback(first));
+        assertTrue(ChatText.runClickCallback(second));
+        assertTrue(ChatText.runClickCallback(first));
+        assertEquals(List.of("FirstSecond", "Clicked 1", "Second callback", "Clicked 2"),
+                messages.stream().map(Text::getString).toList());
+
+        runtime.start();
+        assertTrue(ChatText.runClickCallback(first));
+        assertEquals(4, messages.size());
+    }
+
     @Test void translationArgumentsRetainNumericAndBooleanTypes() throws Exception {
         runtime().execute("lh.sendMessage({translate='luahud.test.missing', fallback='%s / %s', with={42, true}})", "translated-chat");
         assertEquals("42 / true", messages.getFirst().getString());
@@ -134,6 +170,8 @@ class ChatModuleTest {
         assertTrue(stub.contains("---@field with? (string | ChatText | number | boolean)[]"));
         assertTrue(stub.contains("---@field click_event? ChatClickEvent"));
         assertTrue(stub.contains("---@field hover_event? ChatHoverEvent"));
+        assertTrue(stub.contains("---@class ChatRunLua"));
+        assertTrue(stub.contains("---@field callback function"));
         assertTrue(stub.contains("---@class ChatOpenUrl"));
         assertTrue(stub.contains("---@field url string HTTP or HTTPS URL"));
         assertTrue(stub.contains("---@class ChatShowText"));
@@ -166,6 +204,8 @@ class ChatModuleTest {
     @ParameterizedTest
     @ValueSource(strings = {
                 "{text='x', colour='red'}",
+                "{text='x', click_event={action='run_lua'}}",
+                "{text='x', click_event={action='run_lua', callback='not a function'}}",
                 "{text='x', extra={{text='y', colour='red'}}}",
                 "{text='x', click_event={action='open_url', value='https://example.com'}}",
                 "{text='x', hover_event={action='show_text', value={text='y', typo=true}}}",

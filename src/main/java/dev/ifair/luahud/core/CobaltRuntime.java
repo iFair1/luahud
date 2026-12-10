@@ -21,6 +21,7 @@ import org.squiddev.cobalt.lib.CoreLibraries;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
@@ -33,6 +34,13 @@ public final class CobaltRuntime {
 
     private record Environment(LuaState state, LuaValueConverter converter) {}
     private record Callback(Environment environment, LuaFunction function, String profile, String key) {}
+    private record ChatClick(WeakReference<CobaltRuntime> runtime) implements Runnable {
+        @Override
+        public void run() {
+            CobaltRuntime active = runtime.get();
+            if (active != null) active.runChatCallback(this);
+        }
+    }
     private record Timer(int interval, String event, Callback callback, int[] elapsed) {}
 
     private final ApiRegistry registry;
@@ -41,6 +49,8 @@ public final class CobaltRuntime {
     private final LongSupplier nanoTime;
     private final Map<String, List<Callback>> listeners = new HashMap<>();
     private final List<Timer> timers = new ArrayList<>();
+    // Chat text and any rendered sections own the click handle.
+    private final Map<ChatClick, Callback> chatCallbacks = new WeakHashMap<>();
     private final Map<String, Environment> profileEnvironments = new HashMap<>();
     private final Map<String, Object> loadOwners = new HashMap<>();
     private final Map<String, HudPackTextures> packTextures = new HashMap<>();
@@ -84,6 +94,7 @@ public final class CobaltRuntime {
         this.scriptsDirectory = scriptsDirectory;
         standalone = null;
         closePackTextures();
+        chatCallbacks.clear();
         packSettings.clear();
         listeners.clear(); timers.clear(); loadOwners.clear();
         profileEnvironments.clear();
@@ -228,9 +239,13 @@ public final class CobaltRuntime {
 
     /** @return whether this callback timed out and should be removed. */
     private boolean invokeCallback(Callback callback, String cooldownKey, EventType<?> event, Object payload) {
+        return invokeCallback(callback, cooldownKey, event, payload, callback);
+    }
+
+    private boolean invokeCallback(Callback callback, String cooldownKey, EventType<?> event, Object payload, Object renderOwner) {
         String previousProfile = currentProfile;
         currentProfile = callback.profile;
-        RenderModule.beginInvocation(callback, packTextures.get(callback.profile));
+        RenderModule.beginInvocation(renderOwner, packTextures.get(callback.profile));
         try {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
@@ -319,7 +334,13 @@ public final class CobaltRuntime {
         if (textures != null) textures.close();
     }
 
-    void closePackTextures() {
+    void stop() {
+        standalone = null;
+        chatCallbacks.clear();
+        closePackTextures();
+    }
+
+    private void closePackTextures() {
         packTextures.values().forEach(HudPackTextures::close);
         packTextures.clear();
     }
@@ -328,6 +349,11 @@ public final class CobaltRuntime {
         listeners.values().forEach(callbacks -> callbacks.removeIf(callback -> Objects.equals(callback.profile, profile)));
         listeners.entrySet().removeIf(entry -> entry.getValue().isEmpty());
         timers.removeIf(timer -> Objects.equals(timer.callback.profile, profile));
+        chatCallbacks.entrySet().removeIf(entry -> {
+            if (!Objects.equals(entry.getValue().profile, profile)) return false;
+            RenderBuffer.removeOwner(entry.getKey());
+            return true;
+        });
     }
 
     private final class WatchdogHook implements DebugHook {
@@ -360,6 +386,20 @@ public final class CobaltRuntime {
         return table;
     }
 
+    private Runnable bindChatCallback(Environment environment, LuaFunction function) {
+        ChatClick click = new ChatClick(new WeakReference<>(this));
+        chatCallbacks.put(click, new Callback(environment, function, currentProfile, null));
+        return click;
+    }
+
+    private void runChatCallback(ChatClick click) {
+        Callback callback = chatCallbacks.get(click);
+        if (callback != null && invokeCallback(callback, "chat click", null, null, click)) {
+            chatCallbacks.remove(click);
+            RenderBuffer.removeOwner(click);
+        }
+    }
+
     private LuaFunction function(Environment environment, ApiRegistry.FunctionNode definition, String path) {
         LuaValueConverter converter = environment.converter();
         return LibFunction.createV((luaState, args) -> {
@@ -389,7 +429,9 @@ public final class CobaltRuntime {
                     return Constants.NIL;
                 }
 
-                List<Object> converted = converter.convertArguments(args, 0, definition.parameters());
+                List<Object> converted = path.equals("lh.sendMessage") && definition.providerId().equals("luahud")
+                        ? converter.convertChatArguments(args, definition.parameters(), fn -> bindChatCallback(environment, fn))
+                        : converter.convertArguments(args, 0, definition.parameters());
                 if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
                     setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
                     return Constants.NIL;

@@ -85,7 +85,7 @@ public final class Engine {
         if (!inWorld.getAsBoolean()) return;
         reloadPending = false;
         RenderBuffer.clear();
-        if (runtime != null) runtime.closePackTextures();
+        if (runtime != null) runtime.stop();
         ErrorManager.beginProfileReload();
         try {
             CobaltRuntime replacement = runtimeFactory.get();
@@ -182,7 +182,7 @@ public final class Engine {
             keyInputEvents.clear();
             ErrorManager.drainEvents();
             if (worldActive || runtime != null) {
-                if (runtime != null) runtime.closePackTextures();
+                if (runtime != null) runtime.stop();
                 runtime = null;
                 RenderBuffer.clear();
                 RenderModule.resetSection();
@@ -234,7 +234,7 @@ public final class Engine {
     }
     public void shutdown() {
         fileWatcher.stop();
-        if (runtime != null) runtime.closePackTextures();
+        if (runtime != null) runtime.stop();
         runtime = null;
         worldActive = false;
         ErrorManager.drainEvents();

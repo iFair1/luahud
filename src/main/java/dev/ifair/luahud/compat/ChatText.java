@@ -1,5 +1,7 @@
 package dev.ifair.luahud.compat;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -8,16 +10,39 @@ import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import dev.ifair.luahud.api.LuaTableValue;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** Converts Lua's modern Minecraft text component tables to the running game's codec. */
 public final class ChatText {
+    // JSON text decoding preserves the payload string. Weak identity keys tie the callback
+    // to the local text's lifetime and prevent a separately decoded value from invoking it.
+    private static final Cache<String, Runnable> CALLBACKS = CacheBuilder.newBuilder().weakKeys().build();
+
     private ChatText() {}
+
+    public static boolean runClickCallback(Style style) {
+        ClickEvent event = style.getClickEvent();
+        String marker;
+        //? if <1.21.5 {
+        if (event == null || event.getAction() != ClickEvent.Action.COPY_TO_CLIPBOARD) return false;
+        marker = event.getValue();
+        //?} else {
+        /*if (!(event instanceof ClickEvent.CopyToClipboard copy)) return false;
+        marker = copy.value();
+        *///?}
+        Runnable callback = CALLBACKS.getIfPresent(marker);
+        if (callback == null) return false;
+        callback.run();
+        return true;
+    }
 
     public static Text decode(Object value, RegistryWrapper.WrapperLookup registries) {
         if (value instanceof String text) return Text.literal(text);
@@ -45,6 +70,16 @@ public final class ChatText {
         if (value instanceof LuaTableValue table) values = table.values();
         else if (value instanceof Map<?, ?> map) values = map;
         else throw new IllegalArgumentException("Expected a text component value in " + field);
+
+        if (field.equals("click_event") && "run_lua".equals(values.get("action"))
+                && values.get("callback") instanceof Runnable callback) {
+            String marker = "luahud:" + UUID.randomUUID();
+            CALLBACKS.put(marker, callback);
+            JsonObject click = new JsonObject();
+            click.addProperty("action", "copy_to_clipboard");
+            click.addProperty("value", marker);
+            return click;
+        }
 
         boolean array = !values.isEmpty() && values.keySet().stream()
                 .allMatch(key -> key instanceof String name && name.matches("[1-9][0-9]*"));

@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 /** Converts public API values and model proxies for a single Lua state. */
 final class LuaValueConverter {
     private final LuaState state;
+    private Function<LuaFunction, Runnable> chatCallbackBinder;
     // Keep model metadata owned by each Lua table so unreachable tables remain collectible.
     private final LuaValue modelValueKey = new LuaUserdata(new Object());
     private final Map<ModelBuilder<?>, LuaTable> modelMethods = new IdentityHashMap<>();
@@ -160,6 +161,16 @@ final class LuaValueConverter {
         return values;
     }
 
+    List<Object> convertChatArguments(Varargs args, List<LuaParameter<?>> parameters,
+                                      Function<LuaFunction, Runnable> binder) throws LuaError {
+        chatCallbackBinder = binder;
+        try {
+            return convertArguments(args, 0, parameters);
+        } finally {
+            chatCallbackBinder = null;
+        }
+    }
+
     record Arguments(Object owner, List<Object> values) implements LuaArguments {
         @SuppressWarnings("unchecked") public <T> T get(LuaParameter<T> parameter) {
             if (parameter.owner() != owner) throw new IllegalArgumentException("Parameter belongs to another function");
@@ -227,7 +238,10 @@ final class LuaValueConverter {
             case MAP -> mapFromLua(value.checkTable(), type.elementType());
             case INPUT_TABLE -> inputTable(value.checkTable(), type);
             case MODEL, MODEL_INPUT -> modelFromLua(value, type);
-            case FUNCTION -> throw new LuaError("callbacks cannot cross the public addon API");
+            case FUNCTION -> {
+                if (chatCallbackBinder == null) throw new LuaError("callbacks cannot cross the public addon API");
+                yield chatCallbackBinder.apply(value.checkFunction());
+            }
         };
     }
 
