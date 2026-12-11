@@ -6,9 +6,14 @@
 name: build
 on: [pull_request, push]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      release-targets: ${{ steps.release.outputs.targets }}
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
@@ -23,6 +28,40 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew buildAll
+      - name: prepare release targets
+        id: release
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && github.repository == 'iFair1/luahud'
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          from publish_modrinth import ROOT, properties, release_plan
+
+          tag = os.environ['GITHUB_REF_NAME']
+          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
+              raise SystemExit(0)
+          changelog = ROOT / 'changelogs' / f'{tag}.md'
+          if not changelog.is_file() or not changelog.read_text(encoding='utf-8').strip():
+              print(f'::notice::Skipping publication because changelogs/{tag}.md is missing or empty')
+              raise SystemExit(0)
+          if properties(ROOT / 'gradle.properties')['mod_version'] != tag[1:]:
+              raise SystemExit(f'{tag} does not match mod_version in gradle.properties')
+
+          targets = []
+          for jar, metadata in release_plan():
+              if not jar.is_file():
+                  raise SystemExit(f'Missing release jar: {jar}')
+              targets.append({
+                  'jar': jar.relative_to(ROOT).as_posix(),
+                  'version': metadata['version_number'],
+                  'name': metadata['name'],
+                  'games': metadata['game_versions'],
+              })
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'targets={json.dumps(targets)}', file=output)
+          PY
       - name: capture test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -37,3 +76,59 @@ jobs:
         with:
           name: Artifacts
           path: versions/*/build/libs/
+
+  publish-modrinth:
+    needs: build
+    if: needs.build.outputs.release-targets != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: Artifacts
+          path: versions
+      - name: publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: python3 publish_modrinth.py --skip-build
+
+  publish-curseforge:
+    name: Publish ${{ matrix.target.version }} to CurseForge
+    needs: build
+    if: needs.build.outputs.release-targets != ''
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: ${{ fromJSON(needs.build.outputs.release-targets) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: Artifacts
+          path: versions
+      - name: publish to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          JAR: ${{ matrix.target.jar }}
+          DISPLAY_NAME: ${{ matrix.target.name }}
+          GAME_VERSIONS: ${{ toJSON(matrix.target.games) }}
+        run: |
+          : "${CURSEFORGE_TOKEN:?Set the CURSEFORGE_TOKEN Actions secret}"
+          metadata=$(jq -n --rawfile changelog "changelogs/$GITHUB_REF_NAME.md" \
+            --arg name "$DISPLAY_NAME" --argjson games "$GAME_VERSIONS" '{
+              changelog: $changelog,
+              changelogType: "markdown",
+              displayName: $name,
+              gameVersionNames: ($games + ["Fabric", "Client"]),
+              releaseType: "release",
+              relations: {projects: [
+                {slug: "fabric-api", type: "requiredDependency"},
+                {slug: "modmenu", type: "optionalDependency"}
+              ]}
+            }')
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --header "X-Api-Token: $CURSEFORGE_TOKEN" \
+            --form-string "metadata=$metadata" --form "file=@$JAR" \
+            https://minecraft.curseforge.com/api/projects/1865788/upload-file
