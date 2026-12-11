@@ -17,8 +17,8 @@ local function move(position, velocity, maximum)
 end
 
 lh.on("render", function()
-    local width = lh.display.width / lh.display.scale
-    local height = lh.display.height / lh.display.scale
+    local width = lh.display.width
+    local height = lh.display.height
     local maxX = math.max(0, width - ICON_SIZE)
     local maxY = math.max(0, height - ICON_SIZE)
 
