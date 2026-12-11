@@ -5,6 +5,8 @@ Visit the [website](https://luahud.ifair.dev) for  more information.
 
 ~~[Download the mod on Modrinth](https://modrinth.com/mod/luahud)~~ waiting for review since 28th October :(
 
+[Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/luahud)
+
 ## Development
 Minecraft **1.21** is the development baseline. Stonecutter shares the root
 `src/` tree between version projects; version-specific dependencies live in
