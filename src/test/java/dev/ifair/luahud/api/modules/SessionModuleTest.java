@@ -4,7 +4,6 @@ import com.mojang.authlib.GameProfile;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.models.CoreModels;
-import dev.ifair.luahud.api.models.DeathModel;
 import dev.ifair.luahud.core.CobaltRuntime;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
@@ -19,10 +18,12 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerMetadata;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.Text;
+import net.minecraft.world.GameMode;
 import net.minecraft.world.SaveProperties;
 import net.minecraft.world.level.storage.LevelStorage;
 import org.junit.jupiter.api.BeforeAll;
@@ -65,18 +66,19 @@ class SessionModuleTest {
         var registry = new ApiRegistry(message -> { throw new AssertionError(message); });
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        var player = PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
-        SessionModule.register(api, client, models, RenderModule.register(api, models), player);
+        SessionModule.register(api, client, models, RenderModule.register(api, models));
         registry.freeze();
 
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field entry (WorldEntry | ServerEntry)?"));
         assertTrue(stub.contains("---@return WorldEntry[]\nfunction lh.session.getWorlds()"));
         assertTrue(stub.contains("---@return ServerEntry[]\nfunction lh.session.getServers()"));
+        assertTrue(stub.contains("---@return TabPlayer[]\nfunction lh.session.getPlayers()"));
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 assert(lh.session.entry == nil)
+                assert(#lh.session.getPlayers() == 0)
                 local worlds = lh.session.getWorlds()
                 assert(#worlds == 2 and worlds[1].name == 'Newer World' and worlds[2].name == 'Older World')
                 assert(worlds[1].kind == 'world' and worlds[1].icon == nil and worlds[1].ping == nil)
@@ -102,10 +104,16 @@ class SessionModuleTest {
         *///?}
         client.player.setUuid(playerId);
         var playerEntry = new PlayerListEntry(profile, false);
+        playerEntry.setDisplayName(Text.literal("Tab Name"));
+        var setGameMode = PlayerListEntry.class.getDeclaredMethod("setGameMode", GameMode.class);
+        setGameMode.setAccessible(true);
+        setGameMode.invoke(playerEntry, GameMode.CREATIVE);
         var setLatency = PlayerListEntry.class.getDeclaredMethod("setLatency", int.class);
         setLatency.setAccessible(true);
         setLatency.invoke(playerEntry, 37);
-        setField(ClientPlayNetworkHandler.class, handler, "playerListEntries", Map.of(playerId, playerEntry));
+        var hiddenId = UUID.randomUUID();
+        var hiddenEntry = new PlayerListEntry(new GameProfile(hiddenId, "HiddenPlayer"), false);
+        setField(ClientPlayNetworkHandler.class, handler, "playerListEntries", Map.of(playerId, playerEntry, hiddenId, hiddenEntry));
         setField(ClientPlayNetworkHandler.class, handler, "listedPlayerListEntries", Set.of(playerEntry));
         activeServer.setStatus(ServerInfo.Status.UNREACHABLE);
         activeServer.label = Text.literal("Can't connect to server");
@@ -117,15 +125,28 @@ class SessionModuleTest {
                 assert(current.ping == 37 and current.playerCount == 1)
                 assert(current.maxPlayers == nil and current.motd == nil)
                 assert(servers[1].ping == current.ping and servers[2].ping == nil)
+                local listed = lh.session.getPlayers()
+                assert(#listed == 1)
+                tabPlayer = listed[1]
+                assert(tabPlayer.name == 'Tab Name' and tabPlayer.username == 'LocalPlayer')
+                assert(tabPlayer.gamemode == 'creative' and tabPlayer.ping == 37 and tabPlayer.x == nil)
                 """, "connected-server");
+        runtime.execute("assert(tabPlayer.uuid == '" + playerId + "')", "tab-player-uuid");
 
         activeServer.players = new ServerMetadata.Players(20, 3, List.of());
         activeServer.label = Text.literal("Welcome");
         activeServer.setStatus(ServerInfo.Status.SUCCESSFUL);
         setLatency.invoke(playerEntry, 61);
+        playerEntry.setDisplayName(null);
+        var scoreboard = new Scoreboard();
+        var team = scoreboard.addTeam("test");
+        team.setPrefix(Text.literal("[Test] "));
+        scoreboard.addScoreHolderToTeam("LocalPlayer", team);
+        setField(ClientPlayNetworkHandler.class, handler, "scoreboard", scoreboard);
         runtime.execute("""
                 assert(current.maxPlayers == 20 and current.motd == 'Welcome')
                 assert(current.ping == 61 and current.playerCount == 1)
+                assert(tabPlayer.name == '[Test] LocalPlayer' and tabPlayer.ping == 61)
                 """, "updated-server-status");
 
         var integrated = allocate(IntegratedServer.class);
@@ -138,6 +159,7 @@ class SessionModuleTest {
                 local current = assert(lh.session.entry)
                 assert(current.kind == 'world' and current.name == 'Active World')
                 assert(current.address == nil and current.playerCount == nil)
+                assert(#lh.session.getPlayers() == 0)
                 """, "active-world");
     }
 

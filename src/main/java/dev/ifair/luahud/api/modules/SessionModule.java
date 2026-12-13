@@ -9,7 +9,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.scoreboard.Team;
+import net.minecraft.text.Text;
 
 import java.util.List;
 
@@ -17,7 +19,7 @@ public class SessionModule {
     private SessionModule() {}
 
     public static void register(LuaApiRegistrar api, MinecraftClient client, CoreModels models,
-                                LuaType<TextureImage> image, LuaType<AbstractClientPlayerEntity> player) {
+                                LuaType<TextureImage> image) {
         var entries = new SessionEntries(client);
         if (client != null) {
             ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> minecraft.execute(entries::clear));
@@ -38,6 +40,17 @@ public class SessionModule {
         server.optionalInteger("maxPlayers", "Player capacity advertised by the connected server, if available", entries::maxPlayers);
         server.optionalString("motd", "Plain-text description advertised by the connected server, if available", entries::motd);
 
+        var tabPlayer = api.model("TabPlayer", PlayerListEntry.class);
+        tabPlayer.string("username", "Account username", SessionModule::username);
+        tabPlayer.string("name", "Plain-text tab list display name", entry -> tabPlayerName(client, entry));
+        //? if <1.21.9 {
+        tabPlayer.string("uuid", "Account UUID", entry -> entry.getProfile().getId().toString());
+        //?} else {
+        /*tabPlayer.string("uuid", "Account UUID", entry -> entry.getProfile().id().toString());
+        *///?}
+        tabPlayer.integer("ping", "Player latency in milliseconds", PlayerListEntry::getLatency);
+        tabPlayer.optionalString("gamemode", "Game mode from the tab list, or nil if unavailable", PlayerModule::gameMode);
+
         LuaType<SessionEntries.Entry> entryType = LuaType.union(world.type(), server.type());
         api.root().namespace("session", session -> {
             session.value("entry", LuaType.optional(entryType), LuaDoc.of("The active world or server"), entries::active)
@@ -55,10 +68,12 @@ public class SessionModule {
                             })
                     .value("mods", LuaType.list(models.mod().type()), LuaDoc.of("Mods loaded by Fabric Loader on the client"),
                             () -> FabricLoader.getInstance().getAllMods().stream().map(ModContainer::getMetadata).toList());
-            session.function("getPlayers", LuaType.list(player),
-                            "Players loaded in the client world, including the local player when loaded. Returns an empty list without a world.")
-                    .call(arguments -> client == null || client.world == null
-                            ? List.of() : List.copyOf(client.world.getPlayers()));
+            session.function("getPlayers", LuaType.list(tabPlayer.type()),
+                            "Players listed in the connection's tab list, including players outside the loaded world area. Returns an empty list without a connection.")
+                    .call(arguments -> {
+                        var handler = client == null ? null : client.getNetworkHandler();
+                        return handler == null ? List.of() : List.copyOf(handler.getListedPlayerListEntries());
+                    });
             session.function("getWorlds", LuaType.list(world.type()),
                             "Saved local worlds in world selection order. The list is loaded once per connection.")
                     .call(arguments -> entries.worlds());
@@ -66,5 +81,23 @@ public class SessionModule {
                             "Saved servers in multiplayer menu order. The list is loaded once per connection. Status is available only for the active server.")
                     .call(arguments -> entries.servers());
         });
+    }
+
+    private static String tabPlayerName(MinecraftClient client, PlayerListEntry entry) {
+        Text displayName = entry.getDisplayName();
+        if (displayName != null) return displayName.getString();
+
+        String username = username(entry);
+        var handler = client.getNetworkHandler();
+        if (handler == null) return username;
+        return Team.decorateName(handler.getScoreboard().getScoreHolderTeam(username), Text.literal(username)).getString();
+    }
+
+    private static String username(PlayerListEntry entry) {
+        //? if <1.21.9 {
+        return entry.getProfile().getName();
+        //?} else {
+        /*return entry.getProfile().name();
+        *///?}
     }
 }

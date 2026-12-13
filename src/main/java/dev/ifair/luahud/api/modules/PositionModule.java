@@ -12,6 +12,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.random.ChunkRandom;
 import net.minecraft.world.Heightmap;
+import net.minecraft.world.LightType;
 import net.minecraft.world.biome.Biome;
 //? if >=1.21.11 {
 /*import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -42,6 +43,14 @@ public final class PositionModule {
                     .integer("localX", "In chunk x coordinate", () -> client.player.getBlockX() & 15)
                     .integer("localY", "In chunk y coordinate", () -> client.player.getBlockY() & 15)
                     .integer("localZ", "In chunk z coordinate", () -> client.player.getBlockZ() & 15));
+
+            pos.namespace("light", light -> light
+                    .integer("block", "Block light at the player's block (0-15)",
+                            () -> client.world.getLightLevel(LightType.BLOCK, client.player.getBlockPos()))
+                    .integer("sky", "Sky light at the player's block before ambient darkness (0-15)",
+                            () -> client.world.getLightLevel(LightType.SKY, client.player.getBlockPos()))
+                    .integer("total", "Combined light at the player's block after ambient darkness (0-15)",
+                            () -> client.world.getBaseLightLevel(client.player.getBlockPos(), client.world.getAmbientDarkness())));
 
             pos.namespace("velocity", velocity -> velocity
                     .number("x", "X velocity in blocks per second", () -> client.player.getVelocity().x * 20)

@@ -13,11 +13,21 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+//? if >=1.21.5 {
+/*import net.minecraft.entity.EntityEquipment;
+*///?}
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.AttributeContainer;
+import net.minecraft.entity.attribute.DefaultAttributeRegistry;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.DataTracked;
+import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.passive.HorseEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.Vec3d;
@@ -25,7 +35,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import sun.misc.Unsafe;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -100,9 +109,8 @@ class PlayerModuleTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        var player = PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
-        var image = RenderModule.register(api, models);
-        SessionModule.register(api, client, models, image, player);
+        PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
+        RenderModule.register(api, models);
         var crystal = new EndCrystalEntity(EntityType.END_CRYSTAL, null);
         api.root().value("crystal", models.entity().type(), LuaDoc.NONE, () -> crystal);
         api.root().value("target", models.entity().type(), LuaDoc.NONE, () -> remote);
@@ -110,19 +118,11 @@ class PlayerModuleTest {
 
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        runtime.execute("assert(#lh.session.getPlayers() == 0)", "without-world");
-
-        client.world = allocate(ClientWorld.class);
-        var players = ClientWorld.class.getDeclaredField("players");
-        players.setAccessible(true);
-        players.set(client.world, List.of(client.player, remote));
         runtime.execute("""
                 me = lh.player
-                local players = lh.session.getPlayers()
-                local other = players[2]
-                assert(#players == 2 and other.x == 3)
+                local other = lh.target:asPlayer()
+                assert(other.x == 3)
                 assert(me:distanceTo(other) == 5 and other:distanceTo(me) == 5)
-                assert(lh.target:asPlayer():distanceTo(me) == 5)
                 assert(me:asPlayer():distanceTo(other) == 5)
                 assert(lh.crystal:asPlayer() == nil and lh.crystal.armor == nil)
                 assert(lh.crystal.gliding == false)
@@ -145,7 +145,76 @@ class PlayerModuleTest {
         assertTrue(stub.contains("---@class Player: Entity\n"));
         assertTrue(stub.contains("---@class LocalPlayer: Player\n"));
         assertTrue(stub.contains("---@field player LocalPlayer"));
-        assertTrue(stub.contains("---@return Player[]\nfunction lh.session.getPlayers()"));
+    }
+
+    @Test void exposesLiveCombatStateAndOneBasedHotbarSelection() throws Exception {
+        var client = allocate(MinecraftClient.class);
+        var player = allocate(ClientPlayerEntity.class);
+        client.player = player;
+        //? if <1.21.5 {
+        var inventory = new PlayerInventory(player);
+        //?} else {
+        /*var inventory = new PlayerInventory(player, new EntityEquipment());
+        *///?}
+        var inventoryField = PlayerEntity.class.getDeclaredField("inventory");
+        inventoryField.setAccessible(true);
+        inventoryField.set(player, inventory);
+        var attributesField = LivingEntity.class.getDeclaredField("attributes");
+        attributesField.setAccessible(true);
+        attributesField.set(player, new AttributeContainer(DefaultAttributeRegistry.get(EntityType.PLAYER)));
+
+        var tracker = new DataTracker.Builder(player);
+        tracker.add(trackedData(Entity.class, "AIR"), 240);
+        tracker.add(trackedData(PlayerEntity.class, "ABSORPTION_AMOUNT"), 3.5f);
+        // The allocated player has no unrelated tracked data. Populate only the fields this test reads.
+        var entries = DataTracker.Builder.class.getDeclaredField("entries");
+        entries.setAccessible(true);
+        var trackerConstructor = DataTracker.class.getDeclaredConstructor(DataTracked.class, entries.getType());
+        trackerConstructor.setAccessible(true);
+        var trackerField = Entity.class.getDeclaredField("dataTracker");
+        trackerField.setAccessible(true);
+        trackerField.set(player, trackerConstructor.newInstance(player, entries.get(tracker)));
+
+        var registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var models = CoreModels.register(api);
+        PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
+        SlotsModule.register(api, client, models);
+        registry.freeze();
+
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                assert(lh.slots.selectedHotbarSlot == 1)
+                assert(lh.player.attackCooldown == 0)
+                assert(lh.player.air == 240 and lh.player.maxAir == 300)
+                assert(lh.player.absorption == 3.5)
+                """, "initial-player-state");
+
+        var selectedSlot = PlayerInventory.class.getDeclaredField("selectedSlot");
+        selectedSlot.setAccessible(true);
+        selectedSlot.setInt(inventory, 8);
+        inventory.setStack(8, new ItemStack(Items.IRON_SWORD));
+        //? if <1.21.11 {
+        var attackTicks = LivingEntity.class.getDeclaredField("lastAttackedTicks");
+        //?} else {
+        /*var attackTicks = LivingEntity.class.getDeclaredField("ticksSinceLastAttack");
+        *///?}
+        attackTicks.setAccessible(true);
+        attackTicks.setInt(player, 20);
+        player.setAir(17);
+        runtime.execute("""
+                local selected = lh.slots.selectedHotbarSlot
+                assert(selected == 9 and lh.slots.hotbar[selected].id == 'minecraft:iron_sword')
+                assert(lh.player.attackCooldown == 1 and lh.player.air == 17)
+                """, "updated-player-state");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> TrackedData<T> trackedData(Class<?> owner, String name) throws Exception {
+        var field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return (TrackedData<T>) field.get(null);
     }
 
     @Test void playerRidingAndEntityCastExposeHorseDataThroughVehicle() throws Exception {
