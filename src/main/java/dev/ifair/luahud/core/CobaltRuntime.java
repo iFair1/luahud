@@ -32,7 +32,7 @@ public final class CobaltRuntime {
     private static final int DEFAULT_TIMEOUT_MS = 25;
     private static final int WATCHDOG_HOOK_INTERVAL = 1000;
 
-    private record Environment(LuaState state, LuaValueConverter converter) {}
+    private record Environment(LuaState state, LuaValueConverter converter, ProfileStorage storage) {}
     private record Callback(Environment environment, LuaFunction function, String profile, String key) {}
     private record ChatClick(WeakReference<CobaltRuntime> runtime) implements Runnable {
         @Override
@@ -101,12 +101,13 @@ public final class CobaltRuntime {
         hudHideRequests.clear();
         RenderBuffer.clear();
         RenderModule.resetSection();
-        standalone = createEnvironment(null);
+        standalone = createEnvironment(null, null);
     }
 
-    private Environment createEnvironment(HudPack pack) throws LuaError {
+    private Environment createEnvironment(HudPack pack, Path storageFile) throws LuaError {
         LuaState state = new LuaState();
-        Environment environment = new Environment(state, new LuaValueConverter(state));
+        Environment environment = new Environment(state, new LuaValueConverter(state),
+                storageFile == null ? null : new ProfileStorage(storageFile));
         CoreLibraries.standardGlobals(state);
         if (pack == null) LuaModules.install(state, scriptsDirectory);
         else LuaModules.installPack(state, pack);
@@ -127,25 +128,34 @@ public final class CobaltRuntime {
     /** Executes a standalone snippet outside the environments of loaded profiles. */
     public Varargs execute(InputStream source, String name) throws LuaError, CompileException {
         ready();
-        return execute(source, name, name, standalone);
+        return executeInEnvironment(source, name, name, standalone);
     }
 
     Varargs execute(InputStream source, String name, String profile) throws LuaError, CompileException {
+        return execute(source, name, profile, null);
+    }
+
+    Varargs execute(InputStream source, String name, String profile, Path storageFile) throws LuaError, CompileException {
         ready();
         Environment environment = profileEnvironments.get(profile);
         if (environment == null) {
-            environment = createEnvironment(null);
+            environment = createEnvironment(null, storageFile);
             profileEnvironments.put(profile, environment);
         }
-        return execute(source, name, profile, environment);
+        return executeInEnvironment(source, name, profile, environment);
     }
 
     void executePack(Path file, String profile, JsonObject overrides) throws IOException, LuaError, CompileException {
+        executePack(file, profile, overrides, null);
+    }
+
+    void executePack(Path file, String profile, JsonObject overrides, Path storageFile)
+            throws IOException, LuaError, CompileException {
         ready();
         HudPack pack = new HudPack(file);
         try (InputStream source = pack.open(HudPack.ENTRYPOINT)) {
             if (source == null) throw new IOException("Hudpack is missing " + HudPack.ENTRYPOINT);
-            Environment environment = createEnvironment(pack);
+            Environment environment = createEnvironment(pack, storageFile);
             profileEnvironments.put(profile, environment);
             packTextures.put(profile, new HudPackTextures(pack));
             Map<String, Object> settings = new HashMap<>();
@@ -158,7 +168,7 @@ public final class CobaltRuntime {
                 });
             }
             packSettings.put(profile, settings);
-            execute(LuaModules.skipBom(source), "@" + HudPack.ENTRYPOINT,
+            executeInEnvironment(LuaModules.skipBom(source), "@" + HudPack.ENTRYPOINT,
                     profile, environment);
         } catch (IOException | LuaError | CompileException | RuntimeException error) {
             unloadProfile(profile);
@@ -166,7 +176,7 @@ public final class CobaltRuntime {
         }
     }
 
-    private Varargs execute(InputStream source, String name, String profile, Environment environment)
+    private Varargs executeInEnvironment(InputStream source, String name, String profile, Environment environment)
             throws LuaError, CompileException {
         String previousProfile = currentProfile;
         currentProfile = profile;
@@ -440,6 +450,21 @@ public final class CobaltRuntime {
                     Object value = packSettings.getOrDefault(currentProfile, Map.of()).get((String) converted.getFirst());
                     return converter.toLua(value, definition.returnType(), path, definition.providerId());
                 }
+                switch (definition.special()) {
+                    case STORAGE_GET -> {
+                        Object value = storage(environment).get((String) converted.getFirst(), converted.get(1));
+                        return converter.toLua(value, definition.returnType(), path, definition.providerId());
+                    }
+                    case STORAGE_SET -> {
+                        storage(environment).set((String) converted.getFirst(), converted.get(1));
+                        return Constants.NIL;
+                    }
+                    case STORAGE_REMOVE -> {
+                        storage(environment).remove((String) converted.getFirst());
+                        return Constants.NIL;
+                    }
+                    default -> { }
+                }
                 LuaArguments arguments = new LuaValueConverter.Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);
                 List<LuaType<?>> types = definition.returnTypes();
@@ -460,6 +485,11 @@ public final class CobaltRuntime {
                 throw LuaValueConverter.providerError(path, error);
             }
         });
+    }
+
+    private static ProfileStorage storage(Environment environment) throws LuaError {
+        if (environment.storage() == null) throw new LuaError("lh.storage requires a configured profile or hudpack");
+        return environment.storage();
     }
 
     private void ready() { if (!isReady()) throw new IllegalStateException("Cobalt runtime is not ready"); }

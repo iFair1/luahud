@@ -15,7 +15,10 @@ import java.util.function.Supplier;
 /** Engine-neutral, frozen definition of the complete {@code lh} API. */
 public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
-    public enum SpecialFunction { NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING }
+    public enum SpecialFunction {
+        NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING,
+        STORAGE_GET, STORAGE_SET, STORAGE_REMOVE
+    }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
         String name(); String providerId(); LuaDoc doc();
@@ -152,6 +155,34 @@ public final class ApiRegistry {
                 value, SpecialFunction.GET_PACK_SETTING);
         leaf(settings, get, "lh.settings.get");
         param(get, "key", LuaType.string(), "Setting key declared in pack.json");
+    }
+
+    void addStorageFunctions() {
+        NamespaceNode storage = new NamespaceNode("storage", "luahud",
+                LuaDoc.of("Persistent storage owned by the current profile or hudpack."));
+        leaf(root, storage, "lh.storage");
+        var value = LuaType.union(LuaType.bool(), LuaType.number(), LuaType.string());
+        var optionalValue = LuaType.optional(value);
+
+        FunctionNode get = new FunctionNode("get", "luahud",
+                LuaDoc.of("Read a saved value. Returns the supplied default or nil when the key is missing."),
+                optionalValue, SpecialFunction.STORAGE_GET);
+        leaf(storage, get, "lh.storage.get");
+        param(get, "key", LuaType.string(), "Storage key");
+        param(get, "default", optionalValue, "Fallback when the key is missing");
+
+        FunctionNode set = new FunctionNode("set", "luahud",
+                LuaDoc.of("Save a string, boolean, or finite number across reloads and restarts. Call when the value changes."),
+                LuaType.nil(), SpecialFunction.STORAGE_SET);
+        leaf(storage, set, "lh.storage.set");
+        param(set, "key", LuaType.string(), "Storage key");
+        param(set, "value", value, "Value to save");
+
+        FunctionNode remove = new FunctionNode("remove", "luahud",
+                LuaDoc.of("Delete a saved key. A missing key has no effect."),
+                LuaType.nil(), SpecialFunction.STORAGE_REMOVE);
+        leaf(storage, remove, "lh.storage.remove");
+        param(remove, "key", LuaType.string(), "Storage key");
     }
 
     public void freeze() {

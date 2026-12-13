@@ -107,7 +107,8 @@ public final class Engine {
         if (ConfigManager.isHudPack(name)) {
             if (!isReady()) return;
             try {
-                runtime.executePack(file, name, ConfigManager.getHudPackSettings(name));
+                runtime.executePack(file, name, ConfigManager.getHudPackSettings(name),
+                        ConfigManager.getProfileStoragePath(name));
                 LuaHUD.LOGGER.info("Hudpack loaded successfully at {}", file.toAbsolutePath());
             } catch (Exception error) {
                 ErrorManager.reportProfile(name, "load", error);
@@ -169,7 +170,7 @@ public final class Engine {
             return;
         }
         try (InputStream stream = Files.newInputStream(file)) {
-            runtime.execute(stream, "@" + file.getFileName(), profile);
+            runtime.execute(stream, "@" + file.getFileName(), profile, ConfigManager.getProfileStoragePath(profile));
             LuaHUD.LOGGER.info("Script loaded successfully at {}", file.toAbsolutePath());
         } catch (Exception error) {
             ErrorManager.reportProfile(profile, "load", error);

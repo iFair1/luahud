@@ -67,6 +67,29 @@ class ConfigManagerTest {
     }
 
     @Test
+    void oldProfilesReceiveDistinctStorageIdsThatSurviveReloadAndRename() throws Exception {
+        Files.writeString(ConfigManager.JSON_CONFIG, """
+                {"profiles":[{"name":"First"},{"name":"Second"}]}
+                """);
+        ConfigManager.load();
+        Path first = ConfigManager.getProfileStoragePath("First");
+        Path second = ConfigManager.getProfileStoragePath("Second");
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first, second);
+        assertEquals(ConfigManager.MOD_CONFIG_DIR.resolve("storage"), first.getParent());
+        assertNull(ConfigManager.getProfileStoragePath("system/notifications"));
+
+        ConfigManager.addProfile("Copy", ConfigManager.getProfiles().getFirst());
+        assertNotEquals(first, ConfigManager.getProfileStoragePath("Copy"));
+        ConfigManager.renameProfile("First", "Renamed");
+        ConfigManager.load();
+        assertNull(ConfigManager.getProfileStoragePath("First"));
+        assertEquals(first, ConfigManager.getProfileStoragePath("Renamed"));
+        assertEquals(second, ConfigManager.getProfileStoragePath("Second"));
+    }
+
+    @Test
     void defaultsUseSeparateProfileAndApiDirectoriesWithRootEditorSettings() throws Exception {
         ConfigInstaller.generateDefaults();
 

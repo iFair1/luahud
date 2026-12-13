@@ -9,6 +9,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public final class ConfigData {
     static final String PACK_PREFIX = "pack/";
@@ -55,13 +56,33 @@ public final class ConfigData {
 
     public static final class ProfileData {
         private String name;
+        private String storageId;
         private boolean active = true;
         private String keybind = "key.keyboard.unknown";
         private boolean hidden = false;
         private JsonElement settings;
 
         public ProfileData(String name) {
+            this(name, UUID.randomUUID().toString());
+        }
+
+        private ProfileData(String name, String storageId) {
             this.name = name;
+            this.storageId = storageId;
+        }
+
+        UUID getStorageId() {
+            if (storageId == null) return null;
+            try {
+                UUID id = UUID.fromString(storageId);
+                return id.toString().equals(storageId) ? id : null;
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+
+        void assignStorageId() {
+            storageId = UUID.randomUUID().toString();
         }
 
         public String getName() {
@@ -132,7 +153,7 @@ public final class ConfigData {
         }
 
         ProfileData copy() {
-            ProfileData copy = new ProfileData(this.name);
+            ProfileData copy = new ProfileData(this.name, this.storageId);
             copy.active = this.active;
             copy.keybind = this.keybind;
             copy.hidden = this.hidden;

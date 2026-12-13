@@ -22,7 +22,9 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -67,8 +69,15 @@ public class ConfigManager {
                     || !document.getAsJsonObject().has("sectionDurationClock");
             saveNormalizedConfig |= config.normalize();
             saveNormalizedConfig |= removedProfiles;
+            var storageIds = new HashSet<UUID>();
             for (ConfigData.ProfileData profile : config.profiles) {
                 saveNormalizedConfig |= profile.normalize();
+                UUID storageId = profile.getStorageId();
+                if (storageId == null || !storageIds.add(storageId)) {
+                    profile.assignStorageId();
+                    storageIds.add(profile.getStorageId());
+                    saveNormalizedConfig = true;
+                }
             }
 
         } catch (IOException e) {
@@ -236,6 +245,12 @@ public class ConfigManager {
         return findProfile(name) != null;
     }
 
+    public static synchronized Path getProfileStoragePath(String name) {
+        ConfigData.ProfileData profile = findProfile(name);
+        UUID id = profile == null ? null : profile.getStorageId();
+        return id == null ? null : MOD_CONFIG_DIR.resolve("storage").resolve(id + ".json");
+    }
+
     public static synchronized void addProfile(String name, ConfigData.ProfileData profile) {
         if (!validateProfileName(name)) return;
         while (ConfigManager.hasProfile(name)) {
@@ -243,6 +258,7 @@ public class ConfigManager {
         }
         ConfigData candidate = copyConfig();
         ConfigData.ProfileData added = profile.copy();
+        added.assignStorageId();
         added.setName(name);
         added.normalize();
         candidate.profiles.add(added);
