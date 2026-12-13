@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
@@ -18,13 +19,14 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.UUID;
 
 public class SessionModule {
     private SessionModule() {}
 
     public static void register(LuaApiRegistrar api, MinecraftClient client, CoreModels models,
-                                LuaType<TextureImage> image) {
+                                LuaType<TextureImage> image, LuaType<AbstractClientPlayerEntity> player) {
         var icon = new SessionIcon(client);
         if (client != null) {
             ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> minecraft.execute(icon::clear));
@@ -36,8 +38,11 @@ public class SessionModule {
                 .value("icon", LuaType.optional(image),
                         LuaDoc.of("Current world's thumbnail or server's icon, or nil when unavailable"), icon::get)
                 .value("mods", LuaType.list(models.mod().type()), LuaDoc.of("Mods loaded by Fabric Loader on the client"),
-                        () -> FabricLoader.getInstance().getAllMods().stream().map(ModContainer::getMetadata).toList()));
-
+                        () -> FabricLoader.getInstance().getAllMods().stream().map(ModContainer::getMetadata).toList())
+                .function("getPlayers", LuaType.list(player),
+                        "Players loaded in the client world, including the local player when loaded. Returns an empty list without a world.")
+                .call(arguments -> client == null || client.world == null
+                        ? List.of() : List.copyOf(client.world.getPlayers())));
     }
 
     private static final class SessionIcon {

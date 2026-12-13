@@ -38,9 +38,9 @@ public final class CoreApi {
         WeatherModule.register(api, client);
         SoundModule.register(api, client);
         PositionModule.register(api, client, models);
-        PlayerModule.register(api, client, models, death);
+        var player = PlayerModule.register(api, client, models, death);
         SlotsModule.register(api, client, models);
-        SessionModule.register(api, client, models, image);
+        SessionModule.register(api, client, models, image, player);
         FunctionsModule.register(api, client, models);
         StatsModule.register(api, client);
         ChatModule.register(api, client);

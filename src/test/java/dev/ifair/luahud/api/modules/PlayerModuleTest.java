@@ -99,8 +99,9 @@ class PlayerModuleTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
-        RenderModule.register(api, models);
+        var player = PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
+        var image = RenderModule.register(api, models);
+        SessionModule.register(api, client, models, image, player);
         var crystal = new EndCrystalEntity(EntityType.END_CRYSTAL, null);
         api.root().value("crystal", models.entity().type(), LuaDoc.NONE, () -> crystal);
         api.root().value("target", models.entity().type(), LuaDoc.NONE, () -> remote);
@@ -108,7 +109,7 @@ class PlayerModuleTest {
 
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        runtime.execute("assert(#lh.getPlayers() == 0)", "without-world");
+        runtime.execute("assert(#lh.session.getPlayers() == 0)", "without-world");
 
         client.world = allocate(ClientWorld.class);
         var players = ClientWorld.class.getDeclaredField("players");
@@ -116,7 +117,7 @@ class PlayerModuleTest {
         players.set(client.world, List.of(client.player, remote));
         runtime.execute("""
                 me = lh.player
-                local players = lh.getPlayers()
+                local players = lh.session.getPlayers()
                 local other = players[2]
                 assert(#players == 2 and other.x == 3)
                 assert(me:distanceTo(other) == 5 and other:distanceTo(me) == 5)
@@ -143,7 +144,7 @@ class PlayerModuleTest {
         assertTrue(stub.contains("---@class Player: Entity\n"));
         assertTrue(stub.contains("---@class LocalPlayer: Player\n"));
         assertTrue(stub.contains("---@field player LocalPlayer"));
-        assertTrue(stub.contains("---@return Player[]\nfunction lh.getPlayers()"));
+        assertTrue(stub.contains("---@return Player[]\nfunction lh.session.getPlayers()"));
     }
 
     private static <T> T allocate(Class<T> type) throws Exception {

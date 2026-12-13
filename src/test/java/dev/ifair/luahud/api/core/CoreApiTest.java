@@ -133,6 +133,13 @@ class CoreApiTest {
     }
 
     @Test
+    void sessionGetPlayersReplacesTheRootFunction() throws Exception {
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("assert(lh.getPlayers == nil and #lh.session.getPlayers() == 0)", "session-get-players");
+    }
+
+    @Test
     void sessionModsExposeLoadedClientModMetadata() throws Exception {
         var expected = FabricLoader.getInstance().getModContainer("luahud").orElseThrow().getMetadata();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);

@@ -12,21 +12,21 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.HungerManager;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 public final class PlayerModule {
     private PlayerModule() {}
 
-    public static void register(LuaApiRegistrar api, MinecraftClient client, CoreModels models,
-                                ModelBuilder<DeathEvent> death) {
-        register(api, client, models, death, () -> client.getNetworkHandler() == null ? null
+    public static LuaType<AbstractClientPlayerEntity> register(LuaApiRegistrar api, MinecraftClient client,
+                                                              CoreModels models, ModelBuilder<DeathEvent> death) {
+        return register(api, client, models, death, () -> client.getNetworkHandler() == null ? null
                 : ((DeathState) client.getNetworkHandler()).luahud$getLastDeath());
     }
 
-    static void register(LuaApiRegistrar api, MinecraftClient client, CoreModels models,
-                         ModelBuilder<DeathEvent> death, Supplier<DeathEvent> lastDeath) {
+    static LuaType<AbstractClientPlayerEntity> register(LuaApiRegistrar api, MinecraftClient client,
+                                                        CoreModels models, ModelBuilder<DeathEvent> death,
+                                                        Supplier<DeathEvent> lastDeath) {
         var player = api.model("Player", AbstractClientPlayerEntity.class);
         models.entity().method("asPlayer", LuaType.optional(player.type()),
                         "This entity as a Player, or nil if it is not a client-side player")
@@ -58,9 +58,7 @@ public final class PlayerModule {
 
         api.root().value("player", local.type(), LuaDoc.of("The current local player. Fields follow the client player across respawns."),
                 () -> client.player);
-        api.root().function("getPlayers", LuaType.list(player.type()),
-                        "Players loaded in the client world, including the local player when loaded. Returns an empty list without a world.")
-                .call(arguments -> client.world == null ? List.of() : List.copyOf(client.world.getPlayers()));
+        return player.type();
     }
 
     private static String gameMode(MinecraftClient client, AbstractClientPlayerEntity player) {
