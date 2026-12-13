@@ -25,7 +25,7 @@ public final class EntityModule {
     private EntityModule() {}
 
     public static void register(LuaApiRegistrar api, MinecraftClient client, CoreModels models) {
-        var types = LuaType.list(RegistryIds.ENTITY_TYPE);
+        var types = LuaType.union(RegistryIds.ENTITY_TYPE, LuaType.list(RegistryIds.ENTITY_TYPE));
         var distance = LuaType.inputTable("EntityDistanceRange", fields -> fields
                 .optional("min", LuaType.number(), "Inclusive minimum distance in blocks")
                 .optional("max", LuaType.number(), "Inclusive maximum distance in blocks"));
@@ -39,8 +39,8 @@ public final class EntityModule {
         var sort = LuaType.union(LuaType.literal("arbitrary"), LuaType.literal("nearest"),
                 LuaType.literal("furthest"), LuaType.literal("random"));
         var query = LuaType.inputTable("EntityQuery", fields -> fields
-                .optional("type", types, "Match any of these types. An empty list matches none. Omit to allow all types")
-                .optional("excludeType", types, "Exclude these types even if they also appear in type")
+                .optional("type", types, "Match an entity type or any type in a list. An empty list matches none. Omit to allow all types")
+                .optional("excludeType", types, "Exclude an entity type or all types in a list, even if they also appear in type")
                 .optional("distance", distance, "Three-dimensional distance range. Omit either bound to leave it open")
                 .optional("health", LuaType.union(LuaType.number(), health),
                         "Exact integer health or an inclusive range, using Entity.health (0 for non-living entities)")
@@ -100,7 +100,9 @@ public final class EntityModule {
         }
 
         private static Set<EntityType<?>> readTypes(LuaTableValue options, String field) {
-            if (!(options.get(field) instanceof List<?> ids) || ids.isEmpty()) return Set.of();
+            Object value = options.get(field);
+            List<?> ids = value instanceof String id ? List.of(id) : (List<?>) value;
+            if (ids == null || ids.isEmpty()) return Set.of();
             Set<EntityType<?>> result = new HashSet<>();
             for (Object id : ids) {
                 result.add(ModelRegistryValues.registryValue(Registries.ENTITY_TYPE, (String) id, "entity type"));
