@@ -153,6 +153,9 @@ public final class DocumentationGenerator {
                     return;
                 }
                 item.addProperty("kind", "input");
+                if (named.inputTableParent() != null) {
+                    item.add("extends", reference(context.namedTypes.get(named.inputTableParent())));
+                }
                 named.inputFields().values().stream().sorted(Comparator.comparing(LuaType.InputField::name)).forEach(field ->
                         fields.add(field(field.name(), field.doc().description(), type(field.type()), field.optional())));
             }

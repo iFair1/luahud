@@ -72,8 +72,14 @@ public final class StubGenerator {
                         .forEach(field -> field(out, field.name(), context.inputFieldType(field.type(), input.model().providerId()),
                                 field.doc().description(), field.inputMode() != ModelBuilder.InputMode.REQUIRED));
             } else if (definition instanceof LuaType<?> input) {
+                var parent = input.inputTableParent();
+                if (parent != null) out.append(": ").append(context.namedTypes.get(parent));
                 out.append('\n');
-                input.inputFields().values().stream().sorted(Comparator.comparing(LuaType.InputField::name)).forEach(field -> field(out, field.name(), context.type(field.type(), context.owners.get(input)), field.doc().description(), field.optional()));
+                input.inputFields().values().stream()
+                        .filter(field -> parent == null || !parent.inputFields().containsKey(field.name()))
+                        .sorted(Comparator.comparing(LuaType.InputField::name))
+                        .forEach(field -> field(out, field.name(), context.type(field.type(), context.owners.get(input)),
+                                field.doc().description(), field.optional()));
             }
             out.append('\n');
         });

@@ -104,11 +104,15 @@ class RenderModuleTest {
         assertTrue(stub.contains("---@field maxDamage integer Maximum durability"));
         assertFalse(stub.contains("---@field breakable "));
         assertTrue(stub.contains("---@field enchantable boolean"));
-        assertTrue(stub.contains("---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
-        assertEquals(5, count(stub, "---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
-        String entityOptions = stub.substring(stub.indexOf("---@class EntityOptions"));
-        entityOptions = entityOptions.substring(0, entityOptions.indexOf("\n\n"));
-        assertTrue(entityOptions.contains("---@field newLine? boolean Advance to the next line after drawing; defaults to false"));
+        assertTrue(stub.contains("---@class IconOptions: DrawOptions\n"
+                + "---@field newLine? boolean Advance to the next line after drawing; defaults to false\n"));
+        assertTrue(stub.contains("---@class EntityOptions: IconOptions\n"));
+        assertTrue(stub.contains("---@class BlockOptions: IconOptions\n"));
+        assertTrue(stub.contains("---@class StackOptions: IconOptions\n"));
+        assertTrue(stub.contains("---@class TextureOptions: IconOptions\n"));
+        assertTrue(stub.contains("---@class TextOptions: DrawOptions\n"));
+        assertTrue(stub.contains("---@class SectionOptions: SectionPlacementOptions\n"));
+        assertTrue(stub.contains("---@class CanvasOptions: SectionPlacementOptions\n"));
     }
 
     @Test void entityDrawValidatesTypeIdsAndStillAcceptsUuidStrings() throws Exception {
@@ -169,10 +173,6 @@ class RenderModuleTest {
         assertFalse(RenderModule.newLine(null));
         assertFalse(RenderModule.newLine(new LuaTableValue(Map.of())));
         assertTrue(RenderModule.newLine(new LuaTableValue(Map.of("newLine", true))));
-    }
-
-    private static int count(String value, String part) {
-        return (value.length() - value.replace(part, "").length()) / part.length();
     }
 
     @Test void texturePathsMustBeValidAndReferToAnExistingResource() {

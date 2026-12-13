@@ -154,6 +154,28 @@ class DocumentationGeneratorTest {
         assertReferencesResolve(document, types);
     }
 
+    @Test void exportsInputTableParentsAndKeepsInheritedFieldsInJson() {
+        var registry = new ApiRegistry(ignored -> {});
+        var base = LuaType.inputTable("BaseOptions", fields -> fields.field("name", LuaType.string(), "Name"));
+        var options = LuaType.inputTable("Options", base, fields -> fields.optional("enabled", LuaType.bool(), "Enabled"));
+        var function = registry.registrar("luahud").root().function("use", LuaType.nil(), "");
+        function.parameter("options", options, "");
+        function.call(args -> null);
+        registry.freeze();
+
+        var document = JsonParser.parseString(DocumentationGenerator.generate(registry)).getAsJsonObject();
+        var types = document.getAsJsonArray("types");
+        var child = definition(types, "Options");
+        assertJson("{kind:'reference',id:'BaseOptions'}", child.getAsJsonObject("extends"));
+        assertEquals(fieldNamed(definition(types, "BaseOptions"), "name"), fieldNamed(child, "name"));
+        assertTrue(fieldNamed(child, "enabled").get("optional").getAsBoolean());
+        assertReferencesResolve(document, types);
+
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@class BaseOptions\n---@field name string Name\n\n"));
+        assertTrue(stub.contains("---@class Options: BaseOptions\n---@field enabled? boolean Enabled\n\n"));
+    }
+
     @Test void exportsAliasDescriptionsAndEventPayloadsWithoutRegistrySnapshots() {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");

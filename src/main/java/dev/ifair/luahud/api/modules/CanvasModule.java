@@ -35,20 +35,19 @@ final class CanvasModule {
     }
 
     static void register(LuaApiRegistrar api) {
-        LuaType<LuaTableValue> rect = LuaType.inputTable("RectOptions", fields -> fields
-                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
+        var shapeOptions = LuaType.inputTable("CanvasShapeOptions", fields -> fields
+                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1"));
+        LuaType<LuaTableValue> rect = LuaType.inputTable("RectOptions", shapeOptions, fields -> fields
                 .optional("color", COLOR, "Fill color; defaults to white")
                 .optional("radius", LuaType.number(), "Corner radius; defaults to zero")
                 .optional("borderColor", COLOR, "Border color; defaults to white")
                 .optional("borderWidth", LuaType.number(), "Inset border width; defaults to zero"));
-        LuaType<LuaTableValue> gradient = LuaType.inputTable("GradientOptions", fields -> fields
-                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
+        LuaType<LuaTableValue> gradient = LuaType.inputTable("GradientOptions", shapeOptions, fields -> fields
                 .field("fromColor", COLOR, "Top or left color")
                 .field("toColor", COLOR, "Bottom or right color")
                 .optional("direction", LuaType.union(LuaType.literal("horizontal"), LuaType.literal("vertical")),
                         "Gradient direction; defaults to vertical"));
-        LuaType<LuaTableValue> stroke = LuaType.inputTable("StrokeOptions", fields -> fields
-                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1")
+        LuaType<LuaTableValue> stroke = LuaType.inputTable("StrokeOptions", shapeOptions, fields -> fields
                 .optional("color", COLOR, "Color; defaults to white")
                 .optional("thickness", LuaType.number(), "Stroke width; circle defaults to filled, line and arc to 1"));
         registerShape(api, "drawRect", List.of("x", "y", "width", "height"), rect, false,

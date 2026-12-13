@@ -71,6 +71,7 @@ final class ApiTypeContext {
             owners.put(type, provider);
             add(type, provider, type.displayName());
             if (!collected.add(type)) return;
+            collect(type.inputTableParent(), provider);
             type.inputFields().values().forEach(field -> collect(field.type(), provider));
         }
         if (type.keyType() != null) collect(type.keyType(), provider);

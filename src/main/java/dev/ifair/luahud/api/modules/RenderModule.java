@@ -100,23 +100,34 @@ public final class RenderModule {
     }
 
     static LuaType<TextureImage> register(LuaApiRegistrar api, CoreModels models, Supplier<ResourceFactory> resources) {
-        LuaType<LuaTableValue> sectionOptions = optionsType("SectionOptions", true, true, false, false);
-        LuaType<LuaTableValue> textOptions = optionsType("TextOptions", false, true, false, false);
-        LuaType<LuaTableValue> iconOptions = optionsType("IconOptions", false, false, false, false);
-        LuaType<LuaTableValue> textureOptions = textureOptions();
-        LuaType<LuaTableValue> stackOptions = optionsType("StackOptions", false, false, true, false);
-        LuaType<LuaTableValue> blockOptions = LuaType.inputTable("BlockOptions", fields -> {
-            optionsType("BlockBase", false, false, false, false).inputFields().values()
-                    .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
-            fields.optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
-                    .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
-                    .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
-                    .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
-                    .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false");
-        });
-        LuaType<LuaTableValue> entityOptions = optionsType("EntityOptions", false, false, false, true);
+        var placementOptions = sectionPlacementOptions();
+        var sectionOptions = sectionOptions(placementOptions);
+        var drawOptions = drawOptions();
+        var textOptions = LuaType.inputTable("TextOptions", drawOptions, fields -> fields
+                .optional("color", COLOR, "Text color; defaults to the current section or canvas setting")
+                .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting"));
+        var iconOptions = LuaType.inputTable("IconOptions", drawOptions, fields -> fields
+                .optional("newLine", LuaType.bool(), "Advance to the next line after drawing; defaults to false"));
+        var textureOptions = textureOptions(iconOptions);
+        var stackOptions = LuaType.inputTable("StackOptions", iconOptions, fields -> fields
+                .optional("showDurabilityBar", LuaType.bool(), "Show durability bar")
+                .optional("showCount", LuaType.bool(), "Show stack count")
+                .optional("showGlint", LuaType.bool(), "Show enchantment glint")
+                .optional("drawAir", LuaType.bool(), "Reserve one item width for an empty stack"));
+        var blockOptions = LuaType.inputTable("BlockOptions", iconOptions, fields -> fields
+                .optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
+                .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
+                .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
+                .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
+                .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false"));
+        var entityOptions = LuaType.inputTable("EntityOptions", iconOptions, fields -> fields
+                .optional("yaw", LuaType.number(), "Horizontal viewing angle offset in degrees")
+                .optional("pitch", LuaType.number(), "Vertical viewing angle offset in degrees")
+                .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true")
+                .optional("useEntityRotation", LuaType.bool(),
+                        "Use the entity's current rotation as the base for yaw and pitch offsets"));
 
-        registerCanvas(api);
+        registerCanvas(api, placementOptions);
         CanvasModule.register(api);
 
         FunctionBuilder<Void> section = api.root().function(
@@ -201,7 +212,7 @@ public final class RenderModule {
         CanvasModule.clearImageSizes();
     }
 
-    private static LuaType<LuaTableValue> textureOptions() {
+    private static LuaType<LuaTableValue> textureOptions(LuaType<LuaTableValue> iconOptions) {
         var region = LuaType.inputTable("TextureRegion", fields -> fields
                 .field("x", LuaType.integer(), "Source X in pixels")
                 .field("y", LuaType.integer(), "Source Y in pixels")
@@ -212,31 +223,21 @@ public final class RenderModule {
                 .field("right", LuaType.integer(), "Right source border in pixels")
                 .field("top", LuaType.integer(), "Top source border in pixels")
                 .field("bottom", LuaType.integer(), "Bottom source border in pixels"));
-        return LuaType.inputTable("TextureOptions", fields -> {
-            optionsType("TextureBase", false, false, false, false).inputFields().values()
-                    .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
-            fields.optional("blend", LuaType.union(LuaType.literal("normal"), LuaType.literal("invert")),
-                    "Texture blending mode; invert uses Minecraft crosshair blending (default: normal)")
-                    .optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
-                    .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
-                    .optional("region", region, "Canvas-only source rectangle relative to the supplied image")
-                    .optional("nineSlice", slice, "Canvas-only nine-slice borders; incompatible with region");
-        });
+        return LuaType.inputTable("TextureOptions", iconOptions, fields -> fields
+                .optional("blend", LuaType.union(LuaType.literal("normal"), LuaType.literal("invert")),
+                        "Texture blending mode; invert uses Minecraft crosshair blending (default: normal)")
+                .optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
+                .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
+                .optional("region", region, "Canvas-only source rectangle relative to the supplied image")
+                .optional("nineSlice", slice, "Canvas-only nine-slice borders; incompatible with region"));
     }
 
-    private static void registerCanvas(LuaApiRegistrar api) {
-        var options = LuaType.inputTable("CanvasOptions", fields -> {
-            fields.field("width", LuaType.number(), "Positive local width")
-                    .field("height", LuaType.number(), "Positive local height")
-                    .optional("inline", LuaType.bool(), "Insert into the current section; defaults to false")
-                    .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true");
-            var sectionFields = optionsType("CanvasSectionBase", true, true, false, false).inputFields();
-            for (String key : java.util.List.of("anchor", "offsetX", "offsetY", "scale", "opacity", "id", "duration", "visible",
-                    "textColor", "textShadow")) {
-                var field = sectionFields.get(key);
-                fields.field(field.name(), field.type(), field.doc(), field.optional());
-            }
-        });
+    private static void registerCanvas(LuaApiRegistrar api, LuaType<LuaTableValue> placementOptions) {
+        var options = LuaType.inputTable("CanvasOptions", placementOptions, fields -> fields
+                .field("width", LuaType.number(), "Positive local width")
+                .field("height", LuaType.number(), "Positive local height")
+                .optional("inline", LuaType.bool(), "Insert into the current section; defaults to false")
+                .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true"));
         var canvas = api.root().function("canvas", LuaType.nil(),
                 "Select a fixed-size 2D canvas. A new canvas closes the previous one; nesting is not supported.");
         var opts = canvas.parameter("options", options, "Canvas placement and dimensions");
@@ -306,91 +307,75 @@ public final class RenderModule {
         });
     }
 
-    private static LuaType<LuaTableValue> optionsType(
-            String name,
-            boolean section,
-            boolean text,
-            boolean stack,
-            boolean entity
-    ) {
-        return LuaType.inputTable(name, fields -> {
-            fields.optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
-                    .optional("backgroundColor", COLOR, "Background color")
-                    .optional("offsetX", section ? LuaType.integer() : LuaType.number(), section
-                            ? "Horizontal inset from the left or right edge, or signed shift from the horizontal center"
-                            : "Horizontal offset from the canvas origin or row position; defaults to 0")
-                    .optional("offsetY", section ? LuaType.integer() : LuaType.number(), section
-                            ? "Vertical inset from the top or bottom edge, or signed shift from the vertical center; defaults to 0"
-                            : "Vertical offset from the canvas origin or row position; defaults to 0")
-                    .optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees after layout; defaults to 0")
-                    .optional("originX", LuaType.number(), section
-                            ? "Rotation pivot X in unscaled pixels from the section's top-left; defaults to 0"
-                            : "Rotation pivot X in unscaled pixels from the element's top-left; defaults to 0")
-                    .optional("originY", LuaType.number(), section
-                            ? "Rotation pivot Y in unscaled pixels from the section's top-left; defaults to 0"
-                            : "Rotation pivot Y in unscaled pixels from the element's top-left; defaults to 0");
-            if (section) {
-                fields.optional("id", LuaType.string(), "Shared section ID; replaces any existing section with this ID")
-                        .optional("visible", LuaType.bool(), "Whether this section is drawn; defaults to true")
-                        .optional("duration", LuaType.number(), "Positive lifetime in seconds; omitted sections last until this callback runs again")
-                        .optional("anchor", LuaType.union(
-                                LuaType.literal("topLeft"), LuaType.literal("topCenter"), LuaType.literal("topRight"),
-                                LuaType.literal("centerLeft"), LuaType.literal("center"), LuaType.literal("centerRight"),
-                                LuaType.literal("bottomLeft"), LuaType.literal("bottomCenter"), LuaType.literal("bottomRight")),
-                                "Screen anchor")
-                        .optional("rowAlign", LuaType.union(
-                                LuaType.literal("left"), LuaType.literal("center"), LuaType.literal("right")),
-                                "Alignment of rows within the widest row; defaults from the anchor")
-                        .optional("inlineAlign", LuaType.union(
-                                LuaType.literal("top"), LuaType.literal("center"), LuaType.literal("bottom")),
-                                "Vertical alignment of elements within a row; defaults to center")
-                        .optional("inlineDirection", LuaType.union(
-                                LuaType.literal("leftToRight"), LuaType.literal("rightToLeft")),
-                                "Visual order of elements within a row; defaults to leftToRight")
-                        .optional("rowDirection", LuaType.union(
-                                LuaType.literal("topToBottom"), LuaType.literal("bottomToTop")),
-                                "Visual order of rows within the section; defaults to topToBottom")
-                        .optional("textScale", LuaType.number(),
-                                "Text scale multiplier; defaults to 1")
-                        .optional("iconScale", LuaType.number(),
-                                "Item, stack, block, entity, and texture scale multiplier; defaults to 1")
-                        .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
-                                "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
-                        .optional("rowSpacing", LuaType.integer(),
-                                "Unscaled background spacing around each row, favoring the top edge; defaults to 2")
-                        .optional("rowGap", LuaType.integer(),
-                                "Unscaled transparent gap between rows; defaults to 0")
-                        .optional("inlineSpacing", LuaType.integer(),
-                                "Unscaled background spacing between visible elements; defaults to 0")
-                        .optional("inlineGap", LuaType.integer(),
-                                "Unscaled transparent gap between visible elements; defaults to 0");
-            }
-            if (section) {
-                fields.optional("textColor", COLOR, "Text color")
-                        .optional("textShadow", LuaType.bool(), "Draw text shadow by default; defaults to true");
-            } else if (text) {
-                fields.optional("color", COLOR, "Text color; defaults to the current section or canvas setting")
-                        .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting");
-            }
-            fields.optional("scale", LuaType.number(),
-                    section ? "Scale applied to the entire section" : "Scale multiplied by the section scale and the applicable text or icon scale");
-            if (!section && !text) {
-                fields.optional("newLine", LuaType.bool(), "Advance to the next line after drawing; defaults to false");
-            }
-            if (stack) {
-                fields.optional("showDurabilityBar", LuaType.bool(), "Show durability bar")
-                        .optional("showCount", LuaType.bool(), "Show stack count")
-                        .optional("showGlint", LuaType.bool(), "Show enchantment glint")
-                        .optional("drawAir", LuaType.bool(), "Reserve one item width for an empty stack");
-            }
-            if (entity) {
-                fields.optional("yaw", LuaType.number(), "Horizontal viewing angle offset in degrees")
-                        .optional("pitch", LuaType.number(), "Vertical viewing angle offset in degrees")
-                        .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true")
-                        .optional("useEntityRotation", LuaType.bool(),
-                                "Use the entity's current rotation as the base for yaw and pitch offsets");
-            }
-        });
+    private static LuaType<LuaTableValue> drawOptions() {
+        return LuaType.inputTable("DrawOptions", fields -> fields
+                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
+                .optional("backgroundColor", COLOR, "Background color")
+                .optional("offsetX", LuaType.number(), "Horizontal offset from the canvas origin or row position; defaults to 0")
+                .optional("offsetY", LuaType.number(), "Vertical offset from the canvas origin or row position; defaults to 0")
+                .optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees after layout; defaults to 0")
+                .optional("originX", LuaType.number(),
+                        "Rotation pivot X in unscaled pixels from the element's top-left; defaults to 0")
+                .optional("originY", LuaType.number(),
+                        "Rotation pivot Y in unscaled pixels from the element's top-left; defaults to 0")
+                .optional("scale", LuaType.number(),
+                        "Scale multiplied by the section scale and the applicable text or icon scale"));
+    }
+
+    private static LuaType<LuaTableValue> sectionPlacementOptions() {
+        return LuaType.inputTable("SectionPlacementOptions", fields -> fields
+                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
+                .optional("offsetX", LuaType.integer(),
+                        "Horizontal inset from the left or right edge, or signed shift from the horizontal center")
+                .optional("offsetY", LuaType.integer(),
+                        "Vertical inset from the top or bottom edge, or signed shift from the vertical center")
+                .optional("id", LuaType.string(), "Shared section ID; replaces any existing section with this ID")
+                .optional("visible", LuaType.bool(), "Whether this section is drawn; defaults to true")
+                .optional("duration", LuaType.number(), "Positive lifetime in seconds; omitted sections last until this callback runs again")
+                .optional("anchor", LuaType.union(
+                        LuaType.literal("topLeft"), LuaType.literal("topCenter"), LuaType.literal("topRight"),
+                        LuaType.literal("centerLeft"), LuaType.literal("center"), LuaType.literal("centerRight"),
+                        LuaType.literal("bottomLeft"), LuaType.literal("bottomCenter"), LuaType.literal("bottomRight")),
+                        "Screen anchor")
+                .optional("textColor", COLOR, "Text color")
+                .optional("textShadow", LuaType.bool(), "Draw text shadow by default; defaults to true")
+                .optional("scale", LuaType.number(), "Scale applied to the entire section"));
+    }
+
+    private static LuaType<LuaTableValue> sectionOptions(LuaType<LuaTableValue> placementOptions) {
+        return LuaType.inputTable("SectionOptions", placementOptions, fields -> fields
+                .optional("backgroundColor", COLOR, "Background color")
+                .optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees after layout; defaults to 0")
+                .optional("originX", LuaType.number(),
+                        "Rotation pivot X in unscaled pixels from the section's top-left; defaults to 0")
+                .optional("originY", LuaType.number(),
+                        "Rotation pivot Y in unscaled pixels from the section's top-left; defaults to 0")
+                .optional("rowAlign", LuaType.union(
+                        LuaType.literal("left"), LuaType.literal("center"), LuaType.literal("right")),
+                        "Alignment of rows within the widest row; defaults from the anchor")
+                .optional("inlineAlign", LuaType.union(
+                        LuaType.literal("top"), LuaType.literal("center"), LuaType.literal("bottom")),
+                        "Vertical alignment of elements within a row; defaults to center")
+                .optional("inlineDirection", LuaType.union(
+                        LuaType.literal("leftToRight"), LuaType.literal("rightToLeft")),
+                        "Visual order of elements within a row; defaults to leftToRight")
+                .optional("rowDirection", LuaType.union(
+                        LuaType.literal("topToBottom"), LuaType.literal("bottomToTop")),
+                        "Visual order of rows within the section; defaults to topToBottom")
+                .optional("textScale", LuaType.number(),
+                        "Text scale multiplier; defaults to 1")
+                .optional("iconScale", LuaType.number(),
+                        "Item, stack, block, entity, and texture scale multiplier; defaults to 1")
+                .optional("rowHeight", LuaType.union(LuaType.integer(), LuaType.literal("auto")),
+                        "Fixed unscaled row height, or auto to fit the tallest element; defaults to auto")
+                .optional("rowSpacing", LuaType.integer(),
+                        "Unscaled background spacing around each row, favoring the top edge; defaults to 2")
+                .optional("rowGap", LuaType.integer(),
+                        "Unscaled transparent gap between rows; defaults to 0")
+                .optional("inlineSpacing", LuaType.integer(),
+                        "Unscaled background spacing between visible elements; defaults to 0")
+                .optional("inlineGap", LuaType.integer(),
+                        "Unscaled transparent gap between visible elements; defaults to 0"));
     }
 
     private static void applySection(LuaTableValue options) {

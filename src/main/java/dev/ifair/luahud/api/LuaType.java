@@ -16,6 +16,15 @@ public final class LuaType<T> {
 
     public record InputField(String name, LuaType<?> type, LuaDoc doc, boolean optional) {}
 
+    private static final class InputTable {
+        private final LuaType<LuaTableValue> parent;
+        private Map<String, InputField> fields;
+
+        private InputTable(LuaType<LuaTableValue> parent) {
+            this.parent = parent;
+        }
+    }
+
     public static final class InputTableBuilder {
         private final Map<String, InputField> fields = new LinkedHashMap<>();
 
@@ -45,27 +54,27 @@ public final class LuaType<T> {
     private final LuaType<?> elementType;
     private final LuaType<String> keyType;
     private final ModelBuilder<?> model;
-    private final Map<String, InputField> inputFields;
+    private final InputTable inputTable;
 
     private LuaType(Kind kind, String displayName, List<LuaType<?>> alternatives, LuaType<?> elementType,
-                    ModelBuilder<?> model, Map<String, InputField> inputFields) {
-        this(kind, displayName, alternatives, elementType, model, inputFields, null);
+                    ModelBuilder<?> model, InputTable inputTable) {
+        this(kind, displayName, alternatives, elementType, model, inputTable, null);
     }
 
     private LuaType(Kind kind, String displayName, List<LuaType<?>> alternatives, LuaType<?> elementType,
-                    ModelBuilder<?> model, Map<String, InputField> inputFields,
+                    ModelBuilder<?> model, InputTable inputTable,
                     Supplier<? extends Collection<String>> stringValues) {
-        this(kind, displayName, alternatives, elementType, model, inputFields, stringValues, null);
+        this(kind, displayName, alternatives, elementType, model, inputTable, stringValues, null);
     }
 
     private LuaType(Kind kind, String displayName, List<LuaType<?>> alternatives, LuaType<?> elementType,
-                    ModelBuilder<?> model, Map<String, InputField> inputFields,
+                    ModelBuilder<?> model, InputTable inputTable,
                     Supplier<? extends Collection<String>> stringValues, LuaType<String> keyType) {
-        this(kind, displayName, alternatives, elementType, model, inputFields, stringValues, keyType, LuaDoc.NONE);
+        this(kind, displayName, alternatives, elementType, model, inputTable, stringValues, keyType, LuaDoc.NONE);
     }
 
     private LuaType(Kind kind, String displayName, List<LuaType<?>> alternatives, LuaType<?> elementType,
-                    ModelBuilder<?> model, Map<String, InputField> inputFields,
+                    ModelBuilder<?> model, InputTable inputTable,
                     Supplier<? extends Collection<String>> stringValues, LuaType<String> keyType, LuaDoc doc) {
         this.doc = Objects.requireNonNull(doc);
         this.keyType = keyType;
@@ -75,7 +84,7 @@ public final class LuaType<T> {
         this.alternatives = alternatives == null ? List.of() : List.copyOf(alternatives);
         this.elementType = elementType;
         this.model = model;
-        this.inputFields = inputFields == null ? Map.of() : Collections.unmodifiableMap(inputFields);
+        this.inputTable = inputTable;
     }
 
     public static LuaType<Void> nil() { return simple(Kind.NIL, "nil"); }
@@ -167,19 +176,33 @@ public final class LuaType<T> {
 
     /** Defines a strict options table which rejects undeclared keys. */
     public static LuaType<LuaTableValue> inputTable(String name, Consumer<InputTableBuilder> definition) {
-        InputTableBuilder builder = new InputTableBuilder();
-        definition.accept(builder);
-        return new LuaType<>(Kind.INPUT_TABLE, Objects.requireNonNull(name), null, null, null, new LinkedHashMap<>(builder.fields));
+        return inputTable(name, (fields, self) -> definition.accept(fields));
+    }
+
+    /** Extends a strict options table with additional fields. Inherited fields cannot be redefined. */
+    public static LuaType<LuaTableValue> inputTable(String name, LuaType<LuaTableValue> parent,
+            Consumer<InputTableBuilder> definition) {
+        Objects.requireNonNull(parent);
+        if (parent.inputTable == null || parent.inputTable.fields == null) {
+            throw new IllegalArgumentException("Parent must be a defined input table");
+        }
+        return defineInputTable(name, parent, (fields, self) -> definition.accept(fields));
     }
 
     /** Defines a strict recursive table; self can be used in nested fields and lists. */
     public static LuaType<LuaTableValue> inputTable(String name,
             BiConsumer<InputTableBuilder, LuaType<LuaTableValue>> definition) {
-        Map<String, InputField> fields = new LinkedHashMap<>();
-        LuaType<LuaTableValue> self = new LuaType<>(Kind.INPUT_TABLE, Objects.requireNonNull(name), null, null, null, fields);
+        return defineInputTable(name, null, definition);
+    }
+
+    private static LuaType<LuaTableValue> defineInputTable(String name, LuaType<LuaTableValue> parent,
+            BiConsumer<InputTableBuilder, LuaType<LuaTableValue>> definition) {
+        InputTable table = new InputTable(parent);
+        LuaType<LuaTableValue> self = new LuaType<>(Kind.INPUT_TABLE, Objects.requireNonNull(name), null, null, null, table);
         InputTableBuilder builder = new InputTableBuilder();
+        if (parent != null) builder.fields.putAll(parent.inputFields());
         definition.accept(builder, self);
-        fields.putAll(builder.fields);
+        table.fields = Collections.unmodifiableMap(new LinkedHashMap<>(builder.fields));
         return self;
     }
 
@@ -197,7 +220,10 @@ public final class LuaType<T> {
     public LuaType<String> keyType() { return keyType; }
     public LuaType<?> elementType() { return elementType; }
     public ModelBuilder<?> model() { return model; }
-    public Map<String, InputField> inputFields() { return inputFields; }
+    public LuaType<LuaTableValue> inputTableParent() { return inputTable == null ? null : inputTable.parent; }
+    public Map<String, InputField> inputFields() {
+        return inputTable == null || inputTable.fields == null ? Map.of() : inputTable.fields;
+    }
 
     public String luaName() {
         return switch (kind) {

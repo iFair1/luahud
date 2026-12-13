@@ -122,6 +122,36 @@ class CobaltRuntimeTest {
         assertTrue(provider.getMessage().contains("lh.boom"));
     }
 
+    @Test void inputTablesValidateInheritedFieldsAcrossMultipleLevels() throws Exception {
+        var base = LuaType.inputTable("BaseOptions", fields -> fields.field("name", LuaType.string(), ""));
+        var middle = LuaType.inputTable("MiddleOptions", base, fields -> fields.optional("count", LuaType.integer(), ""));
+        var options = LuaType.inputTable("Options", middle, fields -> fields.field("enabled", LuaType.bool(), ""));
+        assertThrows(IllegalArgumentException.class, () ->
+                LuaType.inputTable("DuplicateOptions", middle, fields -> fields.optional("name", LuaType.bool(), "")));
+
+        var registry = new ApiRegistry(ignored -> {});
+        var echo = registry.registrar("fixture").root().function("echo", options, "");
+        var input = echo.parameter("options", options, "");
+        echo.call(args -> args.get(input));
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        runtime.execute("""
+                local result = lh.echo({name='test', count=2, enabled=true})
+                assert(result.name == 'test' and result.count == 2 and result.enabled)
+                assert(lh.echo({name='test', enabled=false}).count == nil)
+                """, "inherited-fields");
+        var missing = assertThrows(LuaError.class,
+                () -> runtime.execute("lh.echo({enabled=true})", "missing-inherited-field"));
+        assertTrue(missing.getMessage().contains("missing field 'name'"));
+        assertThrows(LuaError.class,
+                () -> runtime.execute("lh.echo({name='test', count='two', enabled=true})", "invalid-inherited-field"));
+        var unknown = assertThrows(LuaError.class,
+                () -> runtime.execute("lh.echo({name='test', enabled=true, extra=1})", "unknown-field"));
+        assertTrue(unknown.getMessage().contains("unknown field 'extra' in Options"));
+    }
+
     @Test void unionKeepsNumericValuesNumericWhenStringIsListedFirst() throws Exception {
         AtomicReference<Object> captured = new AtomicReference<>();
         ApiRegistry registry = new ApiRegistry(ignored -> {});
