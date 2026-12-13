@@ -136,7 +136,7 @@ class CoreApiTest {
     void sessionGetPlayersReplacesTheRootFunction() throws Exception {
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
-        runtime.execute("assert(lh.getPlayers == nil and #lh.session.getPlayers() == 0)", "session-get-players");
+        runtime.execute("assert(lh.getPlayers == nil and #lh.session.players == 0)", "session-get-players");
     }
 
     @Test

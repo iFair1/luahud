@@ -68,18 +68,15 @@ public class SessionModule {
                             })
                     .value("mods", LuaType.list(models.mod().type()), LuaDoc.of("Mods loaded by Fabric Loader on the client"),
                             () -> FabricLoader.getInstance().getAllMods().stream().map(ModContainer::getMetadata).toList());
-            session.function("getPlayers", LuaType.list(tabPlayer.type()),
-                            "Players listed in the connection's tab list, including players outside the loaded world area. Returns an empty list without a connection.")
-                    .call(arguments -> {
+            session.value("players", LuaType.list(tabPlayer.type()), LuaDoc.of(
+                            "Players listed in the connection's tab list, including players outside the loaded world area. Returns an empty list without a connection."), () -> {
                         var handler = client == null ? null : client.getNetworkHandler();
                         return handler == null ? List.of() : List.copyOf(handler.getListedPlayerListEntries());
                     });
-            session.function("getWorlds", LuaType.list(world.type()),
-                            "Saved local worlds in world selection order. The list is loaded once per connection.")
-                    .call(arguments -> entries.worlds());
-            session.function("getServers", LuaType.list(server.type()),
-                            "Saved servers in multiplayer menu order. The list is loaded once per connection. Status is available only for the active server.")
-                    .call(arguments -> entries.servers());
+            session.value("worlds", LuaType.list(world.type()), LuaDoc.of(
+                            "Saved local worlds in world selection order. The list is loaded once per connection."), entries::worlds);
+            session.value("servers", LuaType.list(server.type()), LuaDoc.of(
+                            "Saved servers in multiplayer menu order. The list is loaded once per connection. Status is available only for the active server."), entries::servers);
         });
     }
 

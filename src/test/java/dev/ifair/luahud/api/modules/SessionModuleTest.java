@@ -71,18 +71,18 @@ class SessionModuleTest {
 
         String stub = StubGenerator.generate(registry);
         assertTrue(stub.contains("---@field entry (WorldEntry | ServerEntry)?"));
-        assertTrue(stub.contains("---@return WorldEntry[]\nfunction lh.session.getWorlds()"));
-        assertTrue(stub.contains("---@return ServerEntry[]\nfunction lh.session.getServers()"));
-        assertTrue(stub.contains("---@return TabPlayer[]\nfunction lh.session.getPlayers()"));
+        assertTrue(stub.contains("---@field worlds WorldEntry[]"));
+        assertTrue(stub.contains("---@field servers ServerEntry[]"));
+        assertTrue(stub.contains("---@field players TabPlayer[]"));
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
                 assert(lh.session.entry == nil)
-                assert(#lh.session.getPlayers() == 0)
-                local worlds = lh.session.getWorlds()
+                assert(#lh.session.players == 0)
+                local worlds = lh.session.worlds
                 assert(#worlds == 2 and worlds[1].name == 'Newer World' and worlds[2].name == 'Older World')
                 assert(worlds[1].kind == 'world' and worlds[1].icon == nil and worlds[1].ping == nil)
-                servers = lh.session.getServers()
+                servers = lh.session.servers
                 assert(#servers == 2 and servers[2].name == 'Second Server')
                 local first = servers[1]
                 assert(first.kind == 'server' and first.name == 'First Server' and first.address == 'first.example:25566')
@@ -125,7 +125,7 @@ class SessionModuleTest {
                 assert(current.ping == 37 and current.playerCount == 1)
                 assert(current.maxPlayers == nil and current.motd == nil)
                 assert(servers[1].ping == current.ping and servers[2].ping == nil)
-                local listed = lh.session.getPlayers()
+                local listed = lh.session.players
                 assert(#listed == 1)
                 tabPlayer = listed[1]
                 assert(tabPlayer.name == 'Tab Name' and tabPlayer.username == 'LocalPlayer')
@@ -159,7 +159,7 @@ class SessionModuleTest {
                 local current = assert(lh.session.entry)
                 assert(current.kind == 'world' and current.name == 'Active World')
                 assert(current.address == nil and current.playerCount == nil)
-                assert(#lh.session.getPlayers() == 0)
+                assert(#lh.session.players == 0)
                 """, "active-world");
     }
 
