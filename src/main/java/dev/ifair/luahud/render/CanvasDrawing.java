@@ -30,7 +30,7 @@ final class CanvasDrawing {
     }
     record Image(Identifier texture, int sourceWidth, int sourceHeight,
                  float width, float height, int sourceX, int sourceY, int regionWidth, int regionHeight,
-                 int left, int right, int top, int bottom, boolean nineSlice,
+                 int left, int right, int top, int bottom, boolean nineSlice, boolean invertBlend,
                  CanvasTransform transform) implements Command {}
 
     void add(Command command) { commands.add(command); }

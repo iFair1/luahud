@@ -146,7 +146,8 @@ final class CanvasModule {
             throw new IllegalArgumentException("Nine-slice borders must leave a nonempty source center");
         }
         RenderBuffer.addImage(texture, sourceWidth, sourceHeight, length(options, "width", sw), length(options, "height", sh),
-                x + sx, y + sy, sw, sh, left, right, top, bottom, slice != null, transform);
+                x + sx, y + sy, sw, sh, left, right, top, bottom, slice != null,
+                RenderModule.invertTextureBlend(options), transform);
     }
 
     static void clearImageSizes() { IMAGE_SIZES.clear(); }

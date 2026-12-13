@@ -35,6 +35,26 @@ class CanvasRenderingTest {
         assertEquals(1, RenderBuffer.sections().get(1).rows().getFirst().entries().getFirst().element().opacity());
     }
 
+    @Test void invertBlendingSurvivesRecordingSectionAndCanvasTextures() {
+        var id = net.minecraft.util.Identifier.of("test", "image.png");
+        RenderBuffer.opacity(0.5f);
+        RenderBuffer.addTexture(id, null, 1, 0, 0, 0, true, false);
+        var textures = RenderTestAssertions.elements(RenderBuffer.sections().getFirst().rows().getFirst());
+        var texture = (RenderElement.Texture) textures.getFirst();
+        assertTrue(texture.invertBlend());
+        assertEquals(0.5f, texture.opacity());
+
+        var layout = SectionLayout.defaults(Anchor.TOP_LEFT, 0, 0);
+        RenderBuffer.beginCanvas(layout, 20, 20, 1, true, true, false, null, null);
+        RenderBuffer.addImage(id, 2, 2, 1, 1, 0, 0, 1, 1,
+                0, 0, 0, 0, false, true, CanvasTransform.IDENTITY);
+        RenderBuffer.endCanvas();
+        var faded = (CanvasDrawing.Faded) rootCanvas(1).drawing().commands().getFirst();
+        var image = (CanvasDrawing.Image) faded.command();
+        assertEquals(0.5f, faded.opacity());
+        assertTrue(image.invertBlend());
+    }
+
     @Test void opacityRejectsValuesOutsideUnitInterval() throws Exception {
         var runtime = runtime();
         for (String value : List.of("-0.1", "1.1", "0/0", "math.huge")) {

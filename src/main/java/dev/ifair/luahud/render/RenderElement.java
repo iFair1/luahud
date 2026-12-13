@@ -104,10 +104,11 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
             float offsetX,
             float offsetY,
             float opacity,
-            TextureImage image
+            TextureImage image,
+            boolean invertBlend
     ) implements RenderElement {
         Texture(Identifier value, float scale, int backgroundColor, float offsetX, float offsetY) {
-            this(value, scale, backgroundColor, offsetX, offsetY, 1, null);
+            this(value, scale, backgroundColor, offsetX, offsetY, 1, null, false);
         }
     }
 }

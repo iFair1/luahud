@@ -85,10 +85,10 @@ public final class RenderBuffer {
 
     public static void addImage(Identifier texture, int sourceWidth, int sourceHeight, float width, float height,
                                 int sourceX, int sourceY, int regionWidth, int regionHeight,
-                                int left, int right, int top, int bottom, boolean nineSlice,
+                                int left, int right, int top, int bottom, boolean nineSlice, boolean invertBlend,
                                 CanvasTransform transform) {
         QUEUE.command(new CanvasDrawing.Image(texture, sourceWidth, sourceHeight, width, height,
-                sourceX, sourceY, regionWidth, regionHeight, left, right, top, bottom, nineSlice, transform));
+                sourceX, sourceY, regionWidth, regionHeight, left, right, top, bottom, nineSlice, invertBlend, transform));
         invalidateLayout();
     }
 
@@ -173,10 +173,11 @@ public final class RenderBuffer {
             int backgroundColor,
             float offsetX,
             float offsetY,
+            boolean invertBlend,
             boolean newLine
     ) {
         QUEUE.add(new RenderElement.Texture(
-                texture, scale, backgroundColor, offsetX, offsetY, 1, image), newLine);
+                texture, scale, backgroundColor, offsetX, offsetY, 1, image, invertBlend), newLine);
         invalidateLayout();
     }
 

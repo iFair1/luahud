@@ -27,7 +27,16 @@ final class RenderPainter {
                         positioned.backgroundX() + positioned.backgroundWidth(),
                         positioned.backgroundY() + positioned.rowHeight()
                 );
-                paintContent(context, textRenderer, positioned);
+                if (element instanceof RenderElement.Texture texture && texture.invertBlend()) {
+                    CanvasCompat.nextLayer(context);
+                    try {
+                        paintContent(context, textRenderer, positioned);
+                    } finally {
+                        CanvasCompat.nextLayer(context);
+                    }
+                } else {
+                    paintContent(context, textRenderer, positioned);
+                }
             } finally {
                 Opacity.end(context);
                 if (rotateElement) GuiCompat.pop(context);
@@ -71,14 +80,14 @@ final class RenderPainter {
     private static void paintTexture(DrawContext context, RenderElement.Texture texture, int x, int y, int size) {
         TextureImage image = texture.image();
         if (image == null) {
-            GuiCompat.drawTexture(context, texture.value(), x, y, 0, 0, size, size, size, size);
+            GuiCompat.drawTexture(context, texture.value(), x, y, 0, 0, size, size, size, size, texture.invertBlend());
             return;
         }
         GuiCompat.push(context, x, y, 1);
         try {
             CanvasCompat.scale(context, (float) size / image.width(), (float) size / image.height());
             GuiCompat.drawTexture(context, texture.value(), 0, 0, image.x(), image.y(),
-                    image.width(), image.height(), image.sourceWidth(), image.sourceHeight());
+                    image.width(), image.height(), image.sourceWidth(), image.sourceHeight(), texture.invertBlend());
         } finally {
             GuiCompat.pop(context);
         }

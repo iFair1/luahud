@@ -215,7 +215,9 @@ public final class RenderModule {
         return LuaType.inputTable("TextureOptions", fields -> {
             optionsType("TextureBase", false, false, false, false).inputFields().values()
                     .forEach(field -> fields.field(field.name(), field.type(), field.doc(), field.optional()));
-            fields.optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
+            fields.optional("blend", LuaType.union(LuaType.literal("normal"), LuaType.literal("invert")),
+                    "Texture blending mode; invert uses Minecraft crosshair blending (default: normal)")
+                    .optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
                     .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
                     .optional("region", region, "Canvas-only source rectangle relative to the supplied image")
                     .optional("nineSlice", slice, "Canvas-only nine-slice borders; incompatible with region");
@@ -630,7 +632,11 @@ public final class RenderModule {
             throw new IllegalArgumentException("Texture size, region and nineSlice require a canvas");
         }
         RenderBuffer.addTexture(texture, image, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), newLine(options));
+                transform.x(), transform.y(), invertTextureBlend(options), newLine(options));
+    }
+
+    static boolean invertTextureBlend(LuaTableValue options) {
+        return "invert".equals(options.string("blend", "normal"));
     }
 
     static Identifier textureIdentifier(String path, Predicate<Identifier> resourceExists) {

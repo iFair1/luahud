@@ -124,7 +124,8 @@ final class CanvasPainter {
         CanvasCompat.push(context, new CanvasTransform(x, y, 1, 0, 0, 0));
         try {
             CanvasCompat.scale(context, width / sw, height / sh);
-            GuiCompat.drawTexture(context, image.texture(), 0, 0, sx, sy, sw, sh, image.sourceWidth(), image.sourceHeight());
+            GuiCompat.drawTexture(context, image.texture(), 0, 0, sx, sy, sw, sh, image.sourceWidth(),
+                    image.sourceHeight(), image.invertBlend());
         } finally { GuiCompat.pop(context); }
     }
 }
