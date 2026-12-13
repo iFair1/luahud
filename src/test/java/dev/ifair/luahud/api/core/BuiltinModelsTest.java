@@ -28,7 +28,7 @@ class BuiltinModelsTest {
         var existing = registry.models();
         registry.registerAddon("myaddon-for-luahud", api -> {
             BuiltinModels models = api.models();
-            for (LuaType<?> type : List.of(models.block(), models.entity(), models.itemStack(), models.statusEffect(),
+            for (LuaType<?> type : List.of(models.block(), models.entity(), models.vehicle(), models.itemStack(), models.statusEffect(),
                     models.horse(), models.damage(), models.death(), models.error())) {
                 assertTrue(existing.stream().anyMatch(model -> model == type.model()));
                 assertEquals("luahud", type.model().providerId());

@@ -10,7 +10,6 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 
@@ -20,7 +19,7 @@ import java.util.UUID;
 
 public final class EntityModel {
     static void register(LuaApiRegistrar api, ModelBuilder<Entity> model, ModelBuilder<StatusEffectInstance> statusEffect,
-                         ModelBuilder<AbstractHorseEntity> horse, ModelBuilder<ItemStack> itemStack) {
+                         ModelBuilder<Entity> vehicle, ModelBuilder<ItemStack> itemStack) {
         model.field("id", RegistryIds.ENTITY_TYPE, "Namespaced entity type", value -> Registries.ENTITY_TYPE.getId(value.getType()).toString());
         model.number("x", "X coordinate", Entity::getX);
         model.number("y", "Y coordinate", Entity::getY);
@@ -42,17 +41,19 @@ public final class EntityModel {
                 //?} else {
                 /*value -> value instanceof LivingEntity living && living.isGliding());
                 *///?}
-        model.optionalField("riding", model.type(), "Entity this entity is riding, or nil", Entity::getVehicle);
+        model.optionalField("riding", vehicle.type(), "Vehicle this entity is riding, or nil", Entity::getVehicle);
         model.optionalField("armor", registerArmor(api).type(), "Client-observed armor attributes, or nil for non-living entities",
                 value -> value instanceof LivingEntity living ? living : null);
         model.optionalField("equipment", registerEquipment(api, itemStack).type(), "Equipment slots, or nil for non-living entities",
                 value -> value instanceof LivingEntity living ? living : null);
-        model.optionalField("horse", horse.type(), "Horse-family properties, or nil for other entities", HorseModel::horse);
         model.fromFields(fields -> getEntityBy(fields.get(uuid)));
 
         var distanceTo = model.method("distanceTo", LuaType.number(), "Straight-line distance to another entity in blocks");
         var entity = distanceTo.parameter("entity", model.inputType(), "Target entity");
         distanceTo.call((self, arguments) -> (double) self.distanceTo(arguments.get(entity)));
+        model.method("asVehicle", LuaType.optional(vehicle.type()),
+                        "This entity as a Vehicle if it can be ridden or currently carries passengers, or nil")
+                .call((self, arguments) -> VehicleModel.asVehicle(self));
     }
 
     public static int health(Entity entity) {

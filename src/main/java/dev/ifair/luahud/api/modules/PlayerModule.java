@@ -27,10 +27,7 @@ public final class PlayerModule {
     static LuaType<AbstractClientPlayerEntity> register(LuaApiRegistrar api, MinecraftClient client,
                                                         CoreModels models, ModelBuilder<DeathEvent> death,
                                                         Supplier<DeathEvent> lastDeath) {
-        var player = api.model("Player", AbstractClientPlayerEntity.class);
-        models.entity().method("asPlayer", LuaType.optional(player.type()),
-                        "This entity as a Player, or nil if it is not a client-side player")
-                .call((self, arguments) -> self instanceof AbstractClientPlayerEntity value ? value : null);
+        var player = models.player();
         player.include(models.entity());
         //? if <1.21.9 {
         player.string("username", "Account username", value -> value.getGameProfile().getName());

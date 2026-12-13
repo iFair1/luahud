@@ -16,6 +16,7 @@ import net.minecraft.item.ItemStack;
 public interface BuiltinModels {
     LuaType<BlockView> block();
     LuaType<Entity> entity();
+    LuaType<Entity> vehicle();
     LuaType<ItemStack> itemStack();
     LuaType<StatusEffectInstance> statusEffect();
     LuaType<AbstractHorseEntity> horse();

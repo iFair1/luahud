@@ -12,7 +12,7 @@ public final class HorseModel {
     private static final double VERTICAL_DRAG = 0.98F;
     private static final double MIN_VERTICAL_SPEED = 0.003;
 
-    static ModelBuilder<AbstractHorseEntity> register(LuaApiRegistrar api, ModelBuilder<Entity> entity) {
+    static ModelBuilder<AbstractHorseEntity> register(LuaApiRegistrar api) {
         ModelBuilder<AbstractHorseEntity> model = api.model("Horse", AbstractHorseEntity.class);
         model.number("movementSpeed", "Steady forward speed on ordinary flat ground in blocks per second",
                 //? if <1.21.2 {
@@ -28,7 +28,6 @@ public final class HorseModel {
         /*model.bool("isSaddled", "Whether a saddle is equipped", value -> !value.getEquippedStack(net.minecraft.entity.EquipmentSlot.SADDLE).isEmpty());
         *///?}
         model.bool("isTamed", "Whether the animal is tamed", value -> value.isTame());
-        model.optionalField("rider", entity.type(), "First passenger, or nil when unoccupied", Entity::getFirstPassenger);
         model.bool("hasChest", "Whether a chest is attached", value -> value instanceof AbstractDonkeyEntity donkey && donkey.hasChest());
         return model;
     }

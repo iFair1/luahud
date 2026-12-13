@@ -81,13 +81,14 @@ public final class CoreApi {
         registry.addStorageFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);
-        registry.builtinModels(new ModelTypes(models.block().type(), models.entity().type(), models.itemStack().type(),
+        registry.builtinModels(new ModelTypes(models.block().type(), models.entity().type(), models.vehicle().type(), models.itemStack().type(),
                 models.statusEffect().type(), models.horse().type(), damage.type(), death.type(), error.type(), profile.type()));
     }
 
     private record ModelTypes(
             LuaType<CoreModels.BlockView> block,
             LuaType<Entity> entity,
+            LuaType<Entity> vehicle,
             LuaType<ItemStack> itemStack,
             LuaType<StatusEffectInstance> statusEffect,
             LuaType<AbstractHorseEntity> horse,

@@ -17,6 +17,7 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.passive.HorseEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.Vec3d;
@@ -145,6 +146,35 @@ class PlayerModuleTest {
         assertTrue(stub.contains("---@class LocalPlayer: Player\n"));
         assertTrue(stub.contains("---@field player LocalPlayer"));
         assertTrue(stub.contains("---@return Player[]\nfunction lh.session.getPlayers()"));
+    }
+
+    @Test void playerRidingAndEntityCastExposeHorseDataThroughVehicle() throws Exception {
+        MinecraftClient client = allocate(MinecraftClient.class);
+        client.player = allocate(ClientPlayerEntity.class);
+        var horse = allocate(HorseEntity.class);
+        var vehicle = Entity.class.getDeclaredField("vehicle");
+        vehicle.setAccessible(true);
+        vehicle.set(client.player, horse);
+
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var models = CoreModels.register(api);
+        PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
+        api.root().value("target", models.entity().type(), LuaDoc.NONE, () -> horse);
+        registry.freeze();
+
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                assert(lh.player.riding.horse ~= nil)
+                assert(lh.target.horse == nil)
+                local vehicle = lh.target:asVehicle()
+                assert(vehicle.horse ~= nil and vehicle:asVehicle().horse ~= nil)
+                assert(vehicle.horse.rider == nil)
+                assert(vehicle:asPlayer() == nil)
+                """, "horse-vehicle");
+        vehicle.set(client.player, null);
+        runtime.execute("assert(lh.player.riding == nil)", "dismounted-player");
     }
 
     private static <T> T allocate(Class<T> type) throws Exception {

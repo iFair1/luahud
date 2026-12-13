@@ -329,8 +329,10 @@ class CoreModelsTest {
         var types = JsonParser.parseString(DocumentationGenerator.generate(registry)).getAsJsonObject().getAsJsonArray("types");
         var definitions = types.asList().stream().map(value -> value.getAsJsonObject()).toList();
         var entity = definitions.stream().filter(value -> value.get("id").getAsString().equals("Entity")).findFirst().orElseThrow();
-        var distanceTo = entity.getAsJsonArray("methods").get(0).getAsJsonObject();
-        assertEquals("distanceTo", distanceTo.get("name").getAsString());
+        var distanceTo = entity.getAsJsonArray("methods").asList().stream()
+                .map(value -> value.getAsJsonObject())
+                .filter(method -> method.get("name").getAsString().equals("distanceTo"))
+                .findFirst().orElseThrow();
         assertEquals("entity", distanceTo.getAsJsonArray("parameters").get(0).getAsJsonObject().get("name").getAsString());
         assertEquals("number", distanceTo.getAsJsonObject("returnType").get("name").getAsString());
         var input = definitions.stream().filter(value -> value.get("id").getAsString().equals("EntityInput")).findFirst().orElseThrow();
@@ -341,13 +343,19 @@ class CoreModelsTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        var vehicle = new AtomicReference<Entity>(new EndCrystalEntity(EntityType.END_CRYSTAL, null));
+        var vehicle = new AtomicReference<Entity>();
         var rider = new ArmorStandEntity(EntityType.ARMOR_STAND, null) {
             @Override
             public Entity getVehicle() {
                 return vehicle.get();
             }
         };
+        vehicle.set(new EndCrystalEntity(EntityType.END_CRYSTAL, null) {
+            @Override
+            public Entity getFirstPassenger() {
+                return rider.getVehicle() == this ? rider : null;
+            }
+        });
         api.root().value("rider", models.entity().type(), LuaDoc.NONE, () -> rider);
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
@@ -355,11 +363,16 @@ class CoreModelsTest {
 
         runtime.execute("""
                 rider = lh.rider
-                assert(rider.riding.id == 'minecraft:end_crystal')
-                assert(rider.riding.riding == nil)
+                vehicle = rider.riding
+                assert(vehicle.id == 'minecraft:end_crystal')
+                assert(vehicle.riding == nil)
+                assert(vehicle.horse == nil)
+                assert(vehicle.rider.uuid == rider.uuid)
+                assert(vehicle:distanceTo(vehicle) == 0)
+                assert(rider:asVehicle() == nil)
                 """, "mounted-entity");
         vehicle.set(null);
-        runtime.execute("assert(rider.riding == nil)", "dismounted-entity");
+        runtime.execute("assert(rider.riding == nil and vehicle.rider == nil)", "dismounted-entity");
     }
 
     @Test void horseFamilyUsesClientTrackedAttributesAndIncludesDonkeysAndMules() {
@@ -390,8 +403,11 @@ class CoreModelsTest {
         capture.call(args -> null);
         registry.freeze();
         String stub = StubGenerator.generate(registry);
+        assertFalse(models.entity().fields().stream().anyMatch(field -> field.name().equals("horse")));
+        assertTrue(stub.contains("---@class Vehicle: Entity\n"));
+        assertTrue(stub.contains("---@field asVehicle fun(self: Entity): Vehicle?"));
         assertTrue(stub.contains("---@field horse? Horse"));
-        assertTrue(stub.contains("---@field riding? Entity"));
+        assertTrue(stub.contains("---@field riding? Vehicle"));
         assertTrue(stub.contains("---@class Player: Entity"));
         assertFalse(stub.contains("---@field horse Entity?"));
         assertTrue(stub.contains("---@field rider? Entity"));
