@@ -136,7 +136,9 @@ public final class ApiRegistry {
         NamespaceNode display = (NamespaceNode) root.children.get("display");
         FunctionNode setHidden = new FunctionNode("setHidden", "luahud",
                 LuaDoc.of("Control whether this profile hides a vanilla HUD element. The element stays hidden "
-                        + "while any active profile hides it. Vanilla HUD spacing is preserved."),
+                        + "while any active profile hides it. Vanilla HUD spacing is preserved. "
+                        + "`boss_bar` hides all boss bars. `attack_indicator` hides the attack indicator "
+                        + "in either position, and `crosshair` hides the crosshair independently."),
                 LuaType.nil(), SpecialFunction.SET_HUD_HIDDEN);
         leaf(display, setHidden, "lh.display.setHidden");
         param(setHidden, "element", LuaType.fixedStringAlias("VanillaHudElement",

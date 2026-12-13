@@ -68,8 +68,11 @@ public class LuaHUD implements ClientModInitializer {
 
 		//? if >=1.21.6 {
 		/*for (VanillaHudElement element : VanillaHudElement.values()) {
-			// XP progress shares Fabric's info-bar layer with mount jump and the locator bar.
-			if (element == VanillaHudElement.EXPERIENCE_BAR) continue;
+			// Mixins handle elements that share a layer or need more granular control.
+			switch (element) {
+				case EXPERIENCE_BAR, CROSSHAIR, BOSS_BAR, ATTACK_INDICATOR -> { continue; }
+				default -> {}
+			}
 			HudElementRegistry.replaceElement(Identifier.ofVanilla(element.id()), original -> (context, ticks) -> {
 				if (!EventDispatcher.isHudElementHidden(element)) original.render(context, ticks);
 			});

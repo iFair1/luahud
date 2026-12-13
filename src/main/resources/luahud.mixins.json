@@ -6,6 +6,9 @@
         "MinecraftClientMixin",
         "ChatScreenMixin",
         "VanillaHudVisibilityMixin",
+        "BossBarHudMixin",
+        "CrosshairHudMixin",
+        ${debug_hud_mixins}
         "KeyboardMixin",
         "MouseMixin",
         "KeyBindingAccessor",

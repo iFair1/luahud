@@ -78,11 +78,6 @@ abstract class VanillaHudVisibilityMixin {
     private void luahud$hideScoreboard(CallbackInfo ci) {
         if (EventDispatcher.isHudElementHidden(VanillaHudElement.SCOREBOARD)) ci.cancel();
     }
-
-    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
-    private void luahud$hideCrosshair(CallbackInfo ci) {
-        if (EventDispatcher.isHudElementHidden(VanillaHudElement.CROSSHAIR)) ci.cancel();
-    }
 }
 //?} else {
 /*import net.minecraft.client.gui.hud.bar.ExperienceBar;

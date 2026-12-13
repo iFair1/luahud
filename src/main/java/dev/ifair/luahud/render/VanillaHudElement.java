@@ -16,7 +16,9 @@ public enum VanillaHudElement {
     EXPERIENCE_BAR,
     EXPERIENCE_LEVEL,
     SCOREBOARD,
-    CROSSHAIR;
+    CROSSHAIR,
+    BOSS_BAR,
+    ATTACK_INDICATOR;
 
     private static final List<String> IDS = Arrays.stream(values()).map(VanillaHudElement::id).toList();
 

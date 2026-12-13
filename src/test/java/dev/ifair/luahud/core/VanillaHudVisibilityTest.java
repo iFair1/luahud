@@ -47,6 +47,37 @@ class VanillaHudVisibilityTest {
     }
 
     @Test
+    void bossBarsAndAttackIndicatorCanBeHiddenWithoutHidingCrosshairOrHotbar() throws Exception {
+        runtime.execute("""
+                lh.display.setHidden("boss_bar", true)
+                lh.display.setHidden("attack_indicator", true)
+                lh.on("tick", function()
+                    lh.display.setHidden("attack_indicator", false)
+                    lh.display.setHidden("crosshair", true)
+                end)
+                """, "hud");
+
+        assertTrue(runtime.isHudElementHidden(VanillaHudElement.BOSS_BAR));
+        assertTrue(runtime.isHudElementHidden(VanillaHudElement.ATTACK_INDICATOR));
+        assertFalse(runtime.isHudElementHidden(VanillaHudElement.CROSSHAIR));
+        assertFalse(runtime.isHudElementHidden(VanillaHudElement.HOTBAR));
+
+        runtime.fireEvent("tick");
+        assertFalse(runtime.isHudElementHidden(VanillaHudElement.ATTACK_INDICATOR));
+        assertTrue(runtime.isHudElementHidden(VanillaHudElement.CROSSHAIR));
+        runtime.unloadProfile("hud");
+        assertFalse(runtime.isHudElementHidden(VanillaHudElement.BOSS_BAR));
+    }
+
+    @Test
+    void visibilityMixinsApplyToVanillaHudClasses() throws ClassNotFoundException {
+        ClassLoader loader = getClass().getClassLoader();
+        Class.forName("net.minecraft.client.gui.hud.InGameHud", false, loader);
+        Class.forName("net.minecraft.client.gui.hud.BossBarHud", false, loader);
+        Class.forName("net.minecraft.client.gui.hud.DebugHud", false, loader);
+    }
+
+    @Test
     void failedLoadsAndRuntimeRestartsClearRequests() throws Exception {
         assertThrows(LuaError.class, () -> runtime.execute(
                 "lh.display.setHidden('experience_level', true); error('broken profile')", "broken"));
