@@ -4,6 +4,8 @@ import dev.ifair.luahud.api.LuaApiRegistrar;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
 
+import java.util.Objects;
+
 public final class PerformanceModule {
     private PerformanceModule() {}
 
@@ -11,14 +13,14 @@ public final class PerformanceModule {
         api.root().namespace("perf", perf -> perf
                 .integer("fps", "Current rendered frames per second", () -> client.getCurrentFps())
                 .integer("maxFps", "Fps limit; 260 if infinite", () -> client.options.getMaxFps().getValue())
-                .integer("ping", "Player latency in milliseconds", () -> ping(client))
+                .integer("ping", "Player latency in milliseconds", () -> Objects.requireNonNullElse(latency(client), 0))
                 .number("tps", "Integrated-server ticks per second", () -> tps(client)));
     }
 
-    private static int ping(MinecraftClient client) {
-        if (client.player == null || client.getNetworkHandler() == null) return 0;
+    static Integer latency(MinecraftClient client) {
+        if (client == null || client.player == null || client.getNetworkHandler() == null) return null;
         PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
-        return entry == null ? 0 : entry.getLatency();
+        return entry == null ? null : entry.getLatency();
     }
 
     private static double tps(MinecraftClient client) {
