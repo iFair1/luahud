@@ -27,7 +27,7 @@ public final class EntityModel {
         model.number("z", "Z coordinate", Entity::getZ);
         model.string("name", "Localized display name", value -> value.getDisplayName() == null ? "" : value.getDisplayName().getString());
         var uuid = model.string("uuid", "World entity UUID", Entity::getUuidAsString).inputRequired();
-        model.integer("health", "Current health, or 0 for non-living entities", value -> value instanceof LivingEntity living ? (int) living.getHealth() : 0);
+        model.integer("health", "Current health, or 0 for non-living entities", EntityModel::health);
         model.integer("maxHealth", "Maximum health, or 0 for non-living entities", value -> value instanceof LivingEntity living ? (int) living.getMaxHealth() : 0);
         model.field("effects", LuaType.map(RegistryIds.STATUS_EFFECT, statusEffect.type()), "Active status effects keyed by namespaced ID", EntityModel::statusEffects);
         model.bool("isLiving", "Whether the entity is a living entity", value -> value instanceof LivingEntity);
@@ -53,6 +53,10 @@ public final class EntityModel {
         var distanceTo = model.method("distanceTo", LuaType.number(), "Straight-line distance to another entity in blocks");
         var entity = distanceTo.parameter("entity", model.inputType(), "Target entity");
         distanceTo.call((self, arguments) -> (double) self.distanceTo(arguments.get(entity)));
+    }
+
+    public static int health(Entity entity) {
+        return entity instanceof LivingEntity living ? (int) living.getHealth() : 0;
     }
 
     private static ModelBuilder<LivingEntity> registerArmor(LuaApiRegistrar api) {

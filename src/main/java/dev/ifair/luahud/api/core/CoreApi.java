@@ -39,6 +39,7 @@ public final class CoreApi {
         SoundModule.register(api, client);
         PositionModule.register(api, client, models);
         var player = PlayerModule.register(api, client, models, death);
+        EntityModule.register(api, client, models);
         SlotsModule.register(api, client, models);
         SessionModule.register(api, client, models, image, player);
         FunctionsModule.register(api, client, models);
