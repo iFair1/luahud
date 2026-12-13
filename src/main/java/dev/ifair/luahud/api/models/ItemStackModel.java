@@ -7,6 +7,8 @@ import dev.ifair.luahud.api.ModelBuilder;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BundleContentsComponent;
+import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -21,7 +23,9 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static dev.ifair.luahud.api.models.ModelRegistryValues.*;
 
@@ -65,6 +69,10 @@ public final class ItemStackModel {
         var durability = model.optionalField("durability", durabilityModel.type(),
                 "Durability, or nil if this stack cannot take durability damage", Durability::of).inputOptional();
         var enchantments = model.optionalField("enchantments", LuaType.map(RegistryIds.ENCHANTMENT, LuaType.integer()), "Enchantments keyed by namespaced ID", ItemStackModel::enchantments).inputOptional();
+        model.field("contents", LuaType.list(model.type()),
+                "Non-empty stacks directly stored in this item's container or bundle, in storage order", ItemStackModel::contents);
+        model.number("cooldown", "Local player's remaining item cooldown fraction from 0 (ready) to 1 (just started)",
+                ItemStackModel::cooldown);
         model.fromFields(fields -> {
             Item item = registryValue(Registries.ITEM, fields.get(id), "item");
             ItemStack source = fields.source();
@@ -82,6 +90,24 @@ public final class ItemStackModel {
             return stack;
         });
         return model;
+    }
+
+    private static List<ItemStack> contents(ItemStack stack) {
+        var container = stack.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT);
+        var bundle = stack.getOrDefault(DataComponentTypes.BUNDLE_CONTENTS, BundleContentsComponent.DEFAULT);
+        return Stream.concat(container.streamNonEmpty(), bundle.stream()).toList();
+    }
+
+    private static double cooldown(ItemStack stack) {
+        var client = MinecraftClient.getInstance();
+        if (client == null || client.player == null || stack.isEmpty()) return 0.0;
+
+        var manager = client.player.getItemCooldownManager();
+        //? if <1.21.2 {
+        return manager.getCooldownProgress(stack.getItem(), 0.0f);
+        //?} else {
+        /*return manager.getCooldownProgress(stack, 0.0f);
+        *///?}
     }
 
     static boolean isEnchantable(ItemStack stack, RegistryWrapper.WrapperLookup registries) {
