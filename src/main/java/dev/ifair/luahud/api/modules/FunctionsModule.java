@@ -32,12 +32,16 @@ public final class FunctionsModule {
         });
 
         FunctionBuilder<Void> runCommand = api.root().function(
-                "runCommand", LuaType.nil(), "Run vanilla commands"
+                "runCommand", LuaType.nil(), "Send a chat message or run a command"
         );
-        LuaParameter<String> command = runCommand.parameter("command", LuaType.string(), "Command starting with or without '/'.");
+        LuaParameter<String> command = runCommand.parameter("command", LuaType.string(), "Chat message or command starting with '/'.");
         runCommand.call(arguments -> {
             String value = arguments.get(command);
-            client.getNetworkHandler().sendChatCommand(value.startsWith("/") ? value.substring(1) : value);
+            if (value.startsWith("/")) {
+                client.getNetworkHandler().sendChatCommand(value.substring(1));
+            } else {
+                client.getNetworkHandler().sendChatMessage(value);
+            }
             return null;
         });
     }
