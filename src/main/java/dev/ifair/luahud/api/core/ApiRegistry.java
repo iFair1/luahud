@@ -17,7 +17,7 @@ public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
     public enum SpecialFunction {
         NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING,
-        STORAGE_GET, STORAGE_SET, STORAGE_REMOVE
+        STORAGE_GET, STORAGE_SET, STORAGE_REMOVE, CANVAS
     }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
@@ -117,6 +117,14 @@ public final class ApiRegistry {
         param(interval, "number", LuaType.integer(), "Number of event occurrences between callbacks");
         param(interval, "event", LuaType.string(), "Registered event name, such as tick or render");
         param(interval, "callback", LuaType.function(), "Callback receives the registered event payload, if any");
+    }
+
+    public void addCanvasFunction(LuaType<LuaTableValue> options, LuaType<?> canvas) {
+        mutable();
+        FunctionNode function = special("canvas", "Draw a fixed-size canvas using a callback. "
+                + "The canvas is added when the callback returns successfully.", SpecialFunction.CANVAS);
+        param(function, "options", options, "Canvas dimensions and placement");
+        param(function, "draw", LuaType.function("canvas", canvas), "Receives the canvas and records its draw commands");
     }
 
     void addKeyFunctions() {

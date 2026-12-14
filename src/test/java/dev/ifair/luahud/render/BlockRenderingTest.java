@@ -37,7 +37,7 @@ class BlockRenderingTest {
         var stairs = Blocks.OAK_STAIRS.getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.EAST);
         api.root().value("block", models.block().type(), LuaDoc.NONE,
                 () -> new CoreModels.BlockView(null, BlockPos.ORIGIN, stairs));
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -47,9 +47,9 @@ class BlockRenderingTest {
                 lh.drawBlock('minecraft:stone')
                 lh.drawBlock({id='minecraft:dirt'}, {scale=3, opacity=0.5, newLine=true})
                 lh.drawBlock(lh.block, {yaw=405, pitch=-390, roll=450, showBreakOverlay=true})
-                lh.canvas({width=30, height=30})
-                lh.drawBlock(lh.block, {offsetX=4, offsetY=5, rotation=20, yaw=0, pitch=0, roll=15})
-                lh.endCanvas()
+                lh.canvas({width=30, height=30}, function(c)
+                    c:block(4, 5, lh.block, {rotation=20, yaw=0, pitch=0, roll=15})
+                end)
                 """, "draw-block");
 
         var section = RenderBuffer.sections().getFirst();
@@ -98,7 +98,7 @@ class BlockRenderingTest {
     @Test void invalidBlocksAndOptionsSurfaceAsLuaErrors() throws Exception {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -145,7 +145,7 @@ class BlockRenderingTest {
                 () -> new CoreModels.BlockView(client.world, pos, Blocks.STONE.getDefaultState()));
         api.root().value("other", models.block().type(), LuaDoc.NONE,
                 () -> new CoreModels.BlockView(client.world, pos.up(), Blocks.STONE.getDefaultState()));
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         var singleton = net.minecraft.client.MinecraftClient.class.getDeclaredField("instance");

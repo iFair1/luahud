@@ -110,7 +110,7 @@ class PlayerModuleTest {
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
         PlayerModule.register(api, client, models, DeathModel.register(api, models), () -> null);
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         var crystal = new EndCrystalEntity(EntityType.END_CRYSTAL, null);
         api.root().value("crystal", models.entity().type(), LuaDoc.NONE, () -> crystal);
         api.root().value("target", models.entity().type(), LuaDoc.NONE, () -> remote);

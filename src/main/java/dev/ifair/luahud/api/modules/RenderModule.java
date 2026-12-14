@@ -1,17 +1,20 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.*;
+import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.models.BlockModel;
 import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.ImageModel;
 import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
+import dev.ifair.luahud.render.CanvasDrawing;
 import dev.ifair.luahud.render.CanvasTransform;
 import dev.ifair.luahud.render.HudPackTextures;
 import dev.ifair.luahud.render.InlineAlignment;
 import dev.ifair.luahud.render.InlineDirection;
 import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.RenderElement;
 import dev.ifair.luahud.render.RenderText;
 import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
@@ -37,6 +40,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -60,9 +64,8 @@ public final class RenderModule {
         }
     };
     private static SectionState currentState = SectionState.defaults();
-    private static SectionState canvasPreviousState;
     private static HudPackTextures packTextures;
-    private record InvocationState(SectionState section, SectionState canvasPrevious, HudPackTextures packTextures) {}
+    private record InvocationState(SectionState section, HudPackTextures packTextures) {}
     private static final Deque<InvocationState> INVOCATION_STATES = new ArrayDeque<>();
     private static ClientWorld entityCacheWorld;
 
@@ -70,7 +73,6 @@ public final class RenderModule {
 
     public static void resetSection() {
         currentState = SectionState.defaults();
-        canvasPreviousState = null;
         RenderBuffer.selectDefault(currentState.layout());
     }
 
@@ -79,7 +81,7 @@ public final class RenderModule {
     }
 
     public static void beginInvocation(Object owner, HudPackTextures textures) {
-        INVOCATION_STATES.push(new InvocationState(currentState, canvasPreviousState, packTextures));
+        INVOCATION_STATES.push(new InvocationState(currentState, packTextures));
         packTextures = textures;
         RenderBuffer.beginInvocation(owner);
         resetSection();
@@ -89,48 +91,27 @@ public final class RenderModule {
         RenderBuffer.endInvocation();
         InvocationState previous = INVOCATION_STATES.pop();
         currentState = previous.section();
-        canvasPreviousState = previous.canvasPrevious();
         packTextures = previous.packTextures();
     }
 
-    static SectionState currentSectionState() {
-        return currentState;
+    static SectionState currentSectionState() { return currentState; }
+
+    public static LuaType<TextureImage> register(ApiRegistry registry, CoreModels models) {
+        return register(registry, models, () -> MinecraftClient.getInstance().getResourceManager());
     }
 
-    public static LuaType<TextureImage> register(LuaApiRegistrar api, CoreModels models) {
-        return register(api, models, () -> MinecraftClient.getInstance().getResourceManager());
-    }
-
-    static LuaType<TextureImage> register(LuaApiRegistrar api, CoreModels models, Supplier<ResourceFactory> resources) {
+    static LuaType<TextureImage> register(ApiRegistry registry, CoreModels models, Supplier<ResourceFactory> resources) {
+        var api = registry.registrar("luahud");
         var placementOptions = sectionPlacementOptions();
         var sectionOptions = sectionOptions(placementOptions);
         var drawOptions = drawOptions();
-        var textOptions = LuaType.inputTable("TextOptions", drawOptions, fields -> fields
-                .optional("color", COLOR, "Default color for text without a component color; defaults to the current section or canvas setting")
-                .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting"));
+        var textOptions = textOptions("TextOptions", drawOptions);
         var iconOptions = LuaType.inputTable("IconOptions", drawOptions, fields -> fields
                 .optional("newLine", LuaType.bool(), "Advance to the next line after drawing; defaults to false"));
-        var textureOptions = textureOptions(iconOptions);
-        var stackOptions = LuaType.inputTable("StackOptions", iconOptions, fields -> fields
-                .optional("showDurabilityBar", LuaType.bool(), "Show durability bar")
-                .optional("showCount", LuaType.bool(), "Show stack count")
-                .optional("showGlint", LuaType.bool(), "Show enchantment glint")
-                .optional("drawAir", LuaType.bool(), "Reserve one item width for an empty stack"));
-        var blockOptions = LuaType.inputTable("BlockOptions", iconOptions, fields -> fields
-                .optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
-                .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
-                .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
-                .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
-                .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false"));
-        var entityOptions = LuaType.inputTable("EntityOptions", iconOptions, fields -> fields
-                .optional("yaw", LuaType.number(), "Horizontal viewing angle offset in degrees")
-                .optional("pitch", LuaType.number(), "Vertical viewing angle offset in degrees")
-                .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true")
-                .optional("useEntityRotation", LuaType.bool(),
-                        "Use the entity's current rotation as the base for yaw and pitch offsets"));
-
-        registerCanvas(api, placementOptions);
-        CanvasModule.register(api, models.text().type());
+        var textureOptions = LuaType.inputTable("TextureOptions", iconOptions, RenderModule::blendOption);
+        var stackOptions = stackOptions("StackOptions", iconOptions);
+        var blockOptions = blockOptions("BlockOptions", iconOptions);
+        var entityOptions = entityOptions("EntityOptions", iconOptions);
 
         FunctionBuilder<Void> section = api.root().function(
                 "section", LuaType.nil(), "Start an independent drawing section with fresh options.");
@@ -153,42 +134,47 @@ public final class RenderModule {
         registerDraw(api, "draw", false, textOptions, models.text().type());
         registerDraw(api, "drawln", true, textOptions, models.text().type());
 
+        var stackType = models.itemStack().inputType();
+        LuaType<Object> itemType = LuaType.union(RegistryIds.ITEM, stackType);
+        LuaType<Object> blockType = LuaType.union(RegistryIds.BLOCK, models.block().inputType());
+        LuaType<Object> entityType = LuaType.union(RegistryIds.ENTITY_TYPE, LuaType.string(), models.entity().inputType());
+
         FunctionBuilder<Void> drawStack = api.root().function("drawStack", LuaType.nil(), "Draw an item stack.");
-        LuaParameter<ItemStack> stackArg = drawStack.parameter("stack", models.itemStack().inputType(), "Item stack");
+        LuaParameter<ItemStack> stackArg = drawStack.parameter("stack", stackType, "Item stack");
         LuaParameter<LuaTableValue> stackOpts = drawStack.optionalParameter("options", stackOptions, "Rendering options");
         drawStack.call(arguments -> {
-            drawStack(arguments.get(stackArg), arguments.get(stackOpts));
+            drawStack(arguments.get(stackArg), arguments.get(stackOpts), null, 0, 0);
             return null;
         });
 
         FunctionBuilder<Void> drawItem = api.root().function(
                 "drawItem", LuaType.nil(), "Draw an item by namespaced ID or ItemStack model.");
         LuaParameter<Object> itemId = drawItem.parameter(
-                "id", LuaType.union(RegistryIds.ITEM, models.itemStack().inputType()), "Namespaced item ID or ItemStack model");
+                "id", itemType, "Namespaced item ID or ItemStack model");
         LuaParameter<LuaTableValue> itemOpts = drawItem.optionalParameter("options", iconOptions, "Rendering options");
         drawItem.call(arguments -> {
-            drawItem(arguments.get(itemId), arguments.get(itemOpts));
+            drawItem(arguments.get(itemId), arguments.get(itemOpts), null, 0, 0);
             return null;
         });
 
         FunctionBuilder<Void> drawBlock = api.root().function(
                 "drawBlock", LuaType.nil(), "Draw a full-bright block model by namespaced ID or Block model, preserving its block state.");
         LuaParameter<Object> blockId = drawBlock.parameter(
-                "block", LuaType.union(RegistryIds.BLOCK, models.block().inputType()), "Namespaced block ID or Block model");
+                "block", blockType, "Namespaced block ID or Block model");
         LuaParameter<LuaTableValue> blockOpts = drawBlock.optionalParameter("options", blockOptions, "Rendering options");
         drawBlock.call(arguments -> {
-            drawBlock(arguments.get(blockId), arguments.get(blockOpts));
+            drawBlock(arguments.get(blockId), arguments.get(blockOpts), null, 0, 0);
             return null;
         });
 
         FunctionBuilder<Void> drawEntity = api.root().function(
                 "drawEntity", LuaType.nil(), "Draw a default entity model by type ID without spawning it, or draw a loaded entity by UUID.");
         LuaParameter<Object> entityArg = drawEntity.parameter(
-                "entity", LuaType.union(RegistryIds.ENTITY_TYPE, LuaType.string(), models.entity().inputType()),
+                "entity", entityType,
                 "Entity type ID, UUID, or a table with a string uuid field (including lh.player)");
         LuaParameter<LuaTableValue> entityOpts = drawEntity.optionalParameter("options", entityOptions, "Rendering options");
         drawEntity.call(arguments -> {
-            drawEntity(arguments.get(entityArg), arguments.get(entityOpts));
+            drawEntity(arguments.get(entityArg), arguments.get(entityOpts), null, 0, 0);
             return null;
         });
 
@@ -198,14 +184,45 @@ public final class RenderModule {
         LuaParameter<String> texturePath = loadTexture.parameter("path", TEXTURE_PATH, "Texture to load");
         loadTexture.call(arguments -> loadTexture(arguments.get(texturePath), resources));
 
+        LuaType<Object> imageType = LuaType.union(TEXTURE_PATH, image.type());
         FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture or a loaded Image.");
-        LuaParameter<Object> textureArg = drawTexture.parameter("texture", LuaType.union(TEXTURE_PATH, image.type()),
+        LuaParameter<Object> textureArg = drawTexture.parameter("texture", imageType,
                 "Texture path or Image");
         LuaParameter<LuaTableValue> textureOpts = drawTexture.optionalParameter("options", textureOptions, "Rendering options");
         drawTexture.call(arguments -> {
-            drawTexture(arguments.get(textureArg), arguments.get(textureOpts), resources);
+            drawTexture(arguments.get(textureArg), arguments.get(textureOpts), resources, null, 0, 0);
             return null;
         });
+        var canvasDraw = LuaType.inputTable("CanvasDrawOptions", fields -> {
+            opacityOption(fields);
+            transformOptions(fields);
+        });
+        var canvasContent = LuaType.inputTable("CanvasContentOptions", canvasDraw, RenderModule::backgroundOption);
+        var canvas = api.model("Canvas", Canvas.class);
+        registerCanvasDraw(canvas, "text", "Draw text.", "text", LuaType.union(models.text().type(), LuaType.any()),
+                textOptions("CanvasTextOptions", canvasContent), (c, x, y, text, options) ->
+                        drawText(RenderText.of(text), options, false, c, x, y));
+        registerCanvasDraw(canvas, "stack", "Draw an item stack.", "stack", stackType,
+                stackOptions("CanvasStackOptions", canvasContent),
+                (c, x, y, stack, options) -> drawStack(stack, options, c, x, y));
+        registerCanvasDraw(canvas, "item", "Draw an item.", "id", itemType, canvasContent,
+                (c, x, y, item, options) -> drawItem(item, options, c, x, y));
+        registerCanvasDraw(canvas, "block", "Draw a block model.", "block", blockType,
+                blockOptions("CanvasBlockOptions", canvasContent),
+                (c, x, y, block, options) -> drawBlock(block, options, c, x, y));
+        registerCanvasDraw(canvas, "entity", "Draw an entity model.", "entity", entityType,
+                entityOptions("CanvasEntityOptions", canvasContent),
+                (c, x, y, entity, options) -> drawEntity(entity, options, c, x, y));
+        registerCanvasDraw(canvas, "image", "Draw a texture or loaded Image.", "image", imageType,
+                canvasImageOptions(canvasDraw),
+                (c, x, y, source, options) -> drawTexture(source, options, resources, c, x, y));
+        CanvasModule.register(api, canvas, models.text().type());
+        var canvasOptions = LuaType.inputTable("CanvasOptions", placementOptions, fields -> fields
+                .field("width", LuaType.number(), "Positive local width")
+                .field("height", LuaType.number(), "Positive local height")
+                .optional("inline", LuaType.bool(), "Insert into the current section; defaults to false")
+                .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true"));
+        registry.addCanvasFunction(canvasOptions, canvas.type());
         return image.type();
     }
 
@@ -214,7 +231,7 @@ public final class RenderModule {
         CanvasModule.clearImageSizes();
     }
 
-    private static LuaType<LuaTableValue> textureOptions(LuaType<LuaTableValue> iconOptions) {
+    private static LuaType<LuaTableValue> canvasImageOptions(LuaType<LuaTableValue> canvasDraw) {
         var region = LuaType.inputTable("TextureRegion", fields -> fields
                 .field("x", LuaType.integer(), "Source X in pixels")
                 .field("y", LuaType.integer(), "Source Y in pixels")
@@ -225,72 +242,96 @@ public final class RenderModule {
                 .field("right", LuaType.integer(), "Right source border in pixels")
                 .field("top", LuaType.integer(), "Top source border in pixels")
                 .field("bottom", LuaType.integer(), "Bottom source border in pixels"));
-        return LuaType.inputTable("TextureOptions", iconOptions, fields -> fields
-                .optional("blend", LuaType.union(LuaType.literal("normal"), LuaType.literal("invert")),
-                        "Texture blending mode; invert uses Minecraft crosshair blending (default: normal)")
+        return LuaType.inputTable("CanvasImageOptions", canvasDraw, fields -> blendOption(fields)
                 .optional("width", LuaType.number(), "Canvas target width; defaults to source region width")
                 .optional("height", LuaType.number(), "Canvas target height; defaults to source region height")
-                .optional("region", region, "Canvas-only source rectangle relative to the supplied image")
-                .optional("nineSlice", slice, "Canvas-only nine-slice borders; incompatible with region"));
+                .optional("region", region, "Source rectangle relative to the supplied image")
+                .optional("nineSlice", slice, "Nine-slice borders; incompatible with region"));
     }
 
-    private static void registerCanvas(LuaApiRegistrar api, LuaType<LuaTableValue> placementOptions) {
-        var options = LuaType.inputTable("CanvasOptions", placementOptions, fields -> fields
-                .field("width", LuaType.number(), "Positive local width")
-                .field("height", LuaType.number(), "Positive local height")
-                .optional("inline", LuaType.bool(), "Insert into the current section; defaults to false")
-                .optional("clip", LuaType.bool(), "Clip to the canvas bounds; defaults to true"));
-        var canvas = api.root().function("canvas", LuaType.nil(),
-                "Select a fixed-size 2D canvas. A new canvas closes the previous one; nesting is not supported.");
-        var opts = canvas.parameter("options", options, "Canvas placement and dimensions");
-        canvas.call(args -> {
-            LuaTableValue o = args.get(opts);
-            float width = CanvasModule.length(o, "width", 0);
-            float height = CanvasModule.length(o, "height", 0);
+    public static final class Canvas implements AutoCloseable {
+        private final InvocationState invocation = INVOCATION_STATES.peek();
+        private final SectionState style;
+        private final boolean inline;
+        private final String id;
+        private final Double duration;
+        private CanvasDrawing drawing;
+
+        private Canvas(LuaTableValue options) {
+            float width = CanvasModule.length(options, "width", 0);
+            float height = CanvasModule.length(options, "height", 0);
             if (width == 0 || height == 0) throw new IllegalArgumentException("Canvas dimensions must be greater than zero");
-            boolean inline = o.bool("inline", false);
+            inline = options.bool("inline", false);
             if (inline) {
-                for (String key : java.util.List.of("anchor", "offsetX", "offsetY", "id", "duration", "visible")) {
-                    if (o.contains(key)) throw new IllegalArgumentException(key + " is not supported by inline canvases");
+                for (String key : List.of("anchor", "offsetX", "offsetY", "id", "duration", "visible")) {
+                    if (options.contains(key)) throw new IllegalArgumentException(key + " is not supported by inline canvases");
                 }
             }
-            SectionState canvasState = sectionState(o);
-            closeCanvas();
-            SectionState previous = currentState;
-            RenderBuffer.beginCanvas(canvasState.layout(), width, height, inline ? canvasState.layout().scale() : 1,
-                    o.bool("clip", true), o.bool("visible", true), inline,
-                    o.string("id", null), o.contains("duration") ? o.number("duration", 0) : null);
-            canvasPreviousState = previous;
-            // Canvas content has no implicit row background or icon scale.
-            currentState = sectionState(new LuaTableValue(java.util.Map.of(
-                    "backgroundColor", 0, "textColor", canvasState.textColor(), "textShadow", canvasState.textShadow(),
-                    "opacity", canvasState.opacity() * (inline ? previous.opacity() : 1))));
-            return null;
-        });
-        var end = api.root().function("endCanvas", LuaType.nil(), "Close the canvas and resume the previous section.");
-        end.call(args -> {
-            if (!RenderBuffer.isCanvas()) throw new IllegalStateException("No canvas is selected");
-            closeCanvas();
+            id = options.string("id", null);
+            duration = options.contains("duration") ? options.number("duration", 0) : null;
+            RenderBuffer.validateOptions(id, duration);
+            SectionState settings = sectionState(options);
+            style = new SectionState(settings.layout(), settings.textShadow(), settings.textColor(), 0, 1, 1, settings.opacity());
+            drawing = new CanvasDrawing(width, height, inline ? style.layout().scale() : 1,
+                    options.bool("clip", true), options.bool("visible", true));
+        }
+
+        CanvasDrawing drawing() {
+            if (drawing == null || INVOCATION_STATES.peek() != invocation) {
+                throw new IllegalStateException("Canvas methods are only available during its drawing callback");
+            }
+            return drawing;
+        }
+
+        public void publish() {
+            CanvasDrawing completed = drawing();
+            completed.setOpacity(style.opacity() * (inline ? currentState.opacity() : 1));
+            RenderBuffer.addCanvas(style.layout(), completed, inline, id, duration);
+        }
+
+        @Override public void close() { drawing = null; }
+    }
+
+    public static Canvas createCanvas(LuaTableValue options) { return new Canvas(options); }
+
+    @FunctionalInterface
+    private interface CanvasDraw<T> {
+        void draw(Canvas canvas, float x, float y, T value, LuaTableValue options);
+    }
+
+    private static <T> void registerCanvasDraw(ModelBuilder<Canvas> canvas, String name, String description,
+                                                String valueName, LuaType<T> type, LuaType<LuaTableValue> options,
+                                                CanvasDraw<T> action) {
+        var method = canvas.method(name, LuaType.nil(), description);
+        var x = method.parameter("x", LuaType.number(), "Local X");
+        var y = method.parameter("y", LuaType.number(), "Local Y");
+        var value = method.parameter(valueName, type, "Value to draw");
+        var opts = method.optionalParameter("options", options, "Rendering options");
+        method.call((self, args) -> {
+            action.draw(self, CanvasModule.coordinate(args.get(x), "x"), CanvasModule.coordinate(args.get(y), "y"),
+                    args.get(value), args.get(opts));
             return null;
         });
     }
 
-    private static void closeCanvas() {
-        if (!RenderBuffer.isCanvas()) return;
-        RenderBuffer.endCanvas();
-        currentState = canvasPreviousState;
-        canvasPreviousState = null;
+    private record Draw(CanvasDrawing canvas, SectionState style, CanvasTransform transform, float opacity) {
+        float textScale(LuaTableValue options) { return canvas == null ? scale(options, "scale", 1) * style.textScale() : 1; }
+        float iconScale(LuaTableValue options) { return canvas == null ? scale(options, "scale", 1) * style.iconScale() : 1; }
+        int background(LuaTableValue options) { return resolveColor(options, "backgroundColor", style.backgroundColor()); }
+
+        void add(RenderElement element, boolean newLine) {
+            if (canvas == null) RenderBuffer.add(element, transform, newLine);
+            else canvas.addContent(element, transform);
+        }
     }
 
-    private static CanvasTransform prepareDraw(LuaTableValue options) {
-        RenderBuffer.opacity(currentState.opacity() * opacity(options));
-        boolean canvas = RenderBuffer.isCanvas();
-        if (canvas && newLine(options)) throw new IllegalArgumentException("Canvas does not support automatic line breaks");
-
-        CanvasTransform transform = transform(options, offset(options, "offsetX"), offset(options, "offsetY"),
-                canvas ? CanvasModule.number(options, "scale", 1) : 1);
-        RenderBuffer.drawTransform(transform);
-        return transform;
+    private static Draw prepareDraw(LuaTableValue options, Canvas canvas, float x, float y) {
+        if (canvas != null) {
+            return new Draw(canvas.drawing(), canvas.style, transform(options, x, y, CanvasModule.number(options, "scale", 1)),
+                    opacity(options));
+        }
+        return new Draw(null, currentState, transform(options, offset(options, "offsetX"), offset(options, "offsetY"), 1),
+                currentState.opacity() * opacity(options));
     }
 
     private static CanvasTransform transform(LuaTableValue options, float x, float y, float scale) {
@@ -306,24 +347,70 @@ public final class RenderModule {
                 "Text with formatting, or any value converted to a string");
         LuaParameter<LuaTableValue> options = draw.optionalParameter("options", optionsType, "Text options");
         draw.call(arguments -> {
-            drawText(RenderText.of(arguments.get(text)), arguments.get(options), newline);
+            drawText(RenderText.of(arguments.get(text)), arguments.get(options), newline, null, 0, 0);
             return null;
         });
     }
 
     private static LuaType<LuaTableValue> drawOptions() {
-        return LuaType.inputTable("DrawOptions", fields -> fields
-                .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies section opacity and color alpha; defaults to 1")
-                .optional("backgroundColor", COLOR, "Background color")
-                .optional("offsetX", LuaType.number(), "Horizontal offset from the canvas origin or row position; defaults to 0")
-                .optional("offsetY", LuaType.number(), "Vertical offset from the canvas origin or row position; defaults to 0")
-                .optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees after layout; defaults to 0")
-                .optional("originX", LuaType.number(),
-                        "Rotation pivot X in unscaled pixels from the element's top-left; defaults to 0")
-                .optional("originY", LuaType.number(),
-                        "Rotation pivot Y in unscaled pixels from the element's top-left; defaults to 0")
-                .optional("scale", LuaType.number(),
-                        "Scale multiplied by the section scale and the applicable text or icon scale"));
+        return LuaType.inputTable("DrawOptions", fields -> {
+            opacityOption(fields);
+            backgroundOption(fields);
+            fields.optional("offsetX", LuaType.number(), "Horizontal offset from the row position; defaults to 0")
+                    .optional("offsetY", LuaType.number(), "Vertical offset from the row position; defaults to 0");
+            transformOptions(fields);
+        });
+    }
+
+    private static void opacityOption(LuaType.InputTableBuilder fields) {
+        fields.optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies parent opacity and color alpha; defaults to 1");
+    }
+
+    private static void backgroundOption(LuaType.InputTableBuilder fields) {
+        fields.optional("backgroundColor", COLOR, "Background color");
+    }
+
+    private static void transformOptions(LuaType.InputTableBuilder fields) {
+        fields.optional("rotation", LuaType.number(), "Clockwise 2D rotation in degrees; defaults to 0")
+                .optional("originX", LuaType.number(), "Rotation pivot X from the element's unscaled top-left; defaults to 0")
+                .optional("originY", LuaType.number(), "Rotation pivot Y from the element's unscaled top-left; defaults to 0")
+                .optional("scale", LuaType.number(), "Element scale; defaults to 1");
+    }
+
+    private static LuaType.InputTableBuilder blendOption(LuaType.InputTableBuilder fields) {
+        return fields.optional("blend", LuaType.union(LuaType.literal("normal"), LuaType.literal("invert")),
+                "Texture blending mode; invert uses Minecraft crosshair blending (default: normal)");
+    }
+
+    private static LuaType<LuaTableValue> textOptions(String name, LuaType<LuaTableValue> parent) {
+        return LuaType.inputTable(name, parent, fields -> fields
+                .optional("color", COLOR, "Default color for text without a component color; defaults to the section or canvas setting")
+                .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the section or canvas setting"));
+    }
+
+    private static LuaType<LuaTableValue> stackOptions(String name, LuaType<LuaTableValue> parent) {
+        return LuaType.inputTable(name, parent, fields -> fields
+                .optional("showDurabilityBar", LuaType.bool(), "Show durability bar")
+                .optional("showCount", LuaType.bool(), "Show stack count")
+                .optional("showGlint", LuaType.bool(), "Show enchantment glint")
+                .optional("drawAir", LuaType.bool(), "Reserve one item width for an empty stack"));
+    }
+
+    private static LuaType<LuaTableValue> blockOptions(String name, LuaType<LuaTableValue> parent) {
+        return LuaType.inputTable(name, parent, fields -> fields
+                .optional("yaw", LuaType.number(), "Horizontal viewing angle in degrees; defaults to 45")
+                .optional("pitch", LuaType.number(), "Vertical viewing angle in degrees; defaults to -30")
+                .optional("roll", LuaType.number(), "Clockwise rotation around the viewing axis in degrees; defaults to 0")
+                .optional("drawAir", LuaType.bool(), "Reserve one block width for air")
+                .optional("showBreakOverlay", LuaType.bool(), "Show the local player's breaking cracks on a placed Block; defaults to false"));
+    }
+
+    private static LuaType<LuaTableValue> entityOptions(String name, LuaType<LuaTableValue> parent) {
+        return LuaType.inputTable(name, parent, fields -> fields
+                .optional("yaw", LuaType.number(), "Horizontal viewing angle offset in degrees")
+                .optional("pitch", LuaType.number(), "Vertical viewing angle offset in degrees")
+                .optional("fullBright", LuaType.bool(), "Use maximum lighting; defaults to true")
+                .optional("useEntityRotation", LuaType.bool(), "Use the entity's current rotation as the base for yaw and pitch offsets"));
     }
 
     private static LuaType<LuaTableValue> sectionPlacementOptions() {
@@ -384,7 +471,6 @@ public final class RenderModule {
 
     private static void applySection(LuaTableValue options) {
         options = LuaTableValue.orEmpty(options);
-        closeCanvas();
         SectionState state = sectionState(options);
         String id = options.string("id", null);
         Double duration = options.contains("duration") ? options.number("duration", 0) : null;
@@ -448,20 +534,19 @@ public final class RenderModule {
         throw new IllegalArgumentException("Row height must be a positive integer or 'auto'");
     }
 
-    private static void drawText(RenderText text, LuaTableValue options, boolean newline) {
+    private static void drawText(RenderText text, LuaTableValue options, boolean newline, Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
-        if (RenderBuffer.isCanvas() && newline) throw new IllegalArgumentException("Canvas does not support line breaks");
-        RenderBuffer.addText(text, RenderBuffer.isCanvas() ? 1 : scale(options, "scale", 1) * currentState.textScale(),
-                resolveColor(options, "color", currentState.textColor()),
-                resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                options.bool("shadow", currentState.textShadow()),
-                transform.x(), transform.y(), newline);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
+        draw.add(new RenderElement.Text(text, resolveColor(options, "color", draw.style().textColor()),
+                draw.background(options), options.bool("shadow", draw.style().textShadow()),
+                transform.x(), transform.y(), draw.opacity(), draw.textScale(options)), newline);
     }
 
-    private static void drawStack(ItemStack stack, LuaTableValue options) {
+    private static void drawStack(ItemStack stack, LuaTableValue options, Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
         boolean showCount = options.bool("showCount", true);
         boolean showDurability = options.bool("showDurabilityBar", true);
         boolean drawAir = options.bool("drawAir", false);
@@ -471,23 +556,25 @@ public final class RenderModule {
         if (options.contains("showGlint")) {
             value.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, options.bool("showGlint", true));
         }
-        RenderBuffer.addStack(value, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), newLine(options), drawAir);
+        draw.add(new RenderElement.Stack(value, draw.iconScale(options), draw.background(options),
+                transform.x(), transform.y(), drawAir, draw.opacity()), newLine(options));
     }
 
-    private static void drawItem(Object reference, LuaTableValue options) {
+    private static void drawItem(Object reference, LuaTableValue options, Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
         Item item = reference instanceof ItemStack stack
                 ? stack.getItem()
                 : Registries.ITEM.get(itemIdentifier((String) reference, Registries.ITEM::containsId));
-        RenderBuffer.addItem(new ItemStack(item), iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), newLine(options));
+        draw.add(new RenderElement.Item(new ItemStack(item), draw.iconScale(options), draw.background(options),
+                transform.x(), transform.y(), draw.opacity()), newLine(options));
     }
 
-    private static void drawBlock(Object reference, LuaTableValue options) {
+    private static void drawBlock(Object reference, LuaTableValue options, Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
         BlockState state;
         if (reference instanceof CoreModels.BlockView block) {
             state = block.state();
@@ -501,10 +588,9 @@ public final class RenderModule {
         CoreModels.BlockView block = reference instanceof CoreModels.BlockView value ? value : null;
         double progress = block != null && options.bool("showBreakOverlay", false)
                 ? BlockModel.breakProgress(block, MinecraftClient.getInstance()) : 0;
-        RenderBuffer.addBlock(state, iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
-                angle(options, "roll"), block == null ? null : block.pos(),
-                breakStage(progress), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), newLine(options), options.bool("drawAir", false));
+        draw.add(new RenderElement.Block(state, draw.iconScale(options), angle(options, "yaw", 45), angle(options, "pitch", -30),
+                angle(options, "roll"), block == null ? null : block.pos(), breakStage(progress),
+                options.bool("drawAir", false), draw.background(options), transform.x(), transform.y(), draw.opacity()), newLine(options));
     }
 
     static Identifier itemIdentifier(String id, Predicate<Identifier> itemExists) {
@@ -518,14 +604,14 @@ public final class RenderModule {
         return identifier;
     }
 
-    private static void drawEntity(Object reference, LuaTableValue options) {
+    private static void drawEntity(Object reference, LuaTableValue options, Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
         Entity entity = reference instanceof Entity value ? value : resolveEntity((String) reference);
-        RenderBuffer.addEntity(entity, iconScale(options), angle(options, "yaw"), angle(options, "pitch"),
+        draw.add(new RenderElement.Entity(entity, draw.iconScale(options), angle(options, "yaw"), angle(options, "pitch"),
                 bool(options, "fullBright", true), bool(options, "useEntityRotation", false),
-                resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), newLine(options));
+                draw.background(options), transform.x(), transform.y(), draw.opacity()), newLine(options));
     }
 
     private static Entity resolveEntity(String value) {
@@ -605,23 +691,21 @@ public final class RenderModule {
         return packTextures != null && path.indexOf(':') < 0 ? packTextures.get(path) : null;
     }
 
-    private static void drawTexture(Object source, LuaTableValue options, Supplier<ResourceFactory> resources) {
+    private static void drawTexture(Object source, LuaTableValue options, Supplier<ResourceFactory> resources,
+                                    Canvas canvas, float x, float y) {
         options = LuaTableValue.orEmpty(options);
-        CanvasTransform transform = prepareDraw(options);
+        Draw draw = prepareDraw(options, canvas, x, y);
+        CanvasTransform transform = draw.transform();
         TextureImage image = source instanceof TextureImage loaded ? loaded : hudPackImage((String) source);
         Identifier texture = image == null ? textureIdentifier((String) source,
                 id -> resources.get().getResource(id).isPresent()) : image.id();
-        if (RenderBuffer.isCanvas()) {
-            if (image == null) CanvasModule.drawImage(texture, options, transform);
-            else CanvasModule.drawImage(image, options, transform);
+        if (draw.canvas() != null) {
+            if (image == null) CanvasModule.drawImage(draw.canvas(), texture, options, transform, draw.opacity());
+            else CanvasModule.drawImage(draw.canvas(), image, options, transform, draw.opacity());
             return;
         }
-        if (options.contains("width") || options.contains("height")
-                || options.contains("region") || options.contains("nineSlice")) {
-            throw new IllegalArgumentException("Texture size, region and nineSlice require a canvas");
-        }
-        RenderBuffer.addTexture(texture, image, iconScale(options), resolveColor(options, "backgroundColor", currentState.backgroundColor()),
-                transform.x(), transform.y(), invertTextureBlend(options), newLine(options));
+        draw.add(new RenderElement.Texture(texture, draw.iconScale(options), draw.background(options),
+                transform.x(), transform.y(), draw.opacity(), image, invertTextureBlend(options)), newLine(options));
     }
 
     static boolean invertTextureBlend(LuaTableValue options) {
@@ -640,10 +724,6 @@ public final class RenderModule {
         Identifier texture = Identifier.tryParse(path);
         if (texture == null) throw new IllegalArgumentException("Invalid texture path: " + path);
         return texture;
-    }
-
-    private static float iconScale(LuaTableValue options) {
-        return RenderBuffer.isCanvas() ? 1 : scale(options, "scale", 1) * currentState.iconScale();
     }
 
     public static int breakStage(double progress) {

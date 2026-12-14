@@ -22,11 +22,7 @@ final class CanvasModule {
     private CanvasModule() {}
 
     static float number(LuaTableValue options, String key, float fallback) {
-        double value = LuaTableValue.orEmpty(options).number(key, fallback);
-        if (!Double.isFinite(value) || Math.abs(value) > 1_000_000) {
-            throw new IllegalArgumentException(key + " must be finite and between -1000000 and 1000000");
-        }
-        return (float) value;
+        return coordinate(LuaTableValue.orEmpty(options).number(key, fallback), key);
     }
 
     static float length(LuaTableValue options, String key, float fallback) {
@@ -35,7 +31,14 @@ final class CanvasModule {
         return value;
     }
 
-    static void register(LuaApiRegistrar api, LuaType<Text> textType) {
+    static float coordinate(double value, String name) {
+        if (!Double.isFinite(value) || Math.abs(value) > 1_000_000) {
+            throw new IllegalArgumentException(name + " must be finite and between -1000000 and 1000000");
+        }
+        return (float) value;
+    }
+
+    static void register(LuaApiRegistrar api, ModelBuilder<RenderModule.Canvas> canvas, LuaType<Text> textType) {
         var shapeOptions = LuaType.inputTable("CanvasShapeOptions", fields -> fields
                 .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1"));
         LuaType<LuaTableValue> rect = LuaType.inputTable("RectOptions", shapeOptions, fields -> fields
@@ -51,17 +54,17 @@ final class CanvasModule {
         LuaType<LuaTableValue> stroke = LuaType.inputTable("StrokeOptions", shapeOptions, fields -> fields
                 .optional("color", COLOR, "Color; defaults to white")
                 .optional("thickness", LuaType.number(), "Stroke width; circle defaults to filled, line and arc to 1"));
-        registerShape(api, "drawRect", List.of("x", "y", "width", "height"), rect, false,
+        registerShape(canvas, "rect", List.of("x", "y", "width", "height"), rect, false,
                 (p, o) -> CanvasGeometry.rect(p[0], p[1], p[2], p[3], length(o, "radius", 0),
                         color(o, "color"), length(o, "borderWidth", 0), color(o, "borderColor")));
-        registerShape(api, "drawGradient", List.of("x", "y", "width", "height"), gradient, true,
+        registerShape(canvas, "gradient", List.of("x", "y", "width", "height"), gradient, true,
                 (p, o) -> CanvasGeometry.gradient(p[0], p[1], p[2], p[3], color(o, "fromColor"),
                         color(o, "toColor"), "horizontal".equals(o.string("direction", "vertical"))));
-        registerShape(api, "drawLine", List.of("x1", "y1", "x2", "y2"), stroke, false,
+        registerShape(canvas, "line", List.of("x1", "y1", "x2", "y2"), stroke, false,
                 (p, o) -> CanvasGeometry.line(p[0], p[1], p[2], p[3], length(o, "thickness", 1), color(o, "color")));
-        registerShape(api, "drawCircle", List.of("cx", "cy", "radius"), stroke, false,
+        registerShape(canvas, "circle", List.of("cx", "cy", "radius"), stroke, false,
                 (p, o) -> CanvasGeometry.arc(p[0], p[1], p[2], 0, 360, length(o, "thickness", p[2]), color(o, "color")));
-        registerShape(api, "drawArc", List.of("cx", "cy", "radius", "startAngle", "sweepAngle"), stroke, false,
+        registerShape(canvas, "arc", List.of("cx", "cy", "radius", "startAngle", "sweepAngle"), stroke, false,
                 (p, o) -> CanvasGeometry.arc(p[0], p[1], p[2], p[3], p[4], length(o, "thickness", 1), color(o, "color")));
 
         var measureOptions = LuaType.inputTable("MeasureTextOptions", fields -> fields
@@ -82,25 +85,20 @@ final class CanvasModule {
 
     private interface Shape { List<CanvasGeometry.Quad> create(float[] parameters, LuaTableValue options); }
 
-    private static void registerShape(LuaApiRegistrar api, String name, List<String> names,
+    private static void registerShape(ModelBuilder<RenderModule.Canvas> canvas, String name, List<String> names,
                                        LuaType<LuaTableValue> options, boolean requiredOptions, Shape shape) {
-        var function = api.root().function(name, LuaType.nil(), "Draw in the selected canvas using local GUI coordinates.");
+        var function = canvas.method(name, LuaType.nil(), "Draw using local GUI coordinates.");
         var parameters = names.stream().map(n -> function.parameter(n, LuaType.number(), "Local " + n)).toList();
         var opts = requiredOptions ? function.parameter("options", options, "Shape options")
                 : function.optionalParameter("options", options, "Shape options");
-        function.call(args -> {
-            if (!RenderBuffer.isCanvas()) throw new IllegalStateException("Select a canvas before drawing shapes");
+        function.call((self, args) -> {
+            CanvasDrawing drawing = self.drawing();
             float[] values = new float[parameters.size()];
             for (int i = 0; i < values.length; i++) {
-                double value = args.get(parameters.get(i));
-                if (!Double.isFinite(value) || Math.abs(value) > 1_000_000) {
-                    throw new IllegalArgumentException(names.get(i) + " must be finite and between -1000000 and 1000000");
-                }
-                values[i] = (float) value;
+                values[i] = coordinate(args.get(parameters.get(i)), names.get(i));
             }
             LuaTableValue shapeOptions = LuaTableValue.orEmpty(args.get(opts));
-            RenderBuffer.opacity(RenderModule.currentSectionState().opacity() * RenderModule.opacity(shapeOptions));
-            RenderBuffer.addMesh(shape.create(values, shapeOptions));
+            drawing.addMesh(shape.create(values, shapeOptions), RenderModule.opacity(shapeOptions));
             return null;
         });
     }
@@ -109,24 +107,24 @@ final class CanvasModule {
         return options.contains(key) ? ColorType.toArgb(options.get(key)) : 0xFFFFFFFF;
     }
 
-    static void drawImage(Identifier texture, LuaTableValue options, CanvasTransform transform) {
+    static void drawImage(CanvasDrawing drawing, Identifier texture, LuaTableValue options, CanvasTransform transform, float opacity) {
         ImageSize size = IMAGE_SIZES.computeIfAbsent(texture, CanvasModule::readSize);
-        drawImage(texture, size.width, size.height, options, transform);
+        drawImage(drawing, texture, size.width, size.height, options, transform, opacity);
     }
 
-    static void drawImage(Identifier texture, int sourceWidth, int sourceHeight,
-                          LuaTableValue options, CanvasTransform transform) {
-        drawImage(texture, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight, options, transform);
+    static void drawImage(CanvasDrawing drawing, Identifier texture, int sourceWidth, int sourceHeight,
+                          LuaTableValue options, CanvasTransform transform, float opacity) {
+        drawImage(drawing, texture, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight, options, transform, opacity);
     }
 
-    static void drawImage(TextureImage image, LuaTableValue options, CanvasTransform transform) {
-        drawImage(image.id(), image.sourceWidth(), image.sourceHeight(), image.x(), image.y(),
-                image.width(), image.height(), options, transform);
+    static void drawImage(CanvasDrawing drawing, TextureImage image, LuaTableValue options, CanvasTransform transform, float opacity) {
+        drawImage(drawing, image.id(), image.sourceWidth(), image.sourceHeight(), image.x(), image.y(),
+                image.width(), image.height(), options, transform, opacity);
     }
 
-    private static void drawImage(Identifier texture, int sourceWidth, int sourceHeight,
+    private static void drawImage(CanvasDrawing drawing, Identifier texture, int sourceWidth, int sourceHeight,
                                   int x, int y, int width, int height,
-                                  LuaTableValue options, CanvasTransform transform) {
+                                  LuaTableValue options, CanvasTransform transform, float opacity) {
         options = LuaTableValue.orEmpty(options);
         LuaTableValue region = options.table("region");
         LuaTableValue slice = options.table("nineSlice");
@@ -146,9 +144,9 @@ final class CanvasModule {
                 || (long) left + right >= width || (long) top + bottom >= height) {
             throw new IllegalArgumentException("Nine-slice borders must leave a nonempty source center");
         }
-        RenderBuffer.addImage(texture, sourceWidth, sourceHeight, length(options, "width", sw), length(options, "height", sh),
+        drawing.addImage(texture, sourceWidth, sourceHeight, length(options, "width", sw), length(options, "height", sh),
                 x + sx, y + sy, sw, sh, left, right, top, bottom, slice != null,
-                RenderModule.invertTextureBlend(options), transform);
+                RenderModule.invertTextureBlend(options), transform, opacity);
     }
 
     static void clearImageSizes() { IMAGE_SIZES.clear(); }

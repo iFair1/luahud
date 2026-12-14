@@ -31,8 +31,9 @@ final class CanvasPainter {
             }
             for (var recorded : canvas.commands()) {
                 var command = recorded instanceof CanvasDrawing.Faded faded ? faded.command() : recorded;
-                float opacity = recorded instanceof CanvasDrawing.Faded faded ? faded.opacity()
+                float commandOpacity = recorded instanceof CanvasDrawing.Faded faded ? faded.opacity()
                         : command instanceof CanvasDrawing.Content content ? content.element().opacity() : 1;
+                float opacity = canvas.opacity() * commandOpacity;
                 if (opacity == 0) continue;
                 Opacity.begin(context, opacity);
                 try {

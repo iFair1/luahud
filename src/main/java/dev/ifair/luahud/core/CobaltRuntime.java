@@ -14,8 +14,10 @@ import org.squiddev.cobalt.compiler.CompileException;
 import org.squiddev.cobalt.debug.DebugFrame;
 import org.squiddev.cobalt.debug.DebugHook;
 import org.squiddev.cobalt.debug.DebugState;
+import org.squiddev.cobalt.function.Dispatch;
 import org.squiddev.cobalt.function.LibFunction;
 import org.squiddev.cobalt.function.LuaFunction;
+import org.squiddev.cobalt.function.ResumableVarArgFunction;
 import org.squiddev.cobalt.lib.CoreLibraries;
 
 import java.io.ByteArrayInputStream;
@@ -264,7 +266,7 @@ public final class CobaltRuntime {
                         ? callback.environment.converter().toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
                         : Constants.NONE;
                 LuaState state = callback.environment.state();
-                LuaThread.run(new LuaThread(state, callback.function), arguments);
+                runEventCallback(state, callback.function, arguments);
                 throwIfTimedOut();
                 return false;
             } catch (LuaError error) {
@@ -277,6 +279,35 @@ public final class CobaltRuntime {
             RenderModule.endInvocation();
             currentProfile = previousProfile;
         }
+    }
+
+    private static void runEventCallback(LuaState state, LuaFunction function, Varargs arguments) throws LuaError {
+        if (state.getCurrentThread().getStatus() != LuaThread.Status.RUNNING) {
+            LuaThread.run(new LuaThread(state, function), arguments);
+            return;
+        }
+
+        // Starting another Java-driven Lua thread on the same state would leave it selected
+        // when the outer event callback resumes. Keep reentrant events on the active stack.
+        LibFunction nested = LibFunction.createV((luaState, args) -> {
+            var call = new ProtectedCall(DebugState.get(luaState).getStackUnsafe(), null);
+            try {
+                return call.apply(luaState, function, args).asBoolAndResult();
+            } catch (UnwindThrowable unwind) {
+                try {
+                    return call.resumeError(luaState, new LuaError("Nested event callbacks cannot yield")).asBoolAndResult();
+                } catch (UnwindThrowable unexpected) {
+                    throw new IllegalStateException("Protected call without an error handler yielded", unexpected);
+                }
+            }
+        });
+        Varargs result;
+        try {
+            result = Dispatch.invoke(state, nested, arguments);
+        } catch (UnwindThrowable unexpected) {
+            throw new IllegalStateException("Nested event wrapper yielded", unexpected);
+        }
+        if (!result.first().toBoolean()) throw new LuaError(result.arg(2));
     }
 
     private WatchdogState beginWatchdog() {
@@ -412,6 +443,7 @@ public final class CobaltRuntime {
 
     private LuaFunction function(Environment environment, ApiRegistry.FunctionNode definition, String path) {
         LuaValueConverter converter = environment.converter();
+        if (definition.special() == ApiRegistry.SpecialFunction.CANVAS) return canvasFunction(converter, definition);
         return LibFunction.createV((luaState, args) -> {
             try {
                 if (definition.special() == ApiRegistry.SpecialFunction.EVENT) {
@@ -485,6 +517,53 @@ public final class CobaltRuntime {
                 throw LuaValueConverter.providerError(path, error);
             }
         });
+    }
+
+    private record CanvasCall(RenderModule.Canvas canvas, ProtectedCall callback) {}
+
+    private LuaFunction canvasFunction(LuaValueConverter converter, ApiRegistry.FunctionNode definition) {
+        LuaType<?> optionsType = definition.parameters().getFirst().type();
+        LuaType<?> canvasType = definition.parameters().get(1).type().elementType();
+        return new ResumableVarArgFunction<CanvasCall>() {
+            @Override
+            protected Varargs invoke(LuaState state, DebugFrame frame, Varargs args) throws LuaError, UnwindThrowable {
+                LuaFunction draw = args.arg(2).checkFunction();
+                LuaTableValue options = (LuaTableValue) converter.fromLua(args.arg(1), optionsType);
+                RenderModule.Canvas canvas;
+                try {
+                    canvas = RenderModule.createCanvas(options);
+                } catch (IllegalArgumentException error) {
+                    throw LuaValueConverter.providerError("lh.canvas", error);
+                }
+                LuaValue receiver = converter.toLua(canvas, canvasType, "lh.canvas", definition.providerId());
+                CanvasCall call = new CanvasCall(canvas, new ProtectedCall(frame, null));
+                frame.state = call;
+                return finish(call, call.callback().apply(state, draw, receiver));
+            }
+
+            @Override
+            public Varargs resume(LuaState state, CanvasCall call, Varargs result) throws LuaError, UnwindThrowable {
+                return finish(call, call.callback().resume(state, result));
+            }
+
+            @Override
+            public Varargs resumeError(LuaState state, CanvasCall call, LuaError error) throws LuaError, UnwindThrowable {
+                return finish(call, call.callback().resumeError(state, error));
+            }
+
+            private Varargs finish(CanvasCall call, ProtectedCall.Result result) throws LuaError {
+                try (RenderModule.Canvas canvas = call.canvas()) {
+                    if (!result.isSuccess()) throw new LuaError(result.result().first());
+                    throwIfTimedOut();
+                    try {
+                        canvas.publish();
+                    } catch (IllegalStateException error) {
+                        throw LuaValueConverter.providerError("lh.canvas", error);
+                    }
+                    return Constants.NIL;
+                }
+            }
+        };
     }
 
     private static ProfileStorage storage(Environment environment) throws LuaError {

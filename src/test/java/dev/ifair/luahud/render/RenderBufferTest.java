@@ -18,7 +18,7 @@ class RenderBufferTest {
 
     @Test void newlineClosesTheCurrentRowAndCreatesEmptyRowsAtRowBoundaries() {
         RenderBuffer.beginSection(SectionLayout.defaults(Anchor.TOP_LEFT, 2, 2));
-        RenderBuffer.addText(new RenderText.Literal("first"), 1f, 0, 0, false, 0, 0, false);
+        RenderBuffer.add(new RenderElement.Text(new RenderText.Literal("first"), 0, 0, false, 0, 0), CanvasTransform.IDENTITY, false);
 
         RenderBuffer.newLine(2);
 

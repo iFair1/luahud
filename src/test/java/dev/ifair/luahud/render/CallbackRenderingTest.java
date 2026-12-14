@@ -29,7 +29,7 @@ class CallbackRenderingTest {
         api.event("render", "");
         api.event("damage", "");
         registry.addEventFunctions();
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         if (clock != null) {
             api.root().function("expire", LuaType.nil(), "").call(arguments -> {
                 clock.set(26_000_000L);

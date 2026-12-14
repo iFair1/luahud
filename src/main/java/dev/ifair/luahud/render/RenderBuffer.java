@@ -1,12 +1,7 @@
 package dev.ifair.luahud.render;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
 
 import java.util.List;
 
@@ -61,123 +56,23 @@ public final class RenderBuffer {
         invalidateLayout();
     }
 
-    public static boolean isCanvas() { return QUEUE.isCanvas(); }
+    public static void validateOptions(String id, Double duration) {
+        RenderQueue.validateOptions(id, duration);
+    }
 
-    public static void beginCanvas(SectionLayout layout, float width, float height, float scale,
-                                   boolean clip, boolean visible, boolean inline, String id, Double duration) {
-        QUEUE.beginCanvas(layout, width, height, scale, clip, visible, inline, id, duration);
+    public static void addCanvas(SectionLayout layout, CanvasDrawing drawing, boolean inline, String id, Double duration) {
+        QUEUE.addCanvas(layout, drawing, inline, id, duration);
         invalidateLayout();
     }
 
-    public static void endCanvas() {
-        if (!QUEUE.isCanvas()) throw new IllegalStateException("No canvas is selected");
-        QUEUE.closeCanvas();
-    }
-
-    public static void opacity(float value) { QUEUE.opacity(value); }
-
-    public static void drawTransform(CanvasTransform transform) { QUEUE.transform(transform); }
-
-    public static void addMesh(List<CanvasGeometry.Quad> quads) {
-        QUEUE.command(new CanvasDrawing.Mesh(quads));
-        invalidateLayout();
-    }
-
-    public static void addImage(Identifier texture, int sourceWidth, int sourceHeight, float width, float height,
-                                int sourceX, int sourceY, int regionWidth, int regionHeight,
-                                int left, int right, int top, int bottom, boolean nineSlice, boolean invertBlend,
-                                CanvasTransform transform) {
-        QUEUE.command(new CanvasDrawing.Image(texture, sourceWidth, sourceHeight, width, height,
-                sourceX, sourceY, regionWidth, regionHeight, left, right, top, bottom, nineSlice, invertBlend, transform));
+    public static void add(RenderElement element, CanvasTransform transform, boolean newLine) {
+        QUEUE.add(element, transform, newLine);
         invalidateLayout();
     }
 
     public static void newLine(int count) {
         if (count <= 0) throw new IllegalArgumentException("Newline count must be greater than zero");
         for (int i = 0; i < count; i++) QUEUE.newLine();
-        invalidateLayout();
-    }
-
-    public static void addText(
-            RenderText text,
-            float scale,
-            int textColor,
-            int backgroundColor,
-            boolean shadow,
-            float offsetX,
-            float offsetY,
-            boolean newLine
-    ) {
-        QUEUE.add(new RenderElement.Text(
-                text, textColor, backgroundColor, shadow, offsetX, offsetY, 1, scale), newLine);
-        invalidateLayout();
-    }
-
-    public static void addStack(
-            ItemStack itemStack,
-            float scale,
-            int backgroundColor,
-            float offsetX,
-            float offsetY,
-            boolean newLine,
-            boolean drawAir
-    ) {
-        QUEUE.add(new RenderElement.Stack(
-                itemStack, scale, backgroundColor, offsetX, offsetY, drawAir), newLine);
-        invalidateLayout();
-    }
-
-    public static void addItem(
-            ItemStack itemStack,
-            float scale,
-            int backgroundColor,
-            float offsetX,
-            float offsetY,
-            boolean newLine
-    ) {
-        QUEUE.add(new RenderElement.Item(
-                itemStack, scale, backgroundColor, offsetX, offsetY), newLine);
-        invalidateLayout();
-    }
-
-    public static void addBlock(BlockState state, float scale, float yaw, float pitch, float roll,
-                                BlockPos sourcePos, int breakStage,
-                                int backgroundColor, float offsetX, float offsetY, boolean newLine, boolean drawAir) {
-        QUEUE.add(new RenderElement.Block(state, scale, yaw, pitch, roll,
-                sourcePos, breakStage, drawAir, backgroundColor, offsetX, offsetY, 1), newLine);
-        invalidateLayout();
-    }
-
-    public static void addEntity(
-            Entity entity,
-            float scale,
-            float yaw,
-            float pitch,
-            boolean fullBright,
-            boolean useEntityRotation,
-            int backgroundColor,
-            float offsetX,
-            float offsetY,
-            boolean newLine
-    ) {
-        QUEUE.add(new RenderElement.Entity(
-                entity, scale, yaw, pitch, fullBright, useEntityRotation,
-                backgroundColor, offsetX, offsetY), newLine);
-        invalidateLayout();
-    }
-
-    public static void addTexture(
-            Identifier texture,
-            TextureImage image,
-            float scale,
-            int backgroundColor,
-            float offsetX,
-            float offsetY,
-            boolean invertBlend,
-            boolean newLine
-    ) {
-        QUEUE.add(new RenderElement.Texture(
-                texture, scale, backgroundColor, offsetX, offsetY, 1, image, invertBlend), newLine);
         invalidateLayout();
     }
 

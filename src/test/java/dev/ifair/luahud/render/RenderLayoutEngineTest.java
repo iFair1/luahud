@@ -107,9 +107,9 @@ class RenderLayoutEngineTest {
         SectionLayout options = SectionLayout.defaults(Anchor.TOP_LEFT, 2, 2);
         RenderQueue queue = new RenderQueue();
         queue.beginSection(options);
-        queue.add(text("first"), false);
+        queue.add(text("first"), CanvasTransform.IDENTITY, false);
         queue.beginSection(options);
-        queue.add(text("second"), true);
+        queue.add(text("second"), CanvasTransform.IDENTITY, true);
 
         RenderLayout layout = engine.layout(queue.sections(), TEXT_WIDTH, TEXT_HEIGHT, 100, 60);
 

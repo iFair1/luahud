@@ -5,7 +5,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 
-sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, RenderElement.Item, RenderElement.Entity, RenderElement.Block, RenderElement.Texture, RenderElement.Canvas {
+public sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, RenderElement.Item, RenderElement.Entity, RenderElement.Block, RenderElement.Texture, RenderElement.Canvas {
     default float opacity() { return 1; }
     int backgroundColor();
     float offsetX();

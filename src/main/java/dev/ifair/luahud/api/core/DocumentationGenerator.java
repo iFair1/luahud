@@ -75,7 +75,8 @@ public final class DocumentationGenerator {
         switch (type.kind()) {
             case NIL, ANY, STRING, INTEGER, NUMBER, BOOLEAN, FUNCTION -> {
                 item.addProperty("kind", "primitive");
-                item.addProperty("name", type.luaName());
+                item.addProperty("name", type.kind() == LuaType.Kind.FUNCTION
+                        ? context.type(type, "luahud") : type.luaName());
             }
             case MODEL, INPUT_TABLE, ALIAS -> {
                 return reference(context.namedTypes.get(type.kind() == LuaType.Kind.MODEL ? type.model() : type));

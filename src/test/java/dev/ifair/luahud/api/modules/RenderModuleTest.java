@@ -43,7 +43,7 @@ class RenderModuleTest {
         registry.registrar("luahud").event("render", "");
         registry.addEventFunctions();
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, RenderModule::resetSection, 0);
         runtime.start();
@@ -66,7 +66,7 @@ class RenderModuleTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         CoreModels models = CoreModels.register(api);
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         registry.freeze();
 
         String stub = StubGenerator.generate(registry);
@@ -118,7 +118,7 @@ class RenderModuleTest {
     @Test void entityDrawValidatesTypeIdsAndStillAcceptsUuidStrings() throws Exception {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -140,7 +140,7 @@ class RenderModuleTest {
     @Test void drawingOptionsRejectMisspelledFields() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -191,7 +191,7 @@ class RenderModuleTest {
     @Test void invalidTexturePathSurfacesAsALuaError() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -215,7 +215,7 @@ class RenderModuleTest {
 
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api), () -> resources);
+        RenderModule.register(registry, CoreModels.register(api), () -> resources);
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -244,14 +244,14 @@ class RenderModuleTest {
                     assert(not pcall(function() lh.drawTexture(image, {blend = 'add'}) end))
                     lh.drawTexture(image, {blend = 'normal'})
                     lh.drawTexture(crop, {opacity = 0.5, blend = 'invert'})
-                    lh.canvas({width = 10, height = 10})
-                    lh.drawTexture(crop, {blend = 'normal'})
-                    lh.drawTexture(strip, {blend = 'invert', region = {x = 1, y = 0, width = 1, height = 1}})
-                    lh.drawTexture(strip, {width = 10, nineSlice = {left = 1, right = 0, top = 0, bottom = 0}})
-                    assert(not pcall(function()
-                        lh.drawTexture(strip, {region = {x = 1, y = 0, width = 2, height = 1}})
-                    end))
-                    lh.endCanvas()
+                    lh.canvas({width = 10, height = 10}, function(c)
+                        c:image(0, 0, crop, {blend = 'normal'})
+                        c:image(0, 0, strip, {blend = 'invert', region = {x = 1, y = 0, width = 1, height = 1}})
+                        c:image(0, 0, strip, {width = 10, nineSlice = {left = 1, right = 0, top = 0, bottom = 0}})
+                        assert(not pcall(function()
+                            c:image(0, 0, strip, {region = {x = 1, y = 0, width = 2, height = 1}})
+                        end))
+                    end)
                     """, "texture-image");
             assertEquals(0x80FF0000, runtime.global("color").checkInteger());
             assertEquals(0xFFFF0000, runtime.global("redPixel").checkInteger());
@@ -283,7 +283,7 @@ class RenderModuleTest {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         var states = new java.util.ArrayList<SectionState>();
         api.root().function("captureState", dev.ifair.luahud.api.LuaType.nil(), "Capture rendering state")
                 .call(args -> { states.add(RenderModule.currentSectionState()); return null; });
@@ -297,16 +297,16 @@ class RenderModuleTest {
                     lh.captureState()
                     lh.section({textColor = '8000b4ff', backgroundColor = 0})
                     lh.captureState()
-                    lh.canvas({width = 10, height = 10, textColor = color})
-                    lh.drawRect(0, 0, 10, 10, {color = color, borderColor = '#FFFFFF'})
-                    lh.endCanvas()
+                    lh.canvas({width = 10, height = 10, textColor = color}, function(c)
+                        c:rect(0, 0, 10, 10, {color = color, borderColor = '#FFFFFF'})
+                    end)
                     lh.section({textColor = 0xFF010203})
                     lh.captureState()
                     lh.section({textColor = 'transparent', backgroundColor = 'transparent'})
                     lh.captureState()
-                    lh.canvas({width = 10, height = 10})
-                    lh.drawRect(0, 0, 10, 10, {color = 'transparent', borderColor = 'transparent'})
-                    lh.endCanvas()
+                    lh.canvas({width = 10, height = 10}, function(c)
+                        c:rect(0, 0, 10, 10, {color = 'transparent', borderColor = 'transparent'})
+                    end)
                     """, "color-render");
             assertEquals(0x8078B4FF, states.get(0).textColor());
             assertEquals(0xFF112233, states.get(0).backgroundColor());

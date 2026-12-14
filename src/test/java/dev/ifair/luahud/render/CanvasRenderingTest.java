@@ -31,7 +31,7 @@ class CanvasRenderingTest {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
 
         var item = new ItemStack(Items.STONE);
         Text styledName = ChatText.decode(Map.of("text", "Ore", "bold", true,
@@ -50,9 +50,9 @@ class CanvasRenderingTest {
                 assert(combined:plain() == 'Ore !' and name:plain() == 'Ore' and lh.suffix:plain() == '!')
                 lh.drawln(combined, {color='#FF0000'})
                 lh.draw(42)
-                lh.canvas({width=100,height=40})
-                lh.draw(name)
-                lh.endCanvas()
+                lh.canvas({width=100,height=40}, function(canvas)
+                    canvas:text(0, 0, name)
+                end)
                 """, "styled-item-name");
 
         var rows = RenderBuffer.sections().getFirst().rows();
@@ -73,33 +73,34 @@ class CanvasRenderingTest {
     @Test void opacityMultipliesAcrossSectionsAndInlineCanvases() throws Exception {
         var runtime = runtime();
         runtime.execute("lh.section({opacity=0.5}); lh.draw('a',{opacity=0.5}); lh.draw('b'); "
-                + "lh.canvas({inline=true,width=20,height=20,opacity=0.5}); "
-                + "lh.draw('c',{opacity=0.5}); lh.drawRect(0,0,2,2,{opacity=0.5}); "
-                + "lh.endCanvas(); lh.draw('d'); lh.section(); lh.draw('e')", "opacity");
+                + "lh.canvas({inline=true,width=20,height=20,opacity=0.5}, function(c) "
+                + "c:text(0,0,'c',{opacity=0.5}); c:rect(0,0,2,2,{opacity=0.5}) "
+                + "end); lh.draw('d'); lh.section(); lh.draw('e')", "opacity");
         var elements = RenderTestAssertions.elements(RenderBuffer.sections().getFirst().rows().getFirst());
         assertEquals(0.25f, elements.get(0).opacity());
         assertEquals(0.5f, elements.get(1).opacity());
         var canvas = ((RenderElement.Canvas) elements.get(2)).drawing();
-        assertEquals(0.125f, ((CanvasDrawing.Content) canvas.commands().get(0)).element().opacity());
-        assertEquals(0.125f, ((CanvasDrawing.Faded) canvas.commands().get(1)).opacity());
+        assertEquals(0.25f, canvas.opacity());
+        assertEquals(0.5f, ((CanvasDrawing.Content) canvas.commands().get(0)).element().opacity());
+        assertEquals(0.5f, ((CanvasDrawing.Faded) canvas.commands().get(1)).opacity());
         assertEquals(0.5f, elements.get(3).opacity());
         assertEquals(1, RenderBuffer.sections().get(1).rows().getFirst().entries().getFirst().element().opacity());
     }
 
     @Test void invertBlendingSurvivesRecordingSectionAndCanvasTextures() {
         var id = net.minecraft.util.Identifier.of("test", "image.png");
-        RenderBuffer.opacity(0.5f);
-        RenderBuffer.addTexture(id, null, 1, 0, 0, 0, true, false);
+        RenderBuffer.add(new RenderElement.Texture(id, 1, 0, 0, 0, 0.5f, null, true),
+                CanvasTransform.IDENTITY, false);
         var textures = RenderTestAssertions.elements(RenderBuffer.sections().getFirst().rows().getFirst());
         var texture = (RenderElement.Texture) textures.getFirst();
         assertTrue(texture.invertBlend());
         assertEquals(0.5f, texture.opacity());
 
         var layout = SectionLayout.defaults(Anchor.TOP_LEFT, 0, 0);
-        RenderBuffer.beginCanvas(layout, 20, 20, 1, true, true, false, null, null);
-        RenderBuffer.addImage(id, 2, 2, 1, 1, 0, 0, 1, 1,
-                0, 0, 0, 0, false, true, CanvasTransform.IDENTITY);
-        RenderBuffer.endCanvas();
+        var canvas = new CanvasDrawing(20, 20, 1, true, true);
+        canvas.addImage(id, 2, 2, 1, 1, 0, 0, 1, 1,
+                0, 0, 0, 0, false, true, CanvasTransform.IDENTITY, 0.5f);
+        RenderBuffer.addCanvas(layout, canvas, false, null, null);
         var faded = (CanvasDrawing.Faded) rootCanvas(1).drawing().commands().getFirst();
         var image = (CanvasDrawing.Image) faded.command();
         assertEquals(0.5f, faded.opacity());
@@ -122,7 +123,7 @@ class CanvasRenderingTest {
         api.event("tick", "");
         api.event("render", "");
         registry.addEventFunctions();
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
@@ -133,9 +134,15 @@ class CanvasRenderingTest {
 
     @Test void recordsCommandsAndSnapshotsOptions() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({width=100,height=40,textShadow=false}); local o={offsetX=2.5,offsetY=3,scale=2,rotation=30}; "
-                + "lh.draw('A',o); o.offsetX=99; lh.drawRect(0,0,20,6,{color='#80FF0000'}); "
-                + "lh.draw('B',{offsetX=8,color='#FF0000',shadow=true}); lh.endCanvas()", "canvas");
+        runtime.execute("""
+                lh.canvas({width=100,height=40,textShadow=false}, function(c)
+                    local o = {scale=2,rotation=30}
+                    c:text(2.5,3,'A',o)
+                    o.scale = 99
+                    c:rect(0,0,20,6,{color='#80FF0000'})
+                    c:text(8,0,'B',{color='#FF0000',shadow=true})
+                end)
+                """, "canvas");
         var canvas = rootCanvas(0).drawing();
         assertEquals(3, canvas.commands().size());
         var first = (CanvasDrawing.Content) canvas.commands().getFirst();
@@ -180,9 +187,10 @@ class CanvasRenderingTest {
 
     @Test void oldCanvasCoordinatesAndNonFiniteSectionRotationsAreRejected() throws Exception {
         var runtime = runtime();
-        for (String field : List.of("x", "y")) {
+        for (String field : List.of("x", "y", "offsetX", "offsetY")) {
             assertThrows(LuaError.class, () -> runtime.execute(
-                    "lh.canvas({width=10,height=10}); lh.draw('A',{" + field + "=1})", "removed-coordinate"));
+                    "lh.canvas({width=10,height=10}, function(c) c:text(0,0,'A',{" + field + "=1}) end)",
+                    "removed-coordinate"));
         }
         for (String field : List.of("rotation", "originX", "originY")) {
             assertThrows(LuaError.class, () -> runtime.execute(
@@ -193,8 +201,8 @@ class CanvasRenderingTest {
     @Test void inlineCanvasResumesSameRowAndSectionStyle() throws Exception {
         var runtime = runtime();
         runtime.execute("lh.section({textColor='#FF00FF00'}); lh.draw('before'); "
-                + "lh.canvas({inline=true,width=80,height=8,scale=2}); lh.draw('inside'); "
-                + "lh.endCanvas(); lh.draw('after')", "inline");
+                + "lh.canvas({inline=true,width=80,height=8,scale=2}, function(c) c:text(0,0,'inside') end); "
+                + "lh.draw('after')", "inline");
         var sections = RenderBuffer.sections();
         assertEquals(1, sections.size());
         var elements = RenderTestAssertions.elements(sections.getFirst().rows().getFirst());
@@ -209,8 +217,8 @@ class CanvasRenderingTest {
 
     @Test void rootCanvasUsesExactBoundsWithoutRowPadding() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({anchor='bottomRight',offsetX=7,offsetY=9,width=100,height=40,scale=2}); "
-                + "lh.drawRect(-50,-50,500,500)", "anchor");
+        runtime.execute("lh.canvas({anchor='bottomRight',offsetX=7,offsetY=9,width=100,height=40,scale=2}, function(c) "
+                + "c:rect(-50,-50,500,500) end)", "anchor");
         var layout = new RenderLayoutEngine().layout(RenderBuffer.sections(),
                 (e, s) -> RenderElementMeasurer.width(e, null, s),
                 (e, s) -> RenderElementMeasurer.height(e, null, s), 400, 240);
@@ -224,8 +232,8 @@ class CanvasRenderingTest {
 
     @Test void centerRightCanvasUsesItsScaledHeightAndSignedVerticalOffset() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({anchor='centerRight',offsetX=7,offsetY=-9,width=100,height=40,scale=2}); "
-                + "lh.drawRect(0,0,10,10)", "anchor");
+        runtime.execute("lh.canvas({anchor='centerRight',offsetX=7,offsetY=-9,width=100,height=40,scale=2}, function(c) "
+                + "c:rect(0,0,10,10) end)", "anchor");
         var layout = new RenderLayoutEngine().layout(RenderBuffer.sections(),
                 (e, s) -> RenderElementMeasurer.width(e, null, s),
                 (e, s) -> RenderElementMeasurer.height(e, null, s), 400, 240);
@@ -243,8 +251,9 @@ class CanvasRenderingTest {
                 lh.drawItem('minecraft:stone', {newLine=true})
                 lh.drawItem('minecraft:stone')
                 lh.drawItem('minecraft:stone')
-                lh.canvas({anchor='center', offsetX=7, offsetY=-9, width=100, height=40, scale=2})
-                lh.drawRect(0,0,10,10)
+                lh.canvas({anchor='center', offsetX=7, offsetY=-9, width=100, height=40, scale=2}, function(c)
+                    c:rect(0,0,10,10)
+                end)
                 """, "anchor");
         var elements = new RenderLayoutEngine().layout(RenderBuffer.sections(),
                 (e, s) -> RenderElementMeasurer.width(e, null, s),
@@ -268,52 +277,109 @@ class CanvasRenderingTest {
         CobaltRuntime[] holder = new CobaltRuntime[1];
         publish.call(args -> { holder[0].fireEvent("nested"); return null; });
         registry.addEventFunctions();
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         holder[0] = new CobaltRuntime(registry, () -> {}, 0);
         holder[0].start();
-        holder[0].execute("lh.on('nested',function() lh.canvas({width=5,height=5}); lh.draw('nested') end); "
-                + "lh.on('tick',function() lh.canvas({width=100,height=20}); lh.draw('before'); "
-                + "lh.publishNested(); lh.draw('after'); lh.endCanvas() end)", "nested");
+        holder[0].execute("""
+                lh.on('nested', function()
+                    lh.canvas({width=5,height=5}, function(c) c:text(0,0,'nested') end)
+                end)
+                lh.on('tick', function()
+                    lh.canvas({width=100,height=20}, function(c)
+                        c:text(0,0,'before')
+                        lh.publishNested()
+                        c:text(0,10,'after')
+                    end)
+                end)
+                """, "nested");
         holder[0].fireEvent("tick");
         assertEquals(2, RenderBuffer.sections().size());
-        assertEquals(2, rootCanvas(0).drawing().commands().size());
+        assertEquals(1, rootCanvas(0).drawing().commands().size());
+        assertEquals(2, rootCanvas(1).drawing().commands().size());
+    }
+
+    @Test void canvasReceiverExpiresAndSectionDrawingKeepsItsOwnTarget() throws Exception {
+        runtime().execute("""
+                local saved
+                lh.section()
+                lh.draw('a')
+                lh.canvas({width=10,height=10}, function(c)
+                    saved = c
+                    c:text(0,0,'canvas')
+                    lh.drawln('b')
+                end)
+                assert(not pcall(function() saved:text(0,0,'expired') end))
+                lh.draw('c')
+                """, "scope");
+        var sections = RenderBuffer.sections();
+        assertEquals(2, sections.size());
+        var rows = sections.getFirst().rows();
+        assertEquals(2, rows.size());
+        var firstRow = RenderTestAssertions.elements(rows.getFirst());
+        assertEquals(List.of(new RenderText.Literal("a"), new RenderText.Literal("b")),
+                firstRow.stream().map(e -> ((RenderElement.Text) e).value()).toList());
+        assertEquals(new RenderText.Literal("c"), ((RenderElement.Text) rows.getLast().entries().getFirst().element()).value());
         assertEquals(1, rootCanvas(1).drawing().commands().size());
     }
 
-    @Test void newSelectionsCloseCanvasAndEndCanvasRequiresAnOpenCanvas() throws Exception {
-        var runtime = runtime();
-        runtime.execute("lh.section(); lh.draw('a'); lh.canvas({width=10,height=10}); "
-                + "lh.canvas({width=20,height=20}); lh.endCanvas(); lh.draw('b'); "
-                + "lh.canvas({width=30,height=30}); lh.section(); lh.draw('c')", "selection");
-        assertEquals(5, RenderBuffer.sections().size());
-        assertEquals(2, RenderBuffer.sections().getFirst().rows().getFirst().entries().size());
-        assertThrows(LuaError.class, () -> runtime.execute("lh.endCanvas()", "invalid"));
+    @Test void coroutineCanResumeDrawingDuringTheSameInvocation() throws Exception {
+        runtime().execute("""
+                local thread = coroutine.create(function()
+                    lh.canvas({width=20,height=20}, function(c)
+                        c:line(0,0,5,5)
+                        coroutine.yield('drawing')
+                        c:circle(8,8,4)
+                        c:arc(8,8,4,0,90)
+                        c:gradient(0,0,20,20,{fromColor='#000000',toColor='#FFFFFF'})
+                    end)
+                end)
+                local ok, result = coroutine.resume(thread)
+                assert(ok, result)
+                assert(result == 'drawing')
+                assert(coroutine.resume(thread))
+                """, "coroutine");
+        var commands = rootCanvas(0).drawing().commands();
+        assertEquals(4, commands.size());
+        commands.forEach(command -> assertInstanceOf(CanvasDrawing.Mesh.class, command));
     }
 
     @Test void validatesCanvasOnlyOptionsAndGeometryWithoutCorruptingFollowingInvocations() throws Exception {
         var runtime = runtime();
+        runtime.execute("""
+                assert(lh.endCanvas == nil)
+                assert(lh.drawRect == nil and lh.drawGradient == nil and lh.drawLine == nil)
+                assert(lh.drawCircle == nil and lh.drawArc == nil)
+                """, "removed-functions");
         for (String script : List.of(
-                "lh.draw('a',{x=1})", "lh.drawRect(0,0,1,1)",
-                "lh.canvas({width=0,height=10})", "lh.canvas({width=-1,height=10})",
-                "lh.canvas({width=0/0,height=10})", "lh.canvas({width=math.huge,height=10})",
-                "lh.canvas({inline=true,width=10,height=10,id='invalid'})",
-                "lh.canvas({inline=true,width=10,height=10,anchor='topRight'})",
-                "lh.canvas({width=10,height=10}); lh.drawln('a')",
-                "lh.canvas({width=10,height=10}); lh.newline()",
-                "lh.canvas({width=10,height=10}); lh.drawRect(0,0,-1,1)",
-                "lh.canvas({width=10,height=10}); lh.drawCircle(0,0,-1)",
-                "lh.canvas({width=10,height=10}); lh.draw('a',{scale=0})")) {
+                "lh.canvas({width=10,height=10})",
+                "lh.canvas({width=10,height=10}, true)",
+                "lh.canvas({width=0,height=10}, function() end)",
+                "lh.canvas({width=-1,height=10}, function() end)",
+                "lh.canvas({width=0/0,height=10}, function() end)",
+                "lh.canvas({width=math.huge,height=10}, function() end)",
+                "lh.canvas({inline=true,width=10,height=10,id='invalid'}, function() end)",
+                "lh.canvas({inline=true,width=10,height=10,anchor='topRight'}, function() end)",
+                "lh.canvas({width=10,height=10}, function(c) c:text(0,0,'a',{newLine=true}) end)",
+                "lh.canvas({width=10,height=10}, function(c) c:rect(0,0,-1,1) end)",
+                "lh.canvas({width=10,height=10}, function(c) c:circle(0,0,-1) end)",
+                "lh.canvas({width=10,height=10}, function(c) c:text(0,0,'a',{scale=0}) end)")) {
             assertThrows(LuaError.class, () -> runtime.execute(script, "invalid"), script);
         }
         runtime.execute("lh.draw('works')", "valid");
-        assertFalse(RenderBuffer.isCanvas());
+        assertEquals(1, RenderBuffer.sections().size());
     }
 
     @Test void callbackRefreshAndSharedIdsApplyToCanvases() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.on('tick',function() lh.canvas({id='same',width=10,height=10}); lh.draw('tick') end); "
-                + "lh.on('render',function() lh.canvas({id='same',width=20,height=20}); lh.draw('render') end)", "callbacks");
+        runtime.execute("""
+                lh.on('tick', function()
+                    lh.canvas({id='same',width=10,height=10}, function(c) c:text(0,0,'tick') end)
+                end)
+                lh.on('render', function()
+                    lh.canvas({id='same',width=20,height=20}, function(c) c:text(0,0,'render') end)
+                end)
+                """, "callbacks");
         runtime.fireEvent("tick");
         runtime.fireEvent("render");
         assertEquals(1, RenderBuffer.sections().size());
@@ -330,9 +396,8 @@ class CanvasRenderingTest {
         Object owner = new Object();
         queue.beginInvocation(owner);
         queue.beginSection(layout, "section", 2.0);
-        queue.beginCanvas(layout, 20, 10, 1, true, true, true, null, null);
-        queue.closeCanvas();
-        queue.beginCanvas(layout, 50, 30, 1, false, true, false, "canvas", 5.0);
+        queue.addCanvas(layout, new CanvasDrawing(20, 10, 1, true, true), true, null, null);
+        queue.addCanvas(layout, new CanvasDrawing(50, 30, 1, false, true), false, "canvas", 5.0);
         queue.endInvocation();
         queue.beginInvocation(owner);
         queue.endInvocation();
@@ -346,14 +411,25 @@ class CanvasRenderingTest {
         assertTrue(queue.sections().isEmpty());
     }
 
-    @Test void hiddenCanvasAndPartialFailureDoNotLeakState() throws Exception {
+    @Test void failedCanvasDoesNotReplaceExistingIdAndItsReceiverExpires() throws Exception {
         var runtime = runtime();
-        runtime.execute("lh.canvas({id='hidden',width=10,height=10,visible=false}); lh.draw('hidden')", "hidden");
+        runtime.execute("""
+                lh.canvas({id='hidden',width=10,height=10,visible=false}, function(c) c:text(0,0,'hidden') end)
+                local saved
+                local ok, reason = pcall(function()
+                    lh.canvas({id='hidden',width=20,height=20}, function(c)
+                        saved = c
+                        c:text(0,0,'partial')
+                        error('stop')
+                    end)
+                end)
+                assert(not ok and string.find(reason, 'stop'))
+                assert(not pcall(function() saved:text(0,0,'expired') end))
+                lh.draw('normal')
+                """, "failure");
+        assertEquals(2, RenderBuffer.sections().size());
         assertFalse(rootCanvas(0).drawing().visible);
-        assertThrows(LuaError.class, () -> runtime.execute(
-                "lh.canvas({width=20,height=20}); lh.draw('partial'); error('stop')", "broken"));
-        assertEquals(1, rootCanvas(1).drawing().commands().size());
-        runtime.execute("lh.draw('normal')", "normal");
+        assertEquals(10, rootCanvas(0).drawing().width);
         assertEquals(new RenderText.Literal("normal"), ((RenderElement.Text) RenderBuffer.sections().getLast().rows()
                 .getFirst().entries().getFirst().element()).value());
     }
@@ -361,12 +437,17 @@ class CanvasRenderingTest {
     @Test void exportsCanvasSchemasAndFunctions() {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        RenderModule.register(api, CoreModels.register(api));
+        RenderModule.register(registry, CoreModels.register(api));
         registry.freeze();
         String stub = StubGenerator.generate(registry);
-        for (String name : List.of("canvas", "endCanvas", "drawRect", "drawGradient", "drawLine", "drawCircle", "drawArc", "measureText")) {
-            assertTrue(stub.contains("function lh." + name + "("), name);
+        assertTrue(stub.contains("function lh.canvas(options, draw)"));
+        assertTrue(stub.contains("---@param draw fun(canvas: Canvas)"));
+        assertTrue(stub.contains("---@class Canvas\n"));
+        for (String name : List.of("text", "stack", "item", "block", "entity", "image", "rect", "gradient", "line", "circle", "arc")) {
+            assertTrue(stub.contains("---@field " + name + " fun(self: Canvas, "), name);
         }
+        assertFalse(stub.contains("function lh.endCanvas("));
+        assertFalse(stub.contains("function lh.drawRect("));
         assertTrue(stub.contains("---@class CanvasOptions"));
         assertTrue(stub.contains("---@class TextureRegion"));
         assertTrue(stub.contains("---@class NineSlice"));

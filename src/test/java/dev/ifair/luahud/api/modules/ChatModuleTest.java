@@ -53,7 +53,7 @@ class ChatModuleTest {
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
         ChatModule.register(api, messages::add, () -> null, models.text().type());
-        RenderModule.register(api, models);
+        RenderModule.register(registry, models);
         api.event("error", dev.ifair.luahud.api.models.ErrorModel.register(api).type(), "");
         api.event("reload", dev.ifair.luahud.api.LuaType.list(
                 dev.ifair.luahud.api.models.ProfileModel.register(api).type()), "");

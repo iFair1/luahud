@@ -209,6 +209,12 @@ public final class LuaType<T> {
     /** Documentation-only callback type. Registrars reject it for addon-defined functions. */
     public static LuaType<Object> function() { return simple(Kind.FUNCTION, "function"); }
 
+    /** Documentation-only callback with one typed parameter. */
+    public static LuaType<Object> function(String parameterName, LuaType<?> parameterType) {
+        validateName(parameterName);
+        return new LuaType<>(Kind.FUNCTION, parameterName, null, Objects.requireNonNull(parameterType), null, null);
+    }
+
     private static <T> LuaType<T> simple(Kind kind, String name) {
         return new LuaType<>(kind, name, null, null, null, null);
     }
@@ -227,7 +233,8 @@ public final class LuaType<T> {
 
     public String luaName() {
         return switch (kind) {
-            case NIL, ANY, STRING, INTEGER, NUMBER, BOOLEAN, FUNCTION -> displayName;
+            case NIL, ANY, STRING, INTEGER, NUMBER, BOOLEAN -> displayName;
+            case FUNCTION -> elementType == null ? displayName : "fun(" + displayName + ": " + elementType.luaName() + ")";
             case LITERAL -> "\"" + displayName.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
             case UNION -> String.join(" | ", alternatives.stream().map(LuaType::luaName).toList());
             case OPTIONAL -> elementType.luaName() + "?";

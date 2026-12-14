@@ -116,6 +116,8 @@ final class ApiTypeContext {
             case UNION -> String.join(" | ", type.alternatives().stream().map(value -> type(value, provider)).toList());
             case LIST -> groupedType(type.elementType(), provider) + "[]";
             case MAP -> "table<" + type(type.keyType(), provider) + ", " + type(type.elementType(), provider) + ">";
+            case FUNCTION -> type.elementType() == null ? type.luaName()
+                    : "fun(" + type.displayName() + ": " + type(type.elementType(), provider) + ")";
             default -> type.luaName();
         };
     }

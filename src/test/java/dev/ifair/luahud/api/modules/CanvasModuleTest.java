@@ -3,24 +3,16 @@ package dev.ifair.luahud.api.modules;
 import dev.ifair.luahud.api.LuaTableValue;
 import dev.ifair.luahud.render.*;
 import net.minecraft.util.Identifier;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CanvasModuleTest {
-    @BeforeEach void canvas() {
-        RenderBuffer.clear();
-        RenderBuffer.beginCanvas(SectionLayout.defaults(Anchor.TOP_LEFT, 0, 0),
-                100, 100, 1, true, true, false, null, null);
-    }
-    @AfterEach void clear() { RenderBuffer.clear(); RenderModule.resetSection(); }
-
     private static void draw(Map<String, Object> options) {
-        CanvasModule.drawImage(Identifier.of("test", "image.png"), 64, 32,
-                new LuaTableValue(options), CanvasTransform.IDENTITY);
+        var canvas = new CanvasDrawing(100, 100, 1, true, true);
+        CanvasModule.drawImage(canvas, Identifier.of("test", "image.png"), 64, 32,
+                new LuaTableValue(options), CanvasTransform.IDENTITY, 1);
     }
 
     @Test void supportsNativeSizeFractionalDestinationRegionsAndNineSlice() {

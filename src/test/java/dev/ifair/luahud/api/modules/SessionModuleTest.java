@@ -66,7 +66,7 @@ class SessionModuleTest {
         var registry = new ApiRegistry(message -> { throw new AssertionError(message); });
         var api = registry.registrar("luahud");
         var models = CoreModels.register(api);
-        SessionModule.register(api, client, models, RenderModule.register(api, models));
+        SessionModule.register(api, client, models, RenderModule.register(registry, models));
         registry.freeze();
 
         String stub = StubGenerator.generate(registry);
