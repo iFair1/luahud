@@ -79,18 +79,22 @@ class ChatModuleTest {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         var text = TextModel.register(api);
-        var source = Text.literal("Player").formatted(Formatting.AQUA, Formatting.BOLD);
+        var source = Text.literal("Player").formatted(Formatting.AQUA);
         api.root().value("styledName", text.type(), LuaDoc.NONE, () -> source);
         ChatModule.register(api, messages::add, () -> null, text.type());
         registry.freeze();
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
 
-        runtime.execute("lh.sendMessage(lh.styledName:append(' joined'))", "styled-model-chat");
+        runtime.execute("""
+                local name = lh.styledName
+                name.bold = true
+                lh.sendMessage(name:append(' joined'))
+                """, "styled-model-chat");
 
         Text message = messages.getFirst();
         assertEquals("Player joined", message.getString());
-        assertEquals(source.getStyle(), message.getSiblings().getFirst().getStyle());
+        assertEquals(source.getStyle().withBold(true), message.getSiblings().getFirst().getStyle());
         assertTrue(message.getSiblings().get(1).getStyle().isEmpty());
     }
 

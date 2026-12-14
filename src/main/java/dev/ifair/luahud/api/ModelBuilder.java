@@ -157,6 +157,7 @@ public final class ModelBuilder<T> {
     private Function<Fields<T>, ? extends T> decoder;
     private boolean frozen;
     private boolean mutableTable;
+    private boolean sourceOverrides;
 
     public ModelBuilder(String providerId, String name, Class<T> javaType) {
         this.providerId = Objects.requireNonNull(providerId);
@@ -216,6 +217,14 @@ public final class ModelBuilder<T> {
     public ModelBuilder<T> fromFields(Function<Fields<T>, ? extends T> decoder) {
         ensureMutable();
         this.decoder = Objects.requireNonNull(decoder);
+        sourceOverrides = false;
+        return this;
+    }
+
+    /** Applies input fields as edits to an existing model value, including when reading derived fields. */
+    public ModelBuilder<T> fromOverrides(Function<Fields<T>, ? extends T> decoder) {
+        fromFields(decoder);
+        sourceOverrides = true;
         return this;
     }
 
@@ -253,16 +262,23 @@ public final class ModelBuilder<T> {
     public Class<T> javaType() { return javaType; }
     public List<Field<? super T, ?>> fields() { return Collections.unmodifiableList(fields); }
     public List<Method<? super T, ?>> methods() { return Collections.unmodifiableList(methods); }
-    public boolean canDecode() { return decoder != null; }
+    /** Whether a plain Lua table can be decoded without an existing model value. */
+    public boolean canDecode() { return decoder != null && !sourceOverrides; }
+    public boolean hasSourceOverrides() { return sourceOverrides; }
     public T decode(LuaTableValue value) { return decode(value, () -> null); }
 
     public T decode(LuaTableValue value, Supplier<? extends T> source) {
         if (decoder == null) throw new IllegalStateException("Model " + name + " does not accept plain tables");
+        if (sourceOverrides) {
+            T original = source.get();
+            if (original == null) throw new IllegalStateException("Expected an existing " + name + " value");
+            source = () -> original;
+        }
         T decoded = decoder.apply(new Fields<>(this, Objects.requireNonNull(value), Objects.requireNonNull(source)));
         return javaType.cast(Objects.requireNonNull(decoded, "Model decoder returned null: " + name));
     }
     public void freeze() {
-        if (mutableTable && decoder == null) throw new IllegalStateException("Mutable table model needs a decoder: " + name);
+        if (mutableTable && !canDecode()) throw new IllegalStateException("Mutable table model needs a plain table decoder: " + name);
         for (Method<?, ?> method : methods) {
             if (method.callable() == null) throw new IllegalStateException("Model method has no implementation: " + name + ":" + method.name());
         }

@@ -114,7 +114,8 @@ final class LuaValueConverter {
             // A removed input field must stay nil rather than recursively decoding itself.
             if (model.isMutableTable() && field.inputMode() != ModelBuilder.InputMode.OUTPUT_ONLY) return Constants.NIL;
             try {
-                Object instance = model.isMutableTable() ? modelFromLua(table, model.inputType()) : object.get();
+                Object instance = model.isMutableTable() || model.hasSourceOverrides()
+                        ? modelFromLua(table, model.inputType()) : object.get();
                 Object value = instance == null ? null : field.accessor().apply(instance);
                 return toLua(value, field.type(), path + "." + field.name(), provider);
             } catch (Throwable error) { throw providerError(path + "." + field.name(), error); }
@@ -333,9 +334,15 @@ final class LuaValueConverter {
     }
 
     private Object unionFromLua(LuaValue value, LuaType<?> type) throws LuaError {
+        ModelValue source = value instanceof LuaTable table ? modelValue(table) : null;
         LuaError last = null;
         for (LuaType<?> alternative : type.alternatives()) {
             if (!matchesLua(value, alternative)) continue;
+            // A known model with edits must surface invalid edits instead of falling back to a plain table.
+            if (source != null && alternative.model() != null && alternative.model().hasSourceOverrides()
+                    && source.model().isA(alternative.model())) {
+                return fromLua(value, alternative);
+            }
             try { return fromLua(value, alternative); } catch (LuaError error) { last = error; }
         }
         throw new LuaError("expected " + type.luaName() + (last == null ? "" : ", got " + value.typeName()));

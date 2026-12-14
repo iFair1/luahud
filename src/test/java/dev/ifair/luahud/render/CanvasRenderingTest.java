@@ -34,7 +34,7 @@ class CanvasRenderingTest {
         RenderModule.register(registry, models);
 
         var item = new ItemStack(Items.STONE);
-        Text styledName = ChatText.decode(Map.of("text", "Ore", "bold", true,
+        Text styledName = ChatText.decode(Map.of("text", "Ore", "bold", false,
                 "color", "#123456", "font", "minecraft:alt"), null);
         item.set(DataComponentTypes.CUSTOM_NAME, styledName);
         api.root().value("item", models.itemStack().type(), LuaDoc.NONE, () -> item);
@@ -45,14 +45,23 @@ class CanvasRenderingTest {
         runtime.start();
         runtime.execute("""
                 local name = lh.item.name
-                local combined = name:append(' '):append(lh.suffix)
-                assert(name:plain() == 'Ore' and name.color == '#123456' and name.bold)
+                assert(name:plain() == 'Ore' and name.color == '#123456' and not name.bold)
                 assert(name.font == 'minecraft:alt' and lh.item.nameText == nil)
+                name.bold = true
+                local combined = name:append(' '):append(lh.suffix)
                 assert(combined:plain() == 'Ore !' and name:plain() == 'Ore' and lh.suffix:plain() == '!')
                 lh.drawln(combined, {color='#FF0000'})
+                name.bold = nil
+                assert(not lh.item.name.bold and not name.bold)
+                local invalid = lh.item.name
+                invalid.bold = {}
+                local ok, error = pcall(lh.draw, invalid)
+                assert(not ok and error:find('bold'))
                 lh.draw(42)
                 lh.canvas({width=100,height=40}, function(canvas)
                     canvas:text(0, 0, name)
+                    name.bold = true
+                    canvas:text(0, 10, name)
                 end)
                 """, "styled-item-name");
 
@@ -61,14 +70,18 @@ class CanvasRenderingTest {
         assertEquals(0xFFFF0000, line.textColor());
         Text combined = assertInstanceOf(RenderText.Formatted.class, line.value()).value();
         Text firstPart = combined.getSiblings().getFirst();
-        assertEquals(styledName.getStyle(), firstPart.getSiblings().getFirst().getStyle());
+        assertEquals(styledName.getStyle().withBold(true), firstPart.getSiblings().getFirst().getStyle());
         assertTrue(firstPart.getSiblings().get(1).getStyle().isEmpty());
         assertEquals(Formatting.GOLD.getColorValue(), combined.getSiblings().get(1).getStyle().getColor().getRgb());
 
         var number = (RenderElement.Text) rows.get(1).entries().getFirst().element();
         assertEquals(new RenderText.Literal("42"), number.value());
-        var command = (CanvasDrawing.Content) rootCanvas(1).drawing().commands().getFirst();
-        assertEquals(new RenderText.Formatted(styledName), ((RenderElement.Text) command.element()).value());
+        var commands = rootCanvas(1).drawing().commands();
+        var original = (CanvasDrawing.Content) commands.getFirst();
+        assertEquals(new RenderText.Formatted(styledName), ((RenderElement.Text) original.element()).value());
+        var edited = (CanvasDrawing.Content) commands.get(1);
+        assertEquals(new RenderText.Formatted(styledName.copy().setStyle(styledName.getStyle().withBold(true))),
+                ((RenderElement.Text) edited.element()).value());
     }
 
     @Test void opacityMultipliesAcrossSectionsAndInlineCanvases() throws Exception {

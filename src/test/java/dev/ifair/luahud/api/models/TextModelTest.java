@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 class TextModelTest {
     @BeforeAll static void bootstrapMinecraft() {
         SharedConstants.createGameVersion();
@@ -27,10 +29,12 @@ class TextModelTest {
                         "underlined", true, "strikethrough", true, "obfuscated", true))), null);
         //? if <1.21.4 {
         Text source = component;
-        String expectShadowColor = "assert(lh.sample.shadowColor == nil)";
+        int expectedShadowColor = 0xFF040D15;
+        int expectedShadowAfterEdit = 0xFF102030;
         //?} else {
         /*Text source = component.copy().setStyle(component.getStyle().withShadowColor(0x33123456));
-        String expectShadowColor = "assert(lh.sample.shadowColor == 0x33123456)";
+        int expectedShadowColor = 0x33123456;
+        int expectedShadowAfterEdit = expectedShadowColor;
         *///?}
 
         var registry = new ApiRegistry(ignored -> {});
@@ -58,7 +62,29 @@ class TextModelTest {
                 assert(combined:plain() == ' ready!' and child:plain() == ' ready')
                 assert(combined.children[1].italic)
                 assert(combined.children[2].color == nil and combined.children[2].font == 'minecraft:default')
+                defaultShadow = combined.children[2].shadowColor
+                originalShadow = root.shadowColor
+                root.color = '#4080c0'
+                root.font = 'minecraft:uniform'
+                changedShadow = root.shadowColor
+                assert(root.children[1].color == '#4080c0' and root.children[1].font == 'minecraft:uniform')
+                root.color = nil
+                assert(root.children[1].color == '#123456' and lh.sample.font == 'minecraft:alt')
                 """, "text-model-fields");
-        runtime.execute(expectShadowColor, "text-shadow-color");
+        assertEquals(0xFF3F3F3F, runtime.global("defaultShadow").checkInteger());
+        assertEquals(expectedShadowColor, runtime.global("originalShadow").checkInteger());
+        assertEquals(expectedShadowAfterEdit, runtime.global("changedShadow").checkInteger());
+
+        //? if >=1.21.4 {
+        /*runtime.execute("""
+                local text = lh.sample
+                text.shadowColor = '#66010203'
+                editedShadow = text:append('').children[1].shadowColor
+                text.shadowColor = nil
+                resetShadow = text.shadowColor
+                """, "shadow-edit");
+        assertEquals(0x66010203, runtime.global("editedShadow").checkInteger());
+        assertEquals(expectedShadowColor, runtime.global("resetShadow").checkInteger());
+        *///?}
     }
 }
