@@ -29,7 +29,7 @@ class ItemDropEventTest {
         runtime.execute("""
                 lh.on('item-drop', function(stack)
                     itemId = stack.id
-                    itemName = stack.name
+                    itemName = stack.name:plain()
                     itemCount = stack.count
                 end)
                 """, "item-drop");

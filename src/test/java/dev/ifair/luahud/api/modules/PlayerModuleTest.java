@@ -66,7 +66,7 @@ class PlayerModuleTest {
                     local last = lh.player.lastDeath
                     assert(last.x == event.x and last.y == event.y and last.z == event.z)
                     assert(last.dimension == event.dimension)
-                    assert(last.message == event.message and last.damageType == event.damageType)
+                    assert(last.message:plain() == event.message:plain() and last.damageType == event.damageType)
                     assert(last.attacker == nil)
                     assert(last.weapon.id == 'minecraft:iron_sword')
                     receivedDeath = true

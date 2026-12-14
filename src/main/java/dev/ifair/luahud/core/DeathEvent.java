@@ -7,7 +7,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 
 /** Entity death with a snapshot of the position and available damage source. */
-public record DeathEvent(double x, double y, double z, String dimension, Text messageText,
+public record DeathEvent(double x, double y, double z, String dimension, Text message,
                          String type, Entity attacker, ItemStack weapon, Entity victim) {
     public DeathEvent(double x, double y, double z, String dimension, String message,
                       String type, Entity attacker, ItemStack weapon) {
@@ -16,10 +16,6 @@ public record DeathEvent(double x, double y, double z, String dimension, Text me
     public DeathEvent(double x, double y, double z, String dimension, String message,
                       String type, Entity attacker, ItemStack weapon, Entity victim) {
         this(x, y, z, dimension, Text.literal(message), type, attacker, weapon, victim);
-    }
-
-    public String message() {
-        return messageText.getString();
     }
 
     public static DeathEvent fromNotification(LivingEntity player, String dimension, Text message) {

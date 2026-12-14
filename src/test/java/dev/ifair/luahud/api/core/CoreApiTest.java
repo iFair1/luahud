@@ -328,7 +328,7 @@ class CoreApiTest {
     @ParameterizedTest
     @CsvSource({
             "Death, x, number, false", "Death, y, number, false", "Death, z, number, false",
-            "Death, dimension, string, false", "Death, message, string, false",
+            "Death, dimension, string, false", "Death, message, Text, false",
             "Damage, victim, Entity, true", "Death, victim, Entity, true",
             "Death, damageType, string, false", "Death, attacker, Entity, true", "Death, weapon, ItemStack, true",
             "Error, id, number, false", "Error, group, string, false", "Error, system, boolean, false",

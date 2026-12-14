@@ -38,14 +38,12 @@ public class SessionModule {
         server.optionalInteger("ping", "Local player's latency in milliseconds on the active connection", entries::ping);
         server.optionalInteger("playerCount", "Number of players listed in the active server's player list", entries::playerCount);
         server.optionalInteger("maxPlayers", "Player capacity advertised by the connected server, if available", entries::maxPlayers);
-        server.optionalString("motd", "Plain-text description advertised by the connected server, if available", entries::motd);
-        server.optionalField("motdText", models.text().type(),
-                "Formatted description advertised by the connected server, if available", entries::motdText);
+        server.optionalField("motd", models.text().type(),
+                "Formatted description advertised by the connected server, if available", entries::motd);
 
         var tabPlayer = api.model("TabPlayer", PlayerListEntry.class);
         tabPlayer.string("username", "Account username", SessionModule::username);
-        tabPlayer.string("name", "Plain-text tab list display name", entry -> tabPlayerName(client, entry).getString());
-        tabPlayer.field("nameText", models.text().type(), "Tab list display name with formatting",
+        tabPlayer.field("name", models.text().type(), "Tab list display name with formatting",
                 entry -> tabPlayerName(client, entry));
         //? if <1.21.9 {
         tabPlayer.string("uuid", "Account UUID", entry -> entry.getProfile().getId().toString());

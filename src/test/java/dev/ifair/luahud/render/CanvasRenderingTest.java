@@ -44,9 +44,10 @@ class CanvasRenderingTest {
         var runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
-                local name = lh.item.nameText
+                local name = lh.item.name
                 local combined = name:append(' '):append(lh.suffix)
-                assert(lh.item.name == 'Ore' and name:plain() == lh.item.name)
+                assert(name:plain() == 'Ore' and name.color == '#123456' and name.bold)
+                assert(name.font == 'minecraft:alt' and lh.item.nameText == nil)
                 assert(combined:plain() == 'Ore !' and name:plain() == 'Ore' and lh.suffix:plain() == '!')
                 lh.drawln(combined, {color='#FF0000'})
                 lh.draw(42)

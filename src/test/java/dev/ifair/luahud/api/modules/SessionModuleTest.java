@@ -23,6 +23,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerMetadata;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.SaveProperties;
 import net.minecraft.world.level.storage.LevelStorage;
@@ -87,7 +88,7 @@ class SessionModuleTest {
                 local first = servers[1]
                 assert(first.kind == 'server' and first.name == 'First Server' and first.address == 'first.example:25566')
                 assert(first.icon == nil and first.ping == nil and first.playerCount == nil)
-                assert(first.maxPlayers == nil and first.motd == nil and first.motdText == nil)
+                assert(first.maxPlayers == nil and first.motd == nil)
                 """, "saved-entries");
 
         client.world = allocate(ClientWorld.class);
@@ -104,7 +105,7 @@ class SessionModuleTest {
         *///?}
         client.player.setUuid(playerId);
         var playerEntry = new PlayerListEntry(profile, false);
-        playerEntry.setDisplayName(Text.literal("Tab Name"));
+        playerEntry.setDisplayName(Text.literal("Tab Name").formatted(Formatting.AQUA));
         var setGameMode = PlayerListEntry.class.getDeclaredMethod("setGameMode", GameMode.class);
         setGameMode.setAccessible(true);
         setGameMode.invoke(playerEntry, GameMode.CREATIVE);
@@ -123,19 +124,19 @@ class SessionModuleTest {
                 assert(current.kind == 'server' and current.name == 'Active Server')
                 assert(current.address == lh.session.ip and current.name == lh.session.name)
                 assert(current.ping == 37 and current.playerCount == 1)
-                assert(current.maxPlayers == nil and current.motd == nil and current.motdText == nil)
+                assert(current.maxPlayers == nil and current.motd == nil)
                 assert(servers[1].ping == current.ping and servers[2].ping == nil)
                 local listed = lh.session.players
                 assert(#listed == 1)
                 tabPlayer = listed[1]
-                assert(tabPlayer.name == 'Tab Name' and tabPlayer.username == 'LocalPlayer')
-                assert(tabPlayer.nameText:plain() == tabPlayer.name)
+                assert(tabPlayer.name:plain() == 'Tab Name' and tabPlayer.username == 'LocalPlayer')
+                assert(tabPlayer.name.color == "#55ffff" and tabPlayer.nameText == nil)
                 assert(tabPlayer.gamemode == 'creative' and tabPlayer.ping == 37 and tabPlayer.x == nil)
                 """, "connected-server");
         runtime.execute("assert(tabPlayer.uuid == '" + playerId + "')", "tab-player-uuid");
 
         activeServer.players = new ServerMetadata.Players(20, 3, List.of());
-        activeServer.label = Text.literal("Welcome");
+        activeServer.label = Text.literal("Welcome").formatted(Formatting.BOLD);
         activeServer.setStatus(ServerInfo.Status.SUCCESSFUL);
         setLatency.invoke(playerEntry, 61);
         playerEntry.setDisplayName(null);
@@ -145,11 +146,10 @@ class SessionModuleTest {
         scoreboard.addScoreHolderToTeam("LocalPlayer", team);
         setField(ClientPlayNetworkHandler.class, handler, "scoreboard", scoreboard);
         runtime.execute("""
-                assert(current.maxPlayers == 20 and current.motd == 'Welcome')
-                assert(current.motdText:plain() == current.motd)
+                assert(current.maxPlayers == 20 and current.motd:plain() == 'Welcome')
+                assert(current.motd.bold and current.motdText == nil)
                 assert(current.ping == 61 and current.playerCount == 1)
-                assert(tabPlayer.name == '[Test] LocalPlayer' and tabPlayer.ping == 61)
-                assert(tabPlayer.nameText:plain() == tabPlayer.name)
+                assert(tabPlayer.name:plain() == '[Test] LocalPlayer' and tabPlayer.ping == 61)
                 """, "updated-server-status");
 
         var integrated = allocate(IntegratedServer.class);

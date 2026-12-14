@@ -26,8 +26,8 @@ class DeathModelTest {
                 lh.on('death', function(event)
                     x, y, z = event.x, event.y, event.z
                     dimension = event.dimension
-                    message = event.message
-                    assert(event.messageText:plain() == message)
+                    message = event.message:plain()
+                    assert(event.message.color == "#ff5555" and event.messageText == nil)
                     damageType = event.damageType
                     noAttacker = event.attacker == nil
                     weaponId = event.weapon.id

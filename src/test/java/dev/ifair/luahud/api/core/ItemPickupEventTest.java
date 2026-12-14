@@ -25,7 +25,7 @@ class ItemPickupEventTest {
         runtime.execute("""
                 lh.on('item-pickup', function(stack)
                     itemId = stack.id
-                    itemName = stack.name
+                    itemName = stack.name:plain()
                     itemCount = stack.count
                 end)
                 """, "item-pickup");

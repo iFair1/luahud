@@ -112,12 +112,7 @@ final class SessionEntries {
         return info == null || info.players == null ? null : info.players.max();
     }
 
-    String motd(ServerEntry entry) {
-        Text label = motdText(entry);
-        return label == null ? null : label.getString();
-    }
-
-    Text motdText(ServerEntry entry) {
+    Text motd(ServerEntry entry) {
         var info = advertisedStatus(entry);
         return info == null ? null : info.label;
     }

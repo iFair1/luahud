@@ -57,7 +57,7 @@ class CombatEventsTest {
         CobaltRuntime runtime = runtime();
         runtime.execute("lh.on('" + event + "', function(death) "
                 + "victim = death.victim.uuid; attacker = death.attacker.uuid; "
-                + "x = death.x; message = death.message end)", event);
+                + "x = death.x; message = death.message:plain() end)", event);
         var victim = entity();
         var attacker = entity();
         runtime.fireEvent(event, new DeathEvent(12, 64, -3, "minecraft:overworld", "Victim was slain",

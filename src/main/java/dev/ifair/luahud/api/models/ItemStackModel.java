@@ -59,8 +59,7 @@ public final class ItemStackModel {
 
         ModelBuilder<ItemStack> model = api.model("ItemStack", ItemStack.class);
         var id = model.field("id", RegistryIds.ITEM, "Namespaced item ID", value -> Registries.ITEM.getId(value.getItem()).toString()).inputRequired();
-        model.string("name", "Localized item name", value -> value.getName().getString());
-        model.field("nameText", text, "Localized item name with formatting", ItemStack::getName);
+        model.field("name", text, "Localized item name with formatting", ItemStack::getName);
         var count = model.integer("count", "Stack count; defaults to 1 for input tables", ItemStack::getCount).inputDefault(1);
         model.integer("maxCount", "Maximum stack count", ItemStack::getMaxCount);
         model.bool("enchantable", "Whether this stack supports enchanting at a table or an anvil using the loaded world's enchantments", stack -> {

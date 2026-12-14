@@ -30,8 +30,7 @@ public final class EntityModel {
         model.number("x", "X coordinate", Entity::getX);
         model.number("y", "Y coordinate", Entity::getY);
         model.number("z", "Z coordinate", Entity::getZ);
-        model.string("name", "Localized display name", value -> displayName(value).getString());
-        model.field("nameText", text, "Localized display name with formatting", EntityModel::displayName);
+        model.field("name", text, "Localized display name with formatting", EntityModel::displayName);
         var uuid = model.string("uuid", "World entity UUID", Entity::getUuidAsString).inputRequired();
         model.integer("health", "Current health, or 0 for non-living entities", EntityModel::health);
         model.integer("maxHealth", "Maximum health, or 0 for non-living entities", value -> value instanceof LivingEntity living ? (int) living.getMaxHealth() : 0);
