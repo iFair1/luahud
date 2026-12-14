@@ -39,10 +39,14 @@ public class SessionModule {
         server.optionalInteger("playerCount", "Number of players listed in the active server's player list", entries::playerCount);
         server.optionalInteger("maxPlayers", "Player capacity advertised by the connected server, if available", entries::maxPlayers);
         server.optionalString("motd", "Plain-text description advertised by the connected server, if available", entries::motd);
+        server.optionalField("motdText", models.text().type(),
+                "Formatted description advertised by the connected server, if available", entries::motdText);
 
         var tabPlayer = api.model("TabPlayer", PlayerListEntry.class);
         tabPlayer.string("username", "Account username", SessionModule::username);
-        tabPlayer.string("name", "Plain-text tab list display name", entry -> tabPlayerName(client, entry));
+        tabPlayer.string("name", "Plain-text tab list display name", entry -> tabPlayerName(client, entry).getString());
+        tabPlayer.field("nameText", models.text().type(), "Tab list display name with formatting",
+                entry -> tabPlayerName(client, entry));
         //? if <1.21.9 {
         tabPlayer.string("uuid", "Account UUID", entry -> entry.getProfile().getId().toString());
         //?} else {
@@ -80,14 +84,14 @@ public class SessionModule {
         });
     }
 
-    private static String tabPlayerName(MinecraftClient client, PlayerListEntry entry) {
+    private static Text tabPlayerName(MinecraftClient client, PlayerListEntry entry) {
         Text displayName = entry.getDisplayName();
-        if (displayName != null) return displayName.getString();
+        if (displayName != null) return displayName;
 
         String username = username(entry);
-        var handler = client.getNetworkHandler();
-        if (handler == null) return username;
-        return Team.decorateName(handler.getScoreboard().getScoreHolderTeam(username), Text.literal(username)).getString();
+        var handler = client == null ? null : client.getNetworkHandler();
+        if (handler == null) return Text.literal(username);
+        return Team.decorateName(handler.getScoreboard().getScoreHolderTeam(username), Text.literal(username));
     }
 
     private static String username(PlayerListEntry entry) {

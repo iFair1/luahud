@@ -99,7 +99,7 @@ public final class RenderBuffer {
     }
 
     public static void addText(
-            String text,
+            RenderText text,
             float scale,
             int textColor,
             int backgroundColor,

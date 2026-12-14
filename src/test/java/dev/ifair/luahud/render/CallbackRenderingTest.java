@@ -59,16 +59,16 @@ class CallbackRenderingTest {
         assertEquals(4, sections.size());
         SectionState defaults = SectionState.defaults();
         RenderElement.Text defaultText = new RenderElement.Text(
-                "default", defaults.textColor(), defaults.backgroundColor(), true, 0, 0);
+                new RenderText.Literal("default"), defaults.textColor(), defaults.backgroundColor(), true, 0, 0);
         for (RenderSection section : sections.subList(0, 3)) {
             assertEquals(defaults.layout(), section.layout());
             assertEquals(List.of(defaultText), RenderTestAssertions.elements(section.rows().getFirst()));
         }
         assertEquals(List.of(
-                new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
-                new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
-                new RenderElement.Text("styled", 0, 0, false, 0, 0, 0.5f),
-                new RenderElement.Text("override", 0xFFFF0000, 0, true, 0, 0, 0.5f)),
+                new RenderElement.Text(new RenderText.Literal("styled"), 0, 0, false, 0, 0, 0.5f),
+                new RenderElement.Text(new RenderText.Literal("styled"), 0, 0, false, 0, 0, 0.5f),
+                new RenderElement.Text(new RenderText.Literal("styled"), 0, 0, false, 0, 0, 0.5f),
+                new RenderElement.Text(new RenderText.Literal("override"), 0xFFFF0000, 0, true, 0, 0, 0.5f)),
                 RenderTestAssertions.elements(sections.getLast().rows().getFirst()));
     }
 
@@ -182,6 +182,6 @@ class CallbackRenderingTest {
 
     private static List<String> texts() {
         return RenderBuffer.sections().stream().flatMap(section -> section.rows().stream())
-                .flatMap(row -> row.entries().stream()).map(entry -> ((RenderElement.Text) entry.element()).value()).toList();
+                .flatMap(row -> row.entries().stream()).map(entry -> ((RenderText.Literal) ((RenderElement.Text) entry.element()).value()).value()).toList();
     }
 }

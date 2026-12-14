@@ -12,6 +12,7 @@ import dev.ifair.luahud.render.HudPackTextures;
 import dev.ifair.luahud.render.InlineAlignment;
 import dev.ifair.luahud.render.InlineDirection;
 import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.RenderText;
 import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.SectionLayout;
@@ -28,6 +29,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.resource.ResourceFactory;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.io.IOException;
@@ -104,7 +106,7 @@ public final class RenderModule {
         var sectionOptions = sectionOptions(placementOptions);
         var drawOptions = drawOptions();
         var textOptions = LuaType.inputTable("TextOptions", drawOptions, fields -> fields
-                .optional("color", COLOR, "Text color; defaults to the current section or canvas setting")
+                .optional("color", COLOR, "Default color for text without a component color; defaults to the current section or canvas setting")
                 .optional("shadow", LuaType.bool(), "Draw text shadow; defaults to the current section or canvas setting"));
         var iconOptions = LuaType.inputTable("IconOptions", drawOptions, fields -> fields
                 .optional("newLine", LuaType.bool(), "Advance to the next line after drawing; defaults to false"));
@@ -128,7 +130,7 @@ public final class RenderModule {
                         "Use the entity's current rotation as the base for yaw and pitch offsets"));
 
         registerCanvas(api, placementOptions);
-        CanvasModule.register(api);
+        CanvasModule.register(api, models.text().type());
 
         FunctionBuilder<Void> section = api.root().function(
                 "section", LuaType.nil(), "Start an independent drawing section with fresh options.");
@@ -148,8 +150,8 @@ public final class RenderModule {
             return null;
         });
 
-        registerDraw(api, "draw", false, textOptions);
-        registerDraw(api, "drawln", true, textOptions);
+        registerDraw(api, "draw", false, textOptions, models.text().type());
+        registerDraw(api, "drawln", true, textOptions, models.text().type());
 
         FunctionBuilder<Void> drawStack = api.root().function("drawStack", LuaType.nil(), "Draw an item stack.");
         LuaParameter<ItemStack> stackArg = drawStack.parameter("stack", models.itemStack().inputType(), "Item stack");
@@ -296,13 +298,15 @@ public final class RenderModule {
                 CanvasModule.number(options, "originX", 0), CanvasModule.number(options, "originY", 0));
     }
 
-    private static void registerDraw(LuaApiRegistrar api, String name, boolean newline, LuaType<LuaTableValue> type) {
+    private static void registerDraw(LuaApiRegistrar api, String name, boolean newline,
+                                     LuaType<LuaTableValue> optionsType, LuaType<Text> textType) {
         FunctionBuilder<Void> draw = api.root().function(name, LuaType.nil(),
                 newline ? "Draw text and advance to the next line." : "Draw text.");
-        LuaParameter<Object> text = draw.parameter("text", LuaType.any(), "Value converted to text");
-        LuaParameter<LuaTableValue> options = draw.optionalParameter("options", type, "Text options");
+        LuaParameter<Object> text = draw.parameter("text", LuaType.union(textType, LuaType.any()),
+                "Text with formatting, or any value converted to a string");
+        LuaParameter<LuaTableValue> options = draw.optionalParameter("options", optionsType, "Text options");
         draw.call(arguments -> {
-            drawText(String.valueOf(arguments.get(text)), arguments.get(options), newline);
+            drawText(RenderText.of(arguments.get(text)), arguments.get(options), newline);
             return null;
         });
     }
@@ -337,7 +341,7 @@ public final class RenderModule {
                         LuaType.literal("centerLeft"), LuaType.literal("center"), LuaType.literal("centerRight"),
                         LuaType.literal("bottomLeft"), LuaType.literal("bottomCenter"), LuaType.literal("bottomRight")),
                         "Screen anchor")
-                .optional("textColor", COLOR, "Text color")
+                .optional("textColor", COLOR, "Default color for text without a component color")
                 .optional("textShadow", LuaType.bool(), "Draw text shadow by default; defaults to true")
                 .optional("scale", LuaType.number(), "Scale applied to the entire section"));
     }
@@ -444,7 +448,7 @@ public final class RenderModule {
         throw new IllegalArgumentException("Row height must be a positive integer or 'auto'");
     }
 
-    private static void drawText(String text, LuaTableValue options, boolean newline) {
+    private static void drawText(RenderText text, LuaTableValue options, boolean newline) {
         options = LuaTableValue.orEmpty(options);
         CanvasTransform transform = prepareDraw(options);
         if (RenderBuffer.isCanvas() && newline) throw new IllegalArgumentException("Canvas does not support line breaks");

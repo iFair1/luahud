@@ -16,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
@@ -47,7 +48,7 @@ public final class ItemStackModel {
         }
     }
 
-    static ModelBuilder<ItemStack> register(LuaApiRegistrar api) {
+    static ModelBuilder<ItemStack> register(LuaApiRegistrar api, LuaType<Text> text) {
         var durabilityModel = api.model("ItemDurability", Durability.class);
         var damage = durabilityModel.integer("damage", "Current item damage", Durability::damage).inputOptional();
         var damageLeft = durabilityModel.integer("damageLeft", "Remaining durability", Durability::damageLeft).inputOptional();
@@ -59,6 +60,7 @@ public final class ItemStackModel {
         ModelBuilder<ItemStack> model = api.model("ItemStack", ItemStack.class);
         var id = model.field("id", RegistryIds.ITEM, "Namespaced item ID", value -> Registries.ITEM.getId(value.getItem()).toString()).inputRequired();
         model.string("name", "Localized item name", value -> value.getName().getString());
+        model.field("nameText", text, "Localized item name with formatting", ItemStack::getName);
         var count = model.integer("count", "Stack count; defaults to 1 for input tables", ItemStack::getCount).inputDefault(1);
         model.integer("maxCount", "Maximum stack count", ItemStack::getMaxCount);
         model.bool("enchantable", "Whether this stack supports enchanting at a table or an anvil using the loaded world's enchantments", stack -> {

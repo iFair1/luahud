@@ -12,19 +12,26 @@ import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public final class EntityModel {
+    private static Text displayName(Entity entity) {
+        Text name = entity.getDisplayName();
+        return name == null ? Text.empty() : name;
+    }
+
     static void register(LuaApiRegistrar api, ModelBuilder<Entity> model, ModelBuilder<StatusEffectInstance> statusEffect,
-                         ModelBuilder<Entity> vehicle, ModelBuilder<ItemStack> itemStack) {
+                         ModelBuilder<Entity> vehicle, ModelBuilder<ItemStack> itemStack, LuaType<Text> text) {
         model.field("id", RegistryIds.ENTITY_TYPE, "Namespaced entity type", value -> Registries.ENTITY_TYPE.getId(value.getType()).toString());
         model.number("x", "X coordinate", Entity::getX);
         model.number("y", "Y coordinate", Entity::getY);
         model.number("z", "Z coordinate", Entity::getZ);
-        model.string("name", "Localized display name", value -> value.getDisplayName() == null ? "" : value.getDisplayName().getString());
+        model.string("name", "Localized display name", value -> displayName(value).getString());
+        model.field("nameText", text, "Localized display name with formatting", EntityModel::displayName);
         var uuid = model.string("uuid", "World entity UUID", Entity::getUuidAsString).inputRequired();
         model.integer("health", "Current health, or 0 for non-living entities", EntityModel::health);
         model.integer("maxHealth", "Maximum health, or 0 for non-living entities", value -> value instanceof LivingEntity living ? (int) living.getMaxHealth() : 0);

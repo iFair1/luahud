@@ -15,6 +15,7 @@ public final class DeathModel {
         model.number("z", "Victim Z coordinate at death", DeathEvent::z);
         model.string("dimension", "Namespaced dimension ID at death", DeathEvent::dimension);
         model.string("message", "Plain-text death message; server-provided for death, generated from the observed source for kill", DeathEvent::message);
+        model.field("messageText", models.text().type(), "Death message with formatting", DeathEvent::messageText);
         model.string("damageType", "Latest client-observed damage type ID; minecraft:generic when unavailable. May differ from the server's fatal source.",
                 DeathEvent::type);
         model.optionalField("victim", models.entity().type(), "Entity that died", DeathEvent::victim);

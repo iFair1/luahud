@@ -14,6 +14,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
 
 /** Registers LuaHUD's built-in API using the same builders exposed to addons. */
 public final class CoreApi {
@@ -44,7 +45,7 @@ public final class CoreApi {
         SessionModule.register(api, client, models, image);
         FunctionsModule.register(api, client, models);
         StatsModule.register(api, client);
-        ChatModule.register(api, client);
+        ChatModule.register(api, client, models.text().type());
         DisplayModule.register(api, client);
         KeysModule.register(api);
         OptionsModule.register(api, client == null ? () -> null : () -> client.options);
@@ -81,11 +82,12 @@ public final class CoreApi {
         registry.addStorageFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);
-        registry.builtinModels(new ModelTypes(models.block().type(), models.entity().type(), models.vehicle().type(), models.itemStack().type(),
+        registry.builtinModels(new ModelTypes(models.text().type(), models.block().type(), models.entity().type(), models.vehicle().type(), models.itemStack().type(),
                 models.statusEffect().type(), models.horse().type(), damage.type(), death.type(), error.type(), profile.type()));
     }
 
     private record ModelTypes(
+            LuaType<Text> text,
             LuaType<CoreModels.BlockView> block,
             LuaType<Entity> entity,
             LuaType<Entity> vehicle,

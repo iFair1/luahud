@@ -87,7 +87,7 @@ class SessionModuleTest {
                 local first = servers[1]
                 assert(first.kind == 'server' and first.name == 'First Server' and first.address == 'first.example:25566')
                 assert(first.icon == nil and first.ping == nil and first.playerCount == nil)
-                assert(first.maxPlayers == nil and first.motd == nil)
+                assert(first.maxPlayers == nil and first.motd == nil and first.motdText == nil)
                 """, "saved-entries");
 
         client.world = allocate(ClientWorld.class);
@@ -123,12 +123,13 @@ class SessionModuleTest {
                 assert(current.kind == 'server' and current.name == 'Active Server')
                 assert(current.address == lh.session.ip and current.name == lh.session.name)
                 assert(current.ping == 37 and current.playerCount == 1)
-                assert(current.maxPlayers == nil and current.motd == nil)
+                assert(current.maxPlayers == nil and current.motd == nil and current.motdText == nil)
                 assert(servers[1].ping == current.ping and servers[2].ping == nil)
                 local listed = lh.session.players
                 assert(#listed == 1)
                 tabPlayer = listed[1]
                 assert(tabPlayer.name == 'Tab Name' and tabPlayer.username == 'LocalPlayer')
+                assert(tabPlayer.nameText:plain() == tabPlayer.name)
                 assert(tabPlayer.gamemode == 'creative' and tabPlayer.ping == 37 and tabPlayer.x == nil)
                 """, "connected-server");
         runtime.execute("assert(tabPlayer.uuid == '" + playerId + "')", "tab-player-uuid");
@@ -145,8 +146,10 @@ class SessionModuleTest {
         setField(ClientPlayNetworkHandler.class, handler, "scoreboard", scoreboard);
         runtime.execute("""
                 assert(current.maxPlayers == 20 and current.motd == 'Welcome')
+                assert(current.motdText:plain() == current.motd)
                 assert(current.ping == 61 and current.playerCount == 1)
                 assert(tabPlayer.name == '[Test] LocalPlayer' and tabPlayer.ping == 61)
+                assert(tabPlayer.nameText:plain() == tabPlayer.name)
                 """, "updated-server-status");
 
         var integrated = allocate(IntegratedServer.class);

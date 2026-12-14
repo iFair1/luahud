@@ -47,7 +47,7 @@ class ItemStackModelTest {
 
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        var model = ItemStackModel.register(api);
+        var model = ItemStackModel.register(api, TextModel.register(api).type());
         api.root().value("shulker", model.type(), LuaDoc.NONE, () -> shulker);
         api.root().value("emptyBundle", model.type(), LuaDoc.NONE, () -> new ItemStack(Items.BUNDLE));
         registry.freeze();
@@ -67,7 +67,7 @@ class ItemStackModelTest {
     @Test void cooldownReadsTheLocalPlayersLiveCooldownForTheItemOrGroup() throws Exception {
         var registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        var model = ItemStackModel.register(api);
+        var model = ItemStackModel.register(api, TextModel.register(api).type());
         var pearl = new ItemStack(Items.ENDER_PEARL);
         //? if <1.21.2 {
         var matching = new ItemStack(Items.ENDER_PEARL);

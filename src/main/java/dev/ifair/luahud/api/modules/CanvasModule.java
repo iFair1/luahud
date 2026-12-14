@@ -5,6 +5,7 @@ import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.render.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.io.IOException;
@@ -34,7 +35,7 @@ final class CanvasModule {
         return value;
     }
 
-    static void register(LuaApiRegistrar api) {
+    static void register(LuaApiRegistrar api, LuaType<Text> textType) {
         var shapeOptions = LuaType.inputTable("CanvasShapeOptions", fields -> fields
                 .optional("opacity", LuaType.number(), "Opacity from 0 to 1; multiplies canvas opacity; defaults to 1"));
         LuaType<LuaTableValue> rect = LuaType.inputTable("RectOptions", shapeOptions, fields -> fields
@@ -67,13 +68,14 @@ final class CanvasModule {
                 .optional("scale", LuaType.number(), "Text scale; defaults to 1"));
         var measure = api.root().functionWithReturns("measureText", List.of(LuaType.number(), LuaType.number()),
                 "Measure text without drawing. Returns width first and height second in local GUI units, excluding shadow.");
-        var text = measure.parameter("text", LuaType.any(), "Value converted to text");
+        var text = measure.parameter("text", LuaType.union(textType, LuaType.any()),
+                "Text with formatting, or any value converted to a string");
         var opts = measure.optionalParameter("options", measureOptions, "Measurement options");
         measure.call(args -> {
             var renderer = MinecraftClient.getInstance().textRenderer;
             float scale = length(args.get(opts), "scale", 1);
             if (scale == 0) throw new IllegalArgumentException("Scale must be greater than zero");
-            return List.of(renderer.getWidth(String.valueOf(args.get(text))) * (double) scale,
+            return List.of(RenderText.of(args.get(text)).width(renderer) * (double) scale,
                     renderer.fontHeight * (double) scale);
         });
     }

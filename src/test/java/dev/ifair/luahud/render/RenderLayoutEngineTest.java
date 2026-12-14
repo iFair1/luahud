@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RenderLayoutEngineTest {
     private static final ElementWidthProvider TEXT_WIDTH = (element, sectionScale) -> RenderDimensions.scaleLength(
-            ((RenderElement.Text) element).value().length(), sectionScale);
+            ((RenderText.Literal) ((RenderElement.Text) element).value()).value().length(), sectionScale);
     private static final ElementHeightProvider TEXT_HEIGHT = (element, sectionScale) -> RenderDimensions.scaleLength(
-            ((RenderElement.Text) element).value().length(), sectionScale);
+            ((RenderText.Literal) ((RenderElement.Text) element).value()).value().length(), sectionScale);
     private final RenderLayoutEngine engine = new RenderLayoutEngine();
 
     @Test void rightAnchorKeepsRowsInsideTheScreen() {
@@ -149,7 +149,7 @@ class RenderLayoutEngineTest {
     @Test void sectionScaleAffectsLocalElementOffsets() {
         RenderSection section = section(Anchor.TOP_LEFT, RowAlignment.LEFT,
                 InlineDirection.LEFT_TO_RIGHT, RowDirection.TOP_TO_BOTTOM, 2f, 12);
-        section.add(new RenderElement.Text("x", 0, 0, false, 3, 2), true);
+        section.add(new RenderElement.Text(new RenderText.Literal("x"), 0, 0, false, 3, 2), true);
 
         RenderLayout.PositionedElement element = layout(section, 100, 60).getFirst();
 
@@ -444,6 +444,6 @@ class RenderLayoutEngineTest {
     }
 
     private static RenderElement.Text text(String value) {
-        return new RenderElement.Text(value, 0, 0, false, 0, 0);
+        return new RenderElement.Text(new RenderText.Literal(value), 0, 0, false, 0, 0);
     }
 }

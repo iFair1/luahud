@@ -1,15 +1,23 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.modules.RenderModule;
+import dev.ifair.luahud.compat.ChatText;
 import dev.ifair.luahud.core.CobaltRuntime;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.squiddev.cobalt.LuaError;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,6 +25,49 @@ class CanvasRenderingTest {
     @org.junit.jupiter.api.BeforeAll static void bootstrapMinecraft() {
         net.minecraft.SharedConstants.createGameVersion();
         net.minecraft.Bootstrap.initialize();
+    }
+
+    @Test void itemTextKeepsItsStylesThroughAppendAndBothDrawingModes() throws Exception {
+        var registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var models = CoreModels.register(api);
+        RenderModule.register(api, models);
+
+        var item = new ItemStack(Items.STONE);
+        Text styledName = ChatText.decode(Map.of("text", "Ore", "bold", true,
+                "color", "#123456", "font", "minecraft:alt"), null);
+        item.set(DataComponentTypes.CUSTOM_NAME, styledName);
+        api.root().value("item", models.itemStack().type(), LuaDoc.NONE, () -> item);
+        api.root().value("suffix", models.text().type(), LuaDoc.NONE, () -> Text.literal("!").formatted(Formatting.GOLD));
+
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                local name = lh.item.nameText
+                local combined = name:append(' '):append(lh.suffix)
+                assert(lh.item.name == 'Ore' and name:plain() == lh.item.name)
+                assert(combined:plain() == 'Ore !' and name:plain() == 'Ore' and lh.suffix:plain() == '!')
+                lh.drawln(combined, {color='#FF0000'})
+                lh.draw(42)
+                lh.canvas({width=100,height=40})
+                lh.draw(name)
+                lh.endCanvas()
+                """, "styled-item-name");
+
+        var rows = RenderBuffer.sections().getFirst().rows();
+        var line = (RenderElement.Text) rows.getFirst().entries().getFirst().element();
+        assertEquals(0xFFFF0000, line.textColor());
+        Text combined = assertInstanceOf(RenderText.Formatted.class, line.value()).value();
+        Text firstPart = combined.getSiblings().getFirst();
+        assertEquals(styledName.getStyle(), firstPart.getSiblings().getFirst().getStyle());
+        assertTrue(firstPart.getSiblings().get(1).getStyle().isEmpty());
+        assertEquals(Formatting.GOLD.getColorValue(), combined.getSiblings().get(1).getStyle().getColor().getRgb());
+
+        var number = (RenderElement.Text) rows.get(1).entries().getFirst().element();
+        assertEquals(new RenderText.Literal("42"), number.value());
+        var command = (CanvasDrawing.Content) rootCanvas(1).drawing().commands().getFirst();
+        assertEquals(new RenderText.Formatted(styledName), ((RenderElement.Text) command.element()).value());
     }
 
     @Test void opacityMultipliesAcrossSectionsAndInlineCanvases() throws Exception {
@@ -303,7 +354,7 @@ class CanvasRenderingTest {
                 "lh.canvas({width=20,height=20}); lh.draw('partial'); error('stop')", "broken"));
         assertEquals(1, rootCanvas(1).drawing().commands().size());
         runtime.execute("lh.draw('normal')", "normal");
-        assertEquals("normal", ((RenderElement.Text) RenderBuffer.sections().getLast().rows()
+        assertEquals(new RenderText.Literal("normal"), ((RenderElement.Text) RenderBuffer.sections().getLast().rows()
                 .getFirst().entries().getFirst().element()).value());
     }
 

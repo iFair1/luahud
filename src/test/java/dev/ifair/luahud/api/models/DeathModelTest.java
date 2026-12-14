@@ -7,6 +7,8 @@ import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -25,13 +27,15 @@ class DeathModelTest {
                     x, y, z = event.x, event.y, event.z
                     dimension = event.dimension
                     message = event.message
+                    assert(event.messageText:plain() == message)
                     damageType = event.damageType
                     noAttacker = event.attacker == nil
                     weaponId = event.weapon.id
                 end)
                 """, "death");
         runtime.fireEvent("death", new DeathEvent(-12.5, 64, 7.25, "minecraft:the_nether",
-                "Player was slain", "minecraft:player_attack", null, new ItemStack(Items.IRON_SWORD)));
+                Text.literal("Player was slain").formatted(Formatting.RED), "minecraft:player_attack",
+                null, new ItemStack(Items.IRON_SWORD), null));
         assertEquals(-12.5, runtime.global("x").checkDouble());
         assertEquals(64.0, runtime.global("y").checkDouble());
         assertEquals(7.25, runtime.global("z").checkDouble());

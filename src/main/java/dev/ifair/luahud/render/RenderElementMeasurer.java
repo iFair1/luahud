@@ -10,7 +10,7 @@ final class RenderElementMeasurer {
         return switch (element) {
             case RenderElement.Canvas canvas -> (int) Math.ceil(canvas.drawing().width * canvas.drawing().scale * sectionScale);
             case RenderElement.Text text -> RenderDimensions.scaleLength(
-                    textRenderer.getWidth(text.value()), effectiveTextScale(text.scale(), sectionScale));
+                    text.value().width(textRenderer), effectiveTextScale(text.scale(), sectionScale));
             case RenderElement.Stack stack -> stackWidth(
                     stack.value(), stack.scale(), sectionScale, stack.drawAir());
             case RenderElement.Item item -> stackWidth(item.value(), item.scale(), sectionScale, false);

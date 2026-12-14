@@ -94,7 +94,7 @@ public abstract class ClientAttackMixin {
             DamageSource source = victim.getRecentDamageSource();
             if (source != null && source.getAttacker() == client.player && luahud$reportedKills.add(victim)) {
                 death = DeathEvent.fromNotification(victim, client.world.getRegistryKey().getValue().toString(),
-                        source.getDeathMessage(victim).getString());
+                        source.getDeathMessage(victim));
                 // Death status may precede the final health metadata, especially for remote players.
                 luahud$target(victim).onHealthUpdate(0.0f);
             }

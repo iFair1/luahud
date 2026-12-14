@@ -16,7 +16,7 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
     }
 
     record Text(
-            String value,
+            RenderText value,
             int textColor,
             int backgroundColor,
             boolean shadow,
@@ -25,11 +25,11 @@ sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, 
             float opacity,
             float scale
     ) implements RenderElement {
-        Text(String value, int textColor, int backgroundColor, boolean shadow, float offsetX, float offsetY) {
+        Text(RenderText value, int textColor, int backgroundColor, boolean shadow, float offsetX, float offsetY) {
             this(value, textColor, backgroundColor, shadow, offsetX, offsetY, 1, 1);
         }
 
-        Text(String value, int textColor, int backgroundColor, boolean shadow, float offsetX, float offsetY, float opacity) {
+        Text(RenderText value, int textColor, int backgroundColor, boolean shadow, float offsetX, float offsetY, float opacity) {
             this(value, textColor, backgroundColor, shadow, offsetX, offsetY, opacity, 1);
         }
     }

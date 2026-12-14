@@ -7,7 +7,7 @@ public final class RenderTestAssertions {
 
     public static void assertFirstText(String expected) {
         var text = (RenderElement.Text) RenderBuffer.sections().getFirst().rows().getFirst().entries().getFirst().element();
-        assertEquals(expected, text.value());
+        assertEquals(new RenderText.Literal(expected), text.value());
     }
 
     static java.util.List<RenderElement> elements(RenderRow row) {

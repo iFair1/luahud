@@ -102,12 +102,12 @@ final class RenderPainter {
             int y
     ) {
         if (scale == 1f) {
-            context.drawText(textRenderer, text.value(), x, y, text.textColor(), text.shadow());
+            text.value().draw(context, textRenderer, x, y, text.textColor(), text.shadow());
             return;
         }
 
         GuiCompat.push(context, x, y, scale);
-        context.drawText(textRenderer, text.value(), 0, 0, text.textColor(), text.shadow());
+        text.value().draw(context, textRenderer, 0, 0, text.textColor(), text.shadow());
         GuiCompat.pop(context);
     }
 

@@ -1,5 +1,6 @@
 package dev.ifair.luahud.api.modules;
 
+import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.core.DocumentationGenerator;
@@ -7,10 +8,12 @@ import com.google.gson.JsonParser;
 import dev.ifair.luahud.compat.ChatText;
 import dev.ifair.luahud.core.CobaltRuntime;
 import dev.ifair.luahud.api.models.CoreModels;
+import dev.ifair.luahud.api.models.TextModel;
 import dev.ifair.luahud.render.RenderBuffer;
 import dev.ifair.luahud.render.RenderTestAssertions;
 import org.junit.jupiter.api.AfterEach;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,7 +36,8 @@ class ChatModuleTest {
 
     private ApiRegistry registry() {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
-        ChatModule.register(registry.registrar("luahud"), messages::add, () -> null);
+        var api = registry.registrar("luahud");
+        ChatModule.register(api, messages::add, () -> null, TextModel.register(api).type());
         registry.freeze();
         return registry;
     }
@@ -47,8 +51,9 @@ class ChatModuleTest {
     @Test void bundledNotificationsUseNormalEventsAndClickableChat() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        ChatModule.register(api, messages::add, () -> null);
-        RenderModule.register(api, CoreModels.register(api));
+        var models = CoreModels.register(api);
+        ChatModule.register(api, messages::add, () -> null, models.text().type());
+        RenderModule.register(api, models);
         api.event("error", dev.ifair.luahud.api.models.ErrorModel.register(api).type(), "");
         api.event("reload", dev.ifair.luahud.api.LuaType.list(
                 dev.ifair.luahud.api.models.ProfileModel.register(api).type()), "");
@@ -68,6 +73,25 @@ class ChatModuleTest {
         Text view = messages.getFirst().getSiblings().get(1);
         assertNotNull(view.getStyle().getClickEvent());
         assertNotNull(view.getStyle().getHoverEvent());
+    }
+
+    @Test void modelValuesReachLocalChatWithTheirStyles() throws Exception {
+        var registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var text = TextModel.register(api);
+        var source = Text.literal("Player").formatted(Formatting.AQUA, Formatting.BOLD);
+        api.root().value("styledName", text.type(), LuaDoc.NONE, () -> source);
+        ChatModule.register(api, messages::add, () -> null, text.type());
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+
+        runtime.execute("lh.sendMessage(lh.styledName:append(' joined'))", "styled-model-chat");
+
+        Text message = messages.getFirst();
+        assertEquals("Player joined", message.getString());
+        assertEquals(source.getStyle(), message.getSiblings().getFirst().getStyle());
+        assertTrue(message.getSiblings().get(1).getStyle().isEmpty());
     }
 
     @Test void stringsRemainLiteralIncludingJsonLookingTextAndSectionCodes() throws Exception {
@@ -176,7 +200,7 @@ class ChatModuleTest {
         assertTrue(stub.contains("---@field url string HTTP or HTTPS URL"));
         assertTrue(stub.contains("---@class ChatShowText"));
         assertTrue(stub.contains("---@field value string | ChatText Tooltip text component"));
-        assertTrue(stub.contains("---@param message string | ChatText"));
+        assertTrue(stub.contains("---@param message string | Text | ChatText"));
         assertTrue(stub.contains("function lh.sendMessage(message) end"));
         assertTrue(stub.contains("never sends it to the server"));
     }
@@ -189,7 +213,7 @@ class ChatModuleTest {
                 .filter(value -> value.get("name").getAsString().equals("sendMessage"))
                 .findFirst().orElseThrow();
         assertEquals(JsonParser.parseString(
-                "{kind:'union',alternatives:[{kind:'primitive',name:'string'},{kind:'reference',id:'ChatText'}]}"),
+                "{kind:'union',alternatives:[{kind:'primitive',name:'string'},{kind:'reference',id:'Text'},{kind:'reference',id:'ChatText'}]}"),
                 sendMessage.getAsJsonArray("parameters").get(0).getAsJsonObject().getAsJsonObject("type"));
 
         var text = dev.ifair.luahud.api.models.ChatTypes.text();

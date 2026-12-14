@@ -10,7 +10,7 @@ class RenderQueueTest {
     private static final SectionLayout LAYOUT = SectionLayout.defaults(Anchor.TOP_LEFT, 2, 2);
 
     private static void draw(RenderQueue queue, String text) {
-        queue.add(new RenderElement.Text(text, 0, 0, false, 0, 0), false);
+        queue.add(new RenderElement.Text(new RenderText.Literal(text), 0, 0, false, 0, 0), false);
     }
 
     @Test void onlyTheInvokedCallbackLosesItsUntimedSections() {
@@ -144,6 +144,7 @@ class RenderQueueTest {
     }
 
     private static String text(RenderQueue queue, int index) {
-        return ((RenderElement.Text) queue.sections().get(index).rows().getFirst().entries().getFirst().element()).value();
+        var element = (RenderElement.Text) queue.sections().get(index).rows().getFirst().entries().getFirst().element();
+        return ((RenderText.Literal) element.value()).value();
     }
 }

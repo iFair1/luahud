@@ -77,7 +77,7 @@ public abstract class ClientDamageMixin implements DeathState {
         ClientPlayerEntity player = client.player;
         if (player != null && client.world != null && packet.playerId() == player.getId()) {
             luahud$lastDeath = DeathEvent.fromNotification(player,
-                    client.world.getRegistryKey().getValue().toString(), packet.message().getString());
+                    client.world.getRegistryKey().getValue().toString(), packet.message());
             EventDispatcher.fireEvent("death", luahud$lastDeath);
         }
     }

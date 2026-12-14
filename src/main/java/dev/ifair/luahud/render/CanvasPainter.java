@@ -74,7 +74,7 @@ final class CanvasPainter {
         // A background and its content may use different deferred pipelines.
         CanvasCompat.nextLayer(context);
         switch (element) {
-            case RenderElement.Text text -> context.drawText(textRenderer, text.value(), 0, 0, text.textColor(), text.shadow());
+            case RenderElement.Text text -> text.value().draw(context, textRenderer, 0, 0, text.textColor(), text.shadow());
             case RenderElement.Item item -> item(context, textRenderer, item.value());
             case RenderElement.Stack stack -> item(context, textRenderer, stack.value());
             case RenderElement.Block block -> BlockPainter.paintCanvas(context, block);

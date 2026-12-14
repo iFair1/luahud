@@ -6,6 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
 import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelStorageException;
@@ -112,8 +113,13 @@ final class SessionEntries {
     }
 
     String motd(ServerEntry entry) {
+        Text label = motdText(entry);
+        return label == null ? null : label.getString();
+    }
+
+    Text motdText(ServerEntry entry) {
         var info = advertisedStatus(entry);
-        return info == null || info.label == null ? null : info.label.getString();
+        return info == null ? null : info.label;
     }
 
     private ServerInfo advertisedStatus(ServerEntry entry) {
