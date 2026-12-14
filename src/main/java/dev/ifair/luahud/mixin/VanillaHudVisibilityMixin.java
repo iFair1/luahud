@@ -76,7 +76,7 @@ abstract class VanillaHudVisibilityMixin {
     @Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("HEAD"), cancellable = true)
     private void luahud$hideScoreboard(CallbackInfo ci) {
-        if (EventDispatcher.isHudElementHidden(VanillaHudElement.SCOREBOARD)) ci.cancel();
+        if (EventDispatcher.isHudElementHidden(VanillaHudElement.SIDEBAR)) ci.cancel();
     }
 }
 //?} else {

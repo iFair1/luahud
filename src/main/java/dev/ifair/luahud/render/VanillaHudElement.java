@@ -15,7 +15,7 @@ public enum VanillaHudElement {
     MOUNT_HEALTH,
     EXPERIENCE_BAR,
     EXPERIENCE_LEVEL,
-    SCOREBOARD,
+    SIDEBAR,
     CROSSHAIR,
     BOSS_BAR,
     ATTACK_INDICATOR;
