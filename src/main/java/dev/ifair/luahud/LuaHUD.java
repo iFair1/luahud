@@ -98,6 +98,7 @@ public class LuaHUD implements ClientModInitializer {
 			engine.checkForUpdates();
 			if (!engine.isReady()) return;
 			if (!client.isPaused()) RenderBuffer.tickClock();
+			engine.runDueTimers();
 			EventDispatcher.fireEvent("tick");
 		});
 
@@ -106,6 +107,7 @@ public class LuaHUD implements ClientModInitializer {
 
 			if (!engine.isReady()) return;
 
+			engine.runDueTimers();
 			EventDispatcher.fireEvent("render");
 
 			// Java does the drawing

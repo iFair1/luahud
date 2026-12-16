@@ -157,6 +157,13 @@ public final class StubGenerator {
                 parameters.add(new ParameterInfo("fun(" + payload + ")", false));
                 signatures.add(new Signature(parameters, List.of("nil")));
             });
+            if (function.special() == ApiRegistry.SpecialFunction.INTERVAL
+                    && registry.isMillisecondInterval(ApiRegistry.MILLISECOND_INTERVAL)) {
+                signatures.add(new Signature(List.of(
+                        parameter(LuaType.integer(), function.providerId(), context),
+                        parameter(LuaType.literal(ApiRegistry.MILLISECOND_INTERVAL), function.providerId(), context),
+                        new ParameterInfo("fun()", false)), List.of("nil")));
+            }
             if (signatures.isEmpty()) {
                 // No event name can be valid in an empty registry.
                 signatures.add(new Signature(function.parameters().stream().map(value ->

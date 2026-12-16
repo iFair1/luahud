@@ -213,6 +213,10 @@ public final class Engine {
     }
 
     public boolean isReady() { return inWorld.getAsBoolean() && runtime != null && runtime.isReady(); }
+    public void runDueTimers() {
+        if (isReady()) runtime.runDueTimers();
+    }
+
     boolean isHudElementHidden(VanillaHudElement element) {
         return isReady() && runtime.isHudElementHidden(element);
     }

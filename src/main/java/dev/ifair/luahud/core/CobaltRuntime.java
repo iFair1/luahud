@@ -45,12 +45,25 @@ public final class CobaltRuntime {
     }
     private record Timer(int interval, String event, Callback callback, int[] elapsed) {}
 
+    private static final class MillisecondTimer {
+        final long intervalNanos;
+        final Callback callback;
+        long nextDeadline;
+
+        MillisecondTimer(long intervalNanos, Callback callback, long now) {
+            this.intervalNanos = intervalNanos;
+            this.callback = callback;
+            this.nextDeadline = now + intervalNanos;
+        }
+    }
+
     private final ApiRegistry registry;
     private final Runnable invocationBoundary;
     private final int timeoutMs;
     private final LongSupplier nanoTime;
     private final Map<String, List<Callback>> listeners = new HashMap<>();
     private final List<Timer> timers = new ArrayList<>();
+    private final List<MillisecondTimer> millisecondTimers = new ArrayList<>();
     // Chat text and any rendered sections own the click handle.
     private final Map<ChatClick, Callback> chatCallbacks = new WeakHashMap<>();
     private final Map<String, Environment> profileEnvironments = new HashMap<>();
@@ -99,6 +112,7 @@ public final class CobaltRuntime {
         chatCallbacks.clear();
         packSettings.clear();
         listeners.clear(); timers.clear(); loadOwners.clear();
+        millisecondTimers.clear();
         profileEnvironments.clear();
         hudHideRequests.clear();
         RenderBuffer.clear();
@@ -249,6 +263,21 @@ public final class CobaltRuntime {
         if (callbacks != null && callbacks.isEmpty()) listeners.remove(event.name());
     }
 
+    void runDueTimers() {
+        if (millisecondTimers.isEmpty()) return;
+        long now = nanoTime.getAsLong();
+        for (MillisecondTimer timer : List.copyOf(millisecondTimers)) {
+            long lateness = now - timer.nextDeadline;
+            if (lateness < 0) continue;
+            // Keep the original cadence while skipping intervals missed between client updates.
+            timer.nextDeadline = now + (timer.intervalNanos - lateness % timer.intervalNanos);
+            if (invokeCallback(timer.callback, null, null, null)) {
+                millisecondTimers.remove(timer);
+                RenderBuffer.removeOwner(timer.callback);
+            }
+        }
+    }
+
     /** @return whether this callback timed out and should be removed. */
     private boolean invokeCallback(Callback callback, String cooldownKey, EventType<?> event, Object payload) {
         return invokeCallback(callback, cooldownKey, event, payload, callback);
@@ -369,6 +398,8 @@ public final class CobaltRuntime {
                 .filter(callback -> Objects.equals(callback.profile, profile)).forEach(RenderBuffer::removeOwner));
         timers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
                 .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
+        millisecondTimers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
+                .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
         removeProfileRegistrations(profile);
         packSettings.remove(profile);
         HudPackTextures textures = packTextures.remove(profile);
@@ -377,6 +408,7 @@ public final class CobaltRuntime {
 
     void stop() {
         standalone = null;
+        millisecondTimers.clear();
         chatCallbacks.clear();
         closePackTextures();
     }
@@ -390,6 +422,7 @@ public final class CobaltRuntime {
         listeners.values().forEach(callbacks -> callbacks.removeIf(callback -> Objects.equals(callback.profile, profile)));
         listeners.entrySet().removeIf(entry -> entry.getValue().isEmpty());
         timers.removeIf(timer -> Objects.equals(timer.callback.profile, profile));
+        millisecondTimers.removeIf(timer -> Objects.equals(timer.callback.profile, profile));
         chatCallbacks.entrySet().removeIf(entry -> {
             if (!Objects.equals(entry.getValue().profile, profile)) return false;
             RenderBuffer.removeOwner(entry.getKey());
@@ -463,8 +496,18 @@ public final class CobaltRuntime {
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.INTERVAL) {
-                    int interval = args.arg(1).checkInteger();
                     String event = args.arg(2).checkString();
+                    if (registry.isMillisecondInterval(event)) {
+                        double milliseconds = args.arg(1).checkDouble();
+                        if (!(milliseconds >= 1 && milliseconds <= Integer.MAX_VALUE && milliseconds == Math.floor(milliseconds))) {
+                            throw new LuaError("Timer interval must be an integer from 1 to " + Integer.MAX_VALUE + " milliseconds");
+                        }
+                        Callback callback = new Callback(environment, args.arg(3).checkFunction(), currentProfile, null);
+                        long intervalNanos = (long) milliseconds * 1_000_000L;
+                        millisecondTimers.add(new MillisecondTimer(intervalNanos, callback, nanoTime.getAsLong()));
+                        return Constants.NIL;
+                    }
+                    int interval = args.arg(1).checkInteger();
                     try { registry.event(event); }
                     catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
                     timers.add(new Timer(interval, event, new Callback(environment, args.arg(3).checkFunction(), currentProfile, null), new int[]{0}));

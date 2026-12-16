@@ -118,6 +118,8 @@ class StubGeneratorTest {
         assertTrue(stub.contains("---@overload fun(event: \"reload\", callback: fun())"));
         assertFalse(stub.contains("---@param event string"));
         assertTrue(stub.contains("---@overload fun(number: integer, event: \"reload\", callback: fun()): nil"));
+        assertTrue(stub.contains("---@overload fun(number: integer, event: \"millisecond\", callback: fun()): nil"));
+        assertFalse(stub.contains("---@overload fun(event: \"millisecond\""));
     }
 
     @Test void aliasesReadFreshSortedValuesOnlyDuringStubGeneration() {

@@ -512,6 +512,56 @@ class CobaltRuntimeTest {
         }
     }
 
+    @Test void millisecondIntervalsSkipMissedRunsAndKeepTheirCadence() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        registry.registrar("luahud").event("tick", "");
+        registry.addEventFunctions();
+        registry.freeze();
+        AtomicInteger clock = new AtomicInteger();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0, () -> clock.get() * 1_000_000L);
+        runtime.start();
+        runtime.execute("""
+                calls = 0
+                lh.setInterval(10, 'millisecond', function(...)
+                    assert(select('#', ...) == 0)
+                    calls = calls + 1
+                end)
+                """, "millisecond-interval");
+
+        clock.set(9);
+        runtime.runDueTimers();
+        assertEquals(0, runtime.global("calls").checkInteger());
+
+        clock.set(10);
+        runtime.fireEvent("tick");
+        assertEquals(0, runtime.global("calls").checkInteger());
+        runtime.runDueTimers();
+        runtime.runDueTimers();
+        assertEquals(1, runtime.global("calls").checkInteger());
+
+        clock.set(36);
+        runtime.runDueTimers();
+        assertEquals(2, runtime.global("calls").checkInteger());
+        clock.set(39);
+        runtime.runDueTimers();
+        assertEquals(2, runtime.global("calls").checkInteger());
+        clock.set(40);
+        runtime.runDueTimers();
+        assertEquals(3, runtime.global("calls").checkInteger());
+
+        runtime.unloadProfile("millisecond-interval");
+        clock.set(50);
+        runtime.runDueTimers();
+        assertEquals(3, runtime.global("calls").checkInteger());
+
+        for (String interval : List.of("0", "-1", "1.5", "math.huge", "0/0", "2147483648")) {
+            assertThrows(LuaError.class, () -> runtime.execute(
+                    "lh.setInterval(" + interval + ", 'millisecond', function() end)", "invalid-interval"), interval);
+        }
+        assertThrows(LuaError.class,
+                () -> runtime.execute("lh.on('millisecond', function() end)", "invalid-event"));
+    }
+
     @Test void watchdogStopsLoopsAndCannotBeHiddenByPcall() throws Exception {
         AtomicInteger clock = new AtomicInteger();
         ApiRegistry registry = watchdogRegistry(clock);
