@@ -289,7 +289,7 @@ public final class HudPackSettingsScreen extends Screen {
             }
 
             if (setting.tooltip() != null) editor.setTooltip(Tooltip.of(Text.literal(setting.tooltip())));
-            var resetLabel = Text.translatable("gui.luahud.settings.reset", label);
+            var resetLabel = Text.translatable("gui.luahud.settings.reset");
             resetButton = new IconButtonWidget(0, 0, ButtonWidget.DEFAULT_HEIGHT, ButtonWidget.DEFAULT_HEIGHT,
                     GuiTextures.RESET_TO_DEFAULT, resetLabel, button -> {
                         resetEditor.run();
