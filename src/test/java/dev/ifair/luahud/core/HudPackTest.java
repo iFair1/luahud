@@ -1,6 +1,7 @@
 package dev.ifair.luahud.core;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
@@ -84,7 +85,7 @@ class HudPackTest {
         String manifest = """
                 {"packFormat":1,"settings":[
                   {"key":"enabled","label":"Enabled","type":"boolean","default":true},
-                  {"key":"scale","label":"Scale","type":"number","default":1.25},
+                  {"key":"scale","label":"Scale","type":"number","default":1.25,"min":0.5,"max":2.75},
                   {"key":"title","label":"Title","type":"string","default":"Status"},
                   {"key":"shortcut","label":"Shortcut","type":"keybind","default":"key.keyboard.k"},
                   {"key":"unbound","label":"Unbound","type":"keybind","default":"key.keyboard.unknown"}
@@ -119,7 +120,7 @@ class HudPackTest {
 
         JsonObject folderOverrides = new JsonObject();
         folderOverrides.addProperty("enabled", false);
-        folderOverrides.addProperty("scale", "wrong type");
+        folderOverrides.addProperty("scale", 3);
         folderOverrides.addProperty("title", "Folder");
         folderOverrides.addProperty("shortcut", "key.mouse.left");
         folderOverrides.addProperty("removed", true);
@@ -133,6 +134,45 @@ class HudPackTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void readsTooltipsAndAppliesInclusiveNumberBounds() throws Exception {
+        Files.writeString(directory.resolve("pack.json"), """
+                {"packFormat":1,"settings":[
+                  {"key":"scale","label":"Scale","type":"number","default":1,"min":0.5,"max":2,"tooltip":"HUD scale"},
+                  {"key":"x","label":"X","type":"number","default":0,"min":0},
+                  {"key":"y","label":"Y","type":"number","default":0,"max":0},
+                  {"key":"title","label":"Title","type":"string","default":"Status","tooltip":"HUD title"}
+                ]}
+                """);
+        List<HudPack.Setting> settings = new HudPack(directory).settings();
+        var scale = settings.get(0);
+        assertEquals("HUD scale", scale.tooltip());
+        assertEquals("HUD title", settings.get(3).tooltip());
+        assertNull(settings.get(1).tooltip());
+        assertTrue(scale.accepts(new JsonPrimitive(0.5)));
+        assertTrue(scale.accepts(new JsonPrimitive(2)));
+        assertFalse(scale.accepts(new JsonPrimitive(0.49)));
+        assertFalse(scale.accepts(new JsonPrimitive(2.01)));
+        assertFalse(scale.accepts(new JsonPrimitive("1")));
+        assertTrue(settings.get(1).accepts(new JsonPrimitive(5)));
+        assertFalse(settings.get(1).accepts(new JsonPrimitive(-1)));
+        assertTrue(settings.get(2).accepts(new JsonPrimitive(-5)));
+        assertFalse(settings.get(2).accepts(new JsonPrimitive(1)));
+    }
+
+    @Test void rejectsInvalidTooltipsAndNumberBounds() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        String template = """
+                {"packFormat":1,"settings":[{"key":"scale","label":"Scale","type":%s,"default":%s,%s}]}
+                """;
+        for (String field : List.of("\"min\":\"0\"", "\"max\":true", "\"min\":null", "\"max\":1e400",
+                "\"min\":2,\"max\":0", "\"min\":2", "\"max\":0", "\"tooltip\":42", "\"tooltip\":\" \"")) {
+            Files.writeString(manifest, template.formatted("\"number\"", "1", field));
+            assertThrows(IOException.class, () -> new HudPack(directory), field);
+        }
+        Files.writeString(manifest, template.formatted("\"boolean\"", "true", "\"min\":0"));
+        assertThrows(IOException.class, () -> new HudPack(directory));
     }
 
     @Test void keybindDefaultsRequireCanonicalInputIds() throws Exception {

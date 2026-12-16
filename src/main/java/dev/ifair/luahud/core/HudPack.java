@@ -49,10 +49,23 @@ public final class HudPack {
         }
     }
 
-    public record Setting(String key, String label, SettingType type, JsonPrimitive defaultValue) {
+    public record Setting(String key, String label, SettingType type, JsonPrimitive defaultValue,
+                          String tooltip, BigDecimal min, BigDecimal max) {
+        public boolean accepts(JsonElement value) {
+            if (!type.accepts(value)) return false;
+            if (min == null && max == null) return true;
+            try {
+                BigDecimal number = value.getAsBigDecimal();
+                return (min == null || number.compareTo(min) >= 0)
+                        && (max == null || number.compareTo(max) <= 0);
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+        }
+
         public JsonPrimitive value(JsonObject overrides) {
             JsonElement saved = overrides.get(key);
-            return type.accepts(saved) ? saved.getAsJsonPrimitive() : defaultValue;
+            return accepts(saved) ? saved.getAsJsonPrimitive() : defaultValue;
         }
     }
 
@@ -103,9 +116,27 @@ public final class HudPack {
             };
             JsonElement defaultValue = definition.get("default");
             if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);
-            settings.add(new Setting(key, label, type, defaultValue.getAsJsonPrimitive()));
+            String tooltip = definition.has("tooltip") ? settingText(definition, "tooltip", location) : null;
+            if (type != SettingType.NUMBER && (definition.has("min") || definition.has("max"))) {
+                throw new IOException(location + " may only declare min or max for a number setting");
+            }
+            BigDecimal min = settingBound(definition, "min", location);
+            BigDecimal max = settingBound(definition, "max", location);
+            if (min != null && max != null && min.compareTo(max) > 0) {
+                throw new IOException(location + ".min must be less than or equal to max");
+            }
+            Setting setting = new Setting(key, label, type, defaultValue.getAsJsonPrimitive(), tooltip, min, max);
+            if (!setting.accepts(defaultValue)) throw new IOException(location + ".default must be within min and max");
+            settings.add(setting);
         }
         return List.copyOf(settings);
+    }
+
+    private static BigDecimal settingBound(JsonObject definition, String field, String location) throws IOException {
+        JsonElement value = definition.get(field);
+        if (value == null) return null;
+        if (!SettingType.NUMBER.accepts(value)) throw new IOException(location + "." + field + " must be a finite number");
+        return value.getAsBigDecimal();
     }
 
     private static String settingText(JsonObject definition, String field, String location) throws IOException {

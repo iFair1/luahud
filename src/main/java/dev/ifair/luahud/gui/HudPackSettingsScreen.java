@@ -13,6 +13,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
@@ -154,6 +155,10 @@ public final class HudPackSettingsScreen extends Screen {
                 error = Text.translatable("gui.luahud.settings.invalid_number", setting.label());
                 return;
             }
+            if (setting.type() == HudPack.SettingType.NUMBER && !setting.accepts(value)) {
+                error = rangeError(setting);
+                return;
+            }
             if (!value.equals(setting.defaultValue())) overrides.add(setting.key(), value);
         }
 
@@ -163,6 +168,17 @@ public final class HudPackSettingsScreen extends Screen {
         }
         if (ConfigManager.saveHudPackSettings(profile, overrides)) close();
         else error = Text.translatable("gui.luahud.settings.save_failed");
+    }
+
+    private static Text rangeError(HudPack.Setting setting) {
+        if (setting.min() == null) {
+            return Text.translatable("gui.luahud.settings.above_max", setting.label(), setting.max().toString());
+        }
+        if (setting.max() == null) {
+            return Text.translatable("gui.luahud.settings.below_min", setting.label(), setting.min().toString());
+        }
+        return Text.translatable("gui.luahud.settings.out_of_range",
+                setting.label(), setting.min().toString(), setting.max().toString());
     }
 
     private static JsonPrimitive parseValue(HudPack.SettingType type, String input) {
@@ -256,6 +272,7 @@ public final class HudPackSettingsScreen extends Screen {
                 };
             }
 
+            if (setting.tooltip() != null) editor.setTooltip(Tooltip.of(Text.literal(setting.tooltip())));
             var resetLabel = Text.translatable("gui.luahud.settings.reset", label);
             resetButton = new IconButtonWidget(0, 0, ButtonWidget.DEFAULT_HEIGHT, ButtonWidget.DEFAULT_HEIGHT,
                     GuiTextures.RESET_TO_DEFAULT, resetLabel, button -> {
@@ -285,9 +302,10 @@ public final class HudPackSettingsScreen extends Screen {
 
         private void updateEditorState(String input) {
             JsonPrimitive value = parseValue(setting.type(), input);
-            resetButton.active = !setting.defaultValue().equals(value);
+            boolean valid = setting.type() != HudPack.SettingType.NUMBER || setting.accepts(value);
+            resetButton.active = !valid || !setting.defaultValue().equals(value);
             if (setting.type() == HudPack.SettingType.NUMBER) {
-                ((TextFieldWidget) editor).setEditableColor(value == null ? 0xFFFFAAAA : 0xFFE0E0E0);
+                ((TextFieldWidget) editor).setEditableColor(valid ? 0xFFE0E0E0 : 0xFFFFAAAA);
             }
         }
 
