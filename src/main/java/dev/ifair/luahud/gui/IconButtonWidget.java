@@ -20,6 +20,19 @@ public class IconButtonWidget extends ButtonWidget {
             net.minecraft.text.Text tooltip,
             PressAction onPress
     ) {
+        this(x, y, width, height, icon, tooltip, onPress, DEFAULT_NARRATION_SUPPLIER);
+    }
+
+    public IconButtonWidget(
+            int x,
+            int y,
+            int width,
+            int height,
+            Identifier icon,
+            net.minecraft.text.Text tooltip,
+            PressAction onPress,
+            NarrationSupplier narrationSupplier
+    ) {
         super(
                 x,
                 y,
@@ -27,7 +40,7 @@ public class IconButtonWidget extends ButtonWidget {
                 height,
                 net.minecraft.text.Text.empty(),
                 onPress,
-                DEFAULT_NARRATION_SUPPLIER
+                narrationSupplier
         );
 
         this.icon = icon;
