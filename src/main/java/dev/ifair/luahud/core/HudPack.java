@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import dev.ifair.luahud.compat.InputKeys;
 
 import java.io.File;
 import java.io.FilterInputStream;
@@ -29,7 +30,7 @@ public final class HudPack {
     public static final String MANIFEST = "pack.json";
 
     public enum SettingType {
-        BOOLEAN, NUMBER, STRING;
+        BOOLEAN, NUMBER, STRING, KEYBIND;
 
         public boolean accepts(JsonElement value) {
             if (value == null || !value.isJsonPrimitive()) return false;
@@ -38,6 +39,12 @@ public final class HudPack {
                 case BOOLEAN -> primitive.isBoolean();
                 case NUMBER -> primitive.isNumber() && Double.isFinite(primitive.getAsDouble());
                 case STRING -> primitive.isString();
+                case KEYBIND -> {
+                    if (!primitive.isString()) yield false;
+                    String id = primitive.getAsString();
+                    var key = InputKeys.parse(id);
+                    yield key != null && key.getTranslationKey().equals(id);
+                }
             };
         }
     }
@@ -91,7 +98,8 @@ public final class HudPack {
                 case "boolean" -> SettingType.BOOLEAN;
                 case "number" -> SettingType.NUMBER;
                 case "string" -> SettingType.STRING;
-                default -> throw new IOException(location + ".type must be boolean, number or string");
+                case "keybind" -> SettingType.KEYBIND;
+                default -> throw new IOException(location + ".type must be boolean, number, string or keybind");
             };
             JsonElement defaultValue = definition.get("default");
             if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);

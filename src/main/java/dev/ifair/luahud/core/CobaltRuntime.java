@@ -180,7 +180,7 @@ public final class CobaltRuntime {
                 settings.put(setting.key(), switch (setting.type()) {
                     case BOOLEAN -> value.getAsBoolean();
                     case NUMBER -> value.getAsDouble();
-                    case STRING -> value.getAsString();
+                    case STRING, KEYBIND -> value.getAsString();
                 });
             }
             packSettings.put(profile, settings);

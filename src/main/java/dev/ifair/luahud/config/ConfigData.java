@@ -2,8 +2,8 @@ package dev.ifair.luahud.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.ifair.luahud.compat.InputKeys;
 import net.minecraft.client.util.InputUtil;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -135,21 +135,8 @@ public final class ConfigData {
         }
 
         static String normalizeKeybind(String binding) {
-            if (binding != null && !binding.isBlank()) {
-                try {
-                    InputUtil.Key key = InputUtil.fromTranslationKey(binding);
-                    int code = key.getCode();
-                    if (key.equals(InputUtil.UNKNOWN_KEY)
-                            || (key.getCategory() == InputUtil.Type.MOUSE && code >= 0 && code <= GLFW.GLFW_MOUSE_BUTTON_LAST)
-                            || (key.getCategory() == InputUtil.Type.KEYSYM && code >= GLFW.GLFW_KEY_SPACE && code <= GLFW.GLFW_KEY_LAST)
-                            || (key.getCategory() == InputUtil.Type.SCANCODE && code >= 0)) {
-                        return key.getTranslationKey();
-                    }
-                } catch (IllegalArgumentException ignored) {
-                    // Invalid hand-edited bindings should behave as unbound keys.
-                }
-            }
-            return "key.keyboard.unknown";
+            InputUtil.Key key = binding == null || binding.isBlank() ? null : InputKeys.parse(binding);
+            return (key == null ? InputUtil.UNKNOWN_KEY : key).getTranslationKey();
         }
 
         ProfileData copy() {

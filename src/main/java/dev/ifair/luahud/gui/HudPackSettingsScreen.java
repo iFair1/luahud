@@ -18,8 +18,10 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -35,6 +37,7 @@ public final class HudPackSettingsScreen extends Screen {
     private final String profile;
     private final List<HudPack.Setting> settings;
     private final Map<String, String> draft = new HashMap<>();
+    private SettingEntry keybindEntry;
     private Text error;
 
     public HudPackSettingsScreen(Screen parent, String profile) {
@@ -58,6 +61,7 @@ public final class HudPackSettingsScreen extends Screen {
 
     @Override
     protected void init() {
+        keybindEntry = null;
         addDrawableChild(new SettingsList());
         int buttonWidth = ButtonWidget.DEFAULT_WIDTH;
         int y = height - FooterWidget.MARGIN - FooterWidget.BUTTON_HEIGHT;
@@ -69,11 +73,39 @@ public final class HudPackSettingsScreen extends Screen {
 
     @Override
     //? if <1.21.9 {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    //?} else {
+    /*public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+        int button = click.button();
+    *///?}
+        if (keybindEntry != null) {
+            setSelectedKeybind(InputUtil.Type.MOUSE.createFromCode(button));
+            return true;
+        }
+        //? if <1.21.9 {
+        return super.mouseClicked(mouseX, mouseY, button);
+        //?} else {
+        /*return super.mouseClicked(click, doubled);
+        *///?}
+    }
+
+    @Override
+    //? if <1.21.9 {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
     //?} else {
     /*public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
         int keyCode = input.key();
     *///?}
+        if (keybindEntry != null) {
+            setSelectedKeybind(keyCode == GLFW.GLFW_KEY_ESCAPE
+                    ? InputUtil.UNKNOWN_KEY
+                    //? if <1.21.9 {
+                    : InputUtil.fromKeyCode(keyCode, scanCode));
+                    //?} else {
+                    /*: InputUtil.fromKeyCode(input));
+                    *///?}
+            return true;
+        }
         if ((keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
                 && getFocused() instanceof SettingsList list && list.getFocused() instanceof SettingEntry entry
                 && entry.finishEditing(keyCode == GLFW.GLFW_KEY_ESCAPE)) {
@@ -84,6 +116,11 @@ public final class HudPackSettingsScreen extends Screen {
         //?} else {
         /*return super.keyPressed(input);
         *///?}
+    }
+
+    private void setSelectedKeybind(InputUtil.Key key) {
+        keybindEntry.setKeybind(key);
+        keybindEntry = null;
     }
 
     @Override
@@ -113,7 +150,7 @@ public final class HudPackSettingsScreen extends Screen {
             String input = draft.get(setting.key());
             JsonPrimitive value = switch (setting.type()) {
                 case BOOLEAN -> new JsonPrimitive(Boolean.parseBoolean(input));
-                case STRING -> new JsonPrimitive(input);
+                case STRING, KEYBIND -> new JsonPrimitive(input);
                 case NUMBER -> number(input);
             };
             if (value == null) {
@@ -160,16 +197,27 @@ public final class HudPackSettingsScreen extends Screen {
     }
 
     private final class SettingEntry extends ElementListWidget.Entry<SettingEntry> {
+        private final HudPack.Setting setting;
         private final Text label;
         private final ClickableWidget editor;
         private String textBeforeFocus;
 
         SettingEntry(HudPack.Setting setting) {
+            this.setting = setting;
             label = Text.literal(setting.label());
             String input = draft.get(setting.key());
             if (setting.type() == HudPack.SettingType.BOOLEAN) {
                 editor = CyclingButtonWidget.onOffBuilder(Boolean.parseBoolean(input)).omitKeyText()
-                        .build(label, (button, value) -> update(setting, value.toString()));
+                        .build(label, (button, value) -> update(value.toString()));
+            } else if (setting.type() == HudPack.SettingType.KEYBIND) {
+                Text keyName = InputUtil.fromTranslationKey(input).getLocalizedText();
+                editor = ButtonWidget.builder(keyName, button -> {
+                    keybindEntry = this;
+                    button.setMessage(Text.literal(">")
+                            .append(button.getMessage().copy().formatted(Formatting.WHITE, Formatting.UNDERLINE))
+                            .append("<")
+                            .formatted(Formatting.YELLOW));
+                }).build();
             } else {
                 TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, label) {
                     @Override
@@ -182,12 +230,17 @@ public final class HudPackSettingsScreen extends Screen {
                 field.setText(input);
                 field.setCursorToStart(false);
                 field.setChangedListener(value -> {
-                    update(setting, value);
+                    update(value);
                     updateNumberColor(setting, field, value);
                 });
                 updateNumberColor(setting, field, input);
                 editor = field;
             }
+        }
+
+        private void setKeybind(InputUtil.Key key) {
+            update(key.getTranslationKey());
+            editor.setMessage(key.getLocalizedText());
         }
 
         private boolean finishEditing(boolean cancel) {
@@ -197,7 +250,7 @@ public final class HudPackSettingsScreen extends Screen {
             return true;
         }
 
-        private void update(HudPack.Setting setting, String value) {
+        private void update(String value) {
             draft.put(setting.key(), value);
             error = null;
         }

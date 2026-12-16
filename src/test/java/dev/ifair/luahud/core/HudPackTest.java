@@ -85,7 +85,9 @@ class HudPackTest {
                 {"packFormat":1,"settings":[
                   {"key":"enabled","label":"Enabled","type":"boolean","default":true},
                   {"key":"scale","label":"Scale","type":"number","default":1.25},
-                  {"key":"title","label":"Title","type":"string","default":"Status"}
+                  {"key":"title","label":"Title","type":"string","default":"Status"},
+                  {"key":"shortcut","label":"Shortcut","type":"keybind","default":"key.keyboard.k"},
+                  {"key":"unbound","label":"Unbound","type":"keybind","default":"key.keyboard.unknown"}
                 ]}
                 """;
         Path folder = Files.createDirectory(directory.resolve("Folder"));
@@ -93,6 +95,7 @@ class HudPackTest {
         writeFolder(folder, Map.of("pack.json", manifest, "main.lua", """
                 local get = lh.settings.get
                 assert(get("enabled") == false and get("scale") == 1.25 and get("title") == "Folder")
+                assert(get("shortcut") == "key.mouse.left" and get("unbound") == "key.keyboard.unknown")
                 assert(get("removed") == nil)
                 lh.on("tick", function()
                     if get("title") == "Folder" then lh.record("folder") end
@@ -101,6 +104,7 @@ class HudPackTest {
         writeZip(zip, Map.of("pack.json", manifest, "main.lua", """
                 local get = lh.settings.get
                 assert(get("enabled") == true and get("scale") == 2.75 and get("title") == "Status")
+                assert(get("shortcut") == "key.keyboard.k" and get("unbound") == "key.keyboard.unknown")
                 lh.on("tick", function()
                     if get("scale") == 2.75 then lh.record("zip") end
                 end)
@@ -117,9 +121,11 @@ class HudPackTest {
         folderOverrides.addProperty("enabled", false);
         folderOverrides.addProperty("scale", "wrong type");
         folderOverrides.addProperty("title", "Folder");
+        folderOverrides.addProperty("shortcut", "key.mouse.left");
         folderOverrides.addProperty("removed", true);
         JsonObject zipOverrides = new JsonObject();
         zipOverrides.addProperty("scale", 2.75);
+        zipOverrides.addProperty("shortcut", "key.inventory");
         runtime.executePack(folder, "pack/Folder", folderOverrides);
         runtime.executePack(zip, "pack/Archive.zip", zipOverrides);
         runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
@@ -127,6 +133,17 @@ class HudPackTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void keybindDefaultsRequireCanonicalInputIds() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        String template = """
+                {"packFormat":1,"settings":[{"key":"shortcut","label":"Shortcut","type":"keybind","default":%s}]}
+                """;
+        for (String invalid : List.of("42", "\"R\"", "\"key.inventory\"", "\"key.mouse.0\"", "\"scancode.-1\"")) {
+            Files.writeString(manifest, template.formatted(invalid));
+            assertThrows(IOException.class, () -> new HudPack(directory), invalid);
+        }
     }
 
     @Test void manifestRejectsDuplicateKeysAndDefaultsOfTheWrongType() throws Exception {

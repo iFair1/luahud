@@ -163,6 +163,8 @@ public final class ApiRegistry {
         var value = LuaType.optional(LuaType.union(LuaType.bool(), LuaType.number(), LuaType.string()));
         FunctionNode get = new FunctionNode("get", "luahud",
                 LuaDoc.of("Return the saved value or manifest default for a hudpack setting. "
+                        + "A keybind is an input ID string, such as key.keyboard.k, key.mouse.left, "
+                        + "or key.keyboard.unknown when unbound. "
                         + "Returns nil when the setting is not declared by the current hudpack."),
                 value, SpecialFunction.GET_PACK_SETTING);
         leaf(settings, get, "lh.settings.get");
