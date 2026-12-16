@@ -17,7 +17,7 @@ public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
     static final String MILLISECOND_INTERVAL = "millisecond";
     public enum SpecialFunction {
-        NONE, EVENT, INTERVAL, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING,
+        NONE, EVENT, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING,
         STORAGE_GET, STORAGE_SET, STORAGE_REMOVE, CANVAS
     }
 
@@ -111,16 +111,14 @@ public final class ApiRegistry {
     }
 
     public void addEventFunctions() {
-        FunctionNode on = special("on", "Register an event callback.", SpecialFunction.EVENT);
+        FunctionNode on = special("on",
+                "Register a callback with `lh.on(event, callback)`. "
+                        + "Use `lh.on(number, event, callback)` to run it every N occurrences of the event. "
+                        + "Use `lh.on(milliseconds, \"millisecond\", callback)` for elapsed real time. "
+                        + "Millisecond timers run on the next client tick or HUD frame once due and skip missed runs.",
+                SpecialFunction.EVENT);
         param(on, "event", LuaType.string(), "Registered event name");
         param(on, "callback", LuaType.function(), "Callback receives the registered event payload, if any");
-        FunctionNode interval = special("setInterval",
-                "Run a callback every N occurrences of a registered event or every N milliseconds of elapsed real time. "
-                        + "Millisecond timers run on the next client tick or HUD frame once due and skip missed runs.",
-                SpecialFunction.INTERVAL);
-        param(interval, "number", LuaType.integer(), "Number of event occurrences or a positive whole number of milliseconds");
-        param(interval, "event", LuaType.string(), "Registered event name, such as tick or render, or millisecond");
-        param(interval, "callback", LuaType.function(), "Callback receives the registered event payload, if any");
     }
 
     public void addCanvasFunction(LuaType<LuaTableValue> options, LuaType<?> canvas) {

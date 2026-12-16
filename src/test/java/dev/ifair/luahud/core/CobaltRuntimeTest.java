@@ -43,9 +43,9 @@ class CobaltRuntimeTest {
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         executeProfile(runtime, "first", "count=0; lh.on('tick', function() count=count+1 end); "
-                + "lh.setInterval(1, 'tick', function() count=count+10 end)");
+                + "lh.on(1, 'tick', function() count=count+10 end)");
         executeProfile(runtime, "second", "count=0; lh.on('tick', function() count=count+1 end); "
-                + "lh.setInterval(2, 'tick', function() count=count+10 end); "
+                + "lh.on(2, 'tick', function() count=count+10 end); "
                 + "lh.on('reload', function(profiles) assert(#profiles==1); "
                 + "assert(profiles[1].name=='first' and profiles[1].active); "
                 + "assert(profiles[1].hidden and profiles[1].keybind=='key.keyboard.j') end)");
@@ -443,7 +443,7 @@ class CobaltRuntimeTest {
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
-        runtime.execute("ticks=0; intervals=0; lh.on('tick', function() ticks=ticks+1 end); lh.setInterval(2,'tick',function() intervals=intervals+1 end); unsafe=(io~=nil or os~=nil or debug~=nil or luajava~=nil)", "callbacks");
+        runtime.execute("ticks=0; intervals=0; lh.on('tick', function() ticks=ticks+1 end); lh.on(2,'tick',function() intervals=intervals+1 end); unsafe=(io~=nil or os~=nil or debug~=nil or luajava~=nil)", "callbacks");
         runtime.fireEvent("tick"); runtime.fireEvent("tick");
         assertEquals(2, runtime.global("ticks").checkInteger());
         assertEquals(1, runtime.global("intervals").checkInteger());
@@ -465,10 +465,11 @@ class CobaltRuntimeTest {
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
         runtime.start();
         runtime.execute("""
+                assert(lh.setInterval == nil)
                 ticks = 0; renders = 0; damages = 0; lastDamage = 0
-                lh.setInterval(2, 'tick', function() ticks = ticks + 1 end)
-                lh.setInterval(3, 'render', function() renders = renders + 1 end)
-                lh.setInterval(2, 'damage', function(value)
+                lh.on(2, 'tick', function() ticks = ticks + 1 end)
+                lh.on(3, 'render', function() renders = renders + 1 end)
+                lh.on(2, 'damage', function(value)
                     damages = damages + 1
                     lastDamage = value
                 end)
@@ -507,7 +508,7 @@ class CobaltRuntimeTest {
 
         for (String event : List.of("missing", "ticks")) {
             LuaError error = assertThrows(LuaError.class,
-                    () -> runtime.execute("lh.setInterval(20, '" + event + "', function() end)", "invalid"));
+                    () -> runtime.execute("lh.on(20, '" + event + "', function() end)", "invalid"));
             assertTrue(error.getMessage().contains("Unknown event: " + event));
         }
     }
@@ -522,7 +523,7 @@ class CobaltRuntimeTest {
         runtime.start();
         runtime.execute("""
                 calls = 0
-                lh.setInterval(10, 'millisecond', function(...)
+                lh.on(10, 'millisecond', function(...)
                     assert(select('#', ...) == 0)
                     calls = calls + 1
                 end)
@@ -556,7 +557,7 @@ class CobaltRuntimeTest {
 
         for (String interval : List.of("0", "-1", "1.5", "math.huge", "0/0", "2147483648")) {
             assertThrows(LuaError.class, () -> runtime.execute(
-                    "lh.setInterval(" + interval + ", 'millisecond', function() end)", "invalid-interval"), interval);
+                    "lh.on(" + interval + ", 'millisecond', function() end)", "invalid-interval"), interval);
         }
         assertThrows(LuaError.class,
                 () -> runtime.execute("lh.on('millisecond', function() end)", "invalid-event"));
@@ -605,7 +606,7 @@ class CobaltRuntimeTest {
         assertThrows(LuaError.class, () -> runtime.execute(new java.io.ByteArrayInputStream((
                         "events=0; timers=0; "
                                 + "lh.on('tick', function() events=events+1 end); "
-                                + "lh.setInterval(1,'tick',function() timers=timers+1 end); "
+                                + "lh.on(1,'tick',function() timers=timers+1 end); "
                                 + "lh.expire(); while true do end")
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8)), "@Broken.lua", "Broken"));
 
@@ -625,8 +626,8 @@ class CobaltRuntimeTest {
         runtime.execute("eventAttempts=0; healthyEvents=0; timerAttempts=0; healthyTimers=0; "
                         + "lh.on('tick', function() eventAttempts=eventAttempts+1; lh.expire(); while true do end end); "
                         + "lh.on('tick', function() healthyEvents=healthyEvents+1 end); "
-                        + "lh.setInterval(1,'render',function() timerAttempts=timerAttempts+1; lh.expire(); while true do end end); "
-                        + "lh.setInterval(1,'render',function() healthyTimers=healthyTimers+1 end)",
+                        + "lh.on(1,'render',function() timerAttempts=timerAttempts+1; lh.expire(); while true do end end); "
+                        + "lh.on(1,'render',function() healthyTimers=healthyTimers+1 end)",
                 "callbacks");
 
         runtime.fireEvent("tick");

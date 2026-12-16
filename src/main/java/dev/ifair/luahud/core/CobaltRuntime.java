@@ -474,17 +474,38 @@ public final class CobaltRuntime {
         }
     }
 
+    private void registerEventCallback(Environment environment, Varargs args) throws LuaError {
+        boolean repeated = args.first().type() == Constants.TNUMBER;
+        int eventIndex = repeated ? 2 : 1;
+        String event = args.arg(eventIndex).checkString();
+        boolean usesMilliseconds = repeated && registry.isMillisecondInterval(event);
+        if (!usesMilliseconds) {
+            try { registry.event(event); }
+            catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
+        }
+
+        Callback callback = new Callback(environment, args.arg(eventIndex + 1).checkFunction(), currentProfile, null);
+        if (usesMilliseconds) {
+            double milliseconds = args.first().checkDouble();
+            if (!(milliseconds >= 1 && milliseconds <= Integer.MAX_VALUE && milliseconds == Math.floor(milliseconds))) {
+                throw new LuaError("Timer interval must be an integer from 1 to " + Integer.MAX_VALUE + " milliseconds");
+            }
+            long intervalNanos = (long) milliseconds * 1_000_000L;
+            millisecondTimers.add(new MillisecondTimer(intervalNanos, callback, nanoTime.getAsLong()));
+        } else if (repeated) {
+            timers.add(new Timer(args.first().checkInteger(), event, callback, new int[]{0}));
+        } else {
+            listeners.computeIfAbsent(event, ignored -> new ArrayList<>()).add(callback);
+        }
+    }
+
     private LuaFunction function(Environment environment, ApiRegistry.FunctionNode definition, String path) {
         LuaValueConverter converter = environment.converter();
         if (definition.special() == ApiRegistry.SpecialFunction.CANVAS) return canvasFunction(converter, definition);
         return LibFunction.createV((luaState, args) -> {
             try {
                 if (definition.special() == ApiRegistry.SpecialFunction.EVENT) {
-                    String event = args.arg(1).checkString();
-                    try { registry.event(event); }
-                    catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
-                    listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
-                            .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, null));
+                    registerEventCallback(environment, args);
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS
@@ -495,25 +516,6 @@ public final class CobaltRuntime {
                             .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, key));
                     return Constants.NIL;
                 }
-                if (definition.special() == ApiRegistry.SpecialFunction.INTERVAL) {
-                    String event = args.arg(2).checkString();
-                    if (registry.isMillisecondInterval(event)) {
-                        double milliseconds = args.arg(1).checkDouble();
-                        if (!(milliseconds >= 1 && milliseconds <= Integer.MAX_VALUE && milliseconds == Math.floor(milliseconds))) {
-                            throw new LuaError("Timer interval must be an integer from 1 to " + Integer.MAX_VALUE + " milliseconds");
-                        }
-                        Callback callback = new Callback(environment, args.arg(3).checkFunction(), currentProfile, null);
-                        long intervalNanos = (long) milliseconds * 1_000_000L;
-                        millisecondTimers.add(new MillisecondTimer(intervalNanos, callback, nanoTime.getAsLong()));
-                        return Constants.NIL;
-                    }
-                    int interval = args.arg(1).checkInteger();
-                    try { registry.event(event); }
-                    catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
-                    timers.add(new Timer(interval, event, new Callback(environment, args.arg(3).checkFunction(), currentProfile, null), new int[]{0}));
-                    return Constants.NIL;
-                }
-
                 List<Object> converted = path.equals("lh.sendMessage") && definition.providerId().equals("luahud")
                         ? converter.convertChatArguments(args, definition.parameters(), fn -> bindChatCallback(environment, fn))
                         : converter.convertArguments(args, 0, definition.parameters());

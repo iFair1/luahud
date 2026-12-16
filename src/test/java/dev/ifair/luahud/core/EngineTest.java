@@ -24,7 +24,7 @@ class EngineTest {
         Files.writeString(profile, "loads=1; initialized=0; ticks=0; timers=0; "
                 + "lh.on('reload', function() initialized=initialized+1 end); "
                 + "lh.on('tick', function() assert(initialized==1); ticks=ticks+1 end); "
-                + "lh.setInterval(1,'tick',function() assert(initialized==1); timers=timers+1 end)");
+                + "lh.on(1,'tick',function() assert(initialized==1); timers=timers+1 end)");
         AtomicBoolean inWorld = new AtomicBoolean();
         AtomicBoolean reloadRequested = new AtomicBoolean(true);
         AtomicInteger creations = new AtomicInteger();
@@ -161,7 +161,7 @@ class EngineTest {
                     error('observer failed')
                 end)
                 lh.on('tick', function() error('tick failed') end)
-                lh.setInterval(1, 'render', function() error('timer failed') end)
+                lh.on(1, 'render', function() error('timer failed') end)
                 """);
         ApiRegistry registry = registry();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);

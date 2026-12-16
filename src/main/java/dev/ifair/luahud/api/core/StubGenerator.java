@@ -111,10 +111,11 @@ public final class StubGenerator {
             Signature primary = signatures.removeFirst();
             for (Signature signature : signatures) {
                 out.append("---@overload fun(");
+                int leading = signature.leadingParameter() == null ? 0 : 1;
                 for (int i = 0; i < signature.parameters().size(); i++) {
                     if (i > 0) out.append(", ");
                     ParameterInfo parameter = signature.parameters().get(i);
-                    out.append(function.parameters().get(i).name());
+                    out.append(i < leading ? signature.leadingParameter() : function.parameters().get(i - leading).name());
                     if (parameter.optional()) out.append('?');
                     out.append(": ").append(parameter.type());
                 }
@@ -146,23 +147,21 @@ public final class StubGenerator {
                     .map(type -> parameter(type, function.providerId(), context)).toList(),
                     List.of(context.type(overload.returnType(), function.providerId()))));
         }
-        if (function.special() == ApiRegistry.SpecialFunction.EVENT || function.special() == ApiRegistry.SpecialFunction.INTERVAL) {
+        if (function.special() == ApiRegistry.SpecialFunction.EVENT) {
+            List<Signature> intervals = new ArrayList<>();
+            ParameterInfo number = parameter(LuaType.integer(), function.providerId(), context);
             registry.events().stream().sorted(Comparator.comparing(EventType::name)).forEach(event -> {
-                List<ParameterInfo> parameters = new ArrayList<>();
-                if (function.special() == ApiRegistry.SpecialFunction.INTERVAL) {
-                    parameters.add(parameter(LuaType.integer(), function.providerId(), context));
-                }
-                parameters.add(new ParameterInfo(LuaType.literal(event.name()).luaName(), false));
+                ParameterInfo name = parameter(LuaType.literal(event.name()), function.providerId(), context);
                 String payload = event.hasPayload() ? "event: " + context.type(event.payloadType(), event.providerId()) : "";
-                parameters.add(new ParameterInfo("fun(" + payload + ")", false));
-                signatures.add(new Signature(parameters, List.of("nil")));
+                ParameterInfo callback = new ParameterInfo("fun(" + payload + ")", false);
+                signatures.add(new Signature(List.of(name, callback), List.of("nil")));
+                intervals.add(new Signature(List.of(number, name, callback), List.of("nil"), "number"));
             });
-            if (function.special() == ApiRegistry.SpecialFunction.INTERVAL
-                    && registry.isMillisecondInterval(ApiRegistry.MILLISECOND_INTERVAL)) {
-                signatures.add(new Signature(List.of(
-                        parameter(LuaType.integer(), function.providerId(), context),
+            if (registry.isMillisecondInterval(ApiRegistry.MILLISECOND_INTERVAL)) {
+                intervals.add(new Signature(List.of(
+                        number,
                         parameter(LuaType.literal(ApiRegistry.MILLISECOND_INTERVAL), function.providerId(), context),
-                        new ParameterInfo("fun()", false)), List.of("nil")));
+                        new ParameterInfo("fun()", false)), List.of("nil"), "number"));
             }
             if (signatures.isEmpty()) {
                 // No event name can be valid in an empty registry.
@@ -170,6 +169,7 @@ public final class StubGenerator {
                         value.name().equals("event") ? new ParameterInfo("nil", false)
                                 : parameter(value.type(), function.providerId(), context)).toList(), List.of("nil")));
             }
+            signatures.addAll(intervals);
         }
         if (function.special() == ApiRegistry.SpecialFunction.KEY_PRESS || function.special() == ApiRegistry.SpecialFunction.KEY_RELEASE) {
             signatures.add(new Signature(List.of(
@@ -190,7 +190,11 @@ public final class StubGenerator {
     }
 
     private record ParameterInfo(String type, boolean optional) {}
-    private record Signature(List<ParameterInfo> parameters, List<String> returnTypes) {}
+    private record Signature(List<ParameterInfo> parameters, List<String> returnTypes, String leadingParameter) {
+        Signature(List<ParameterInfo> parameters, List<String> returnTypes) {
+            this(parameters, returnTypes, null);
+        }
+    }
 
     public static boolean writeIfChanged(Path target, String content) throws IOException {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
