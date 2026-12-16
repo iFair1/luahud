@@ -42,6 +42,7 @@
   "gui.luahud.settings.empty": "This hudpack has no settings.",
   "gui.luahud.settings.reset": "Reset %s to default",
   "gui.luahud.settings.invalid_number": "Enter a valid number for %s.",
+  "gui.luahud.settings.invalid_slider": "Select a valid slider value for %s.",
   "gui.luahud.settings.above_max": "%s must be at most %s.",
   "gui.luahud.settings.below_min": "%s must be at least %s.",
   "gui.luahud.settings.out_of_range": "%s must be between %s and %s.",

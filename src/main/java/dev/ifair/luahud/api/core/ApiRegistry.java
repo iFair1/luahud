@@ -165,6 +165,7 @@ public final class ApiRegistry {
                 LuaDoc.of("Return the saved value or manifest default for a hudpack setting. "
                         + "A keybind is an input ID string, such as key.keyboard.k, key.mouse.left, "
                         + "or key.keyboard.unknown when unbound. "
+                        + "A choice is returned as the selected string. "
                         + "Returns nil when the setting is not declared by the current hudpack."),
                 value, SpecialFunction.GET_PACK_SETTING);
         leaf(settings, get, "lh.settings.get");

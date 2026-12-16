@@ -179,8 +179,8 @@ public final class CobaltRuntime {
                 var value = setting.value(overrides);
                 settings.put(setting.key(), switch (setting.type()) {
                     case BOOLEAN -> value.getAsBoolean();
-                    case NUMBER -> value.getAsDouble();
-                    case STRING, KEYBIND -> value.getAsString();
+                    case NUMBER, SLIDER -> value.getAsDouble();
+                    case STRING, KEYBIND, CHOICE -> value.getAsString();
                 });
             }
             packSettings.put(profile, settings);

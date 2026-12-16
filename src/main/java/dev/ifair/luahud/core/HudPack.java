@@ -19,6 +19,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -30,15 +31,19 @@ public final class HudPack {
     public static final String MANIFEST = "pack.json";
 
     public enum SettingType {
-        BOOLEAN, NUMBER, STRING, KEYBIND;
+        BOOLEAN, NUMBER, STRING, KEYBIND, CHOICE, SLIDER;
+
+        public boolean isNumeric() {
+            return this == NUMBER || this == SLIDER;
+        }
 
         public boolean accepts(JsonElement value) {
             if (value == null || !value.isJsonPrimitive()) return false;
             JsonPrimitive primitive = value.getAsJsonPrimitive();
             return switch (this) {
                 case BOOLEAN -> primitive.isBoolean();
-                case NUMBER -> primitive.isNumber() && Double.isFinite(primitive.getAsDouble());
-                case STRING -> primitive.isString();
+                case NUMBER, SLIDER -> primitive.isNumber() && Double.isFinite(primitive.getAsDouble());
+                case STRING, CHOICE -> primitive.isString();
                 case KEYBIND -> {
                     if (!primitive.isString()) yield false;
                     String id = primitive.getAsString();
@@ -50,17 +55,27 @@ public final class HudPack {
     }
 
     public record Setting(String key, String label, SettingType type, JsonPrimitive defaultValue,
-                          String tooltip, BigDecimal min, BigDecimal max) {
+                          String tooltip, BigDecimal min, BigDecimal max, BigDecimal step, List<String> choices) {
         public boolean accepts(JsonElement value) {
             if (!type.accepts(value)) return false;
+            if (type == SettingType.CHOICE) return choices.contains(value.getAsString());
             if (min == null && max == null) return true;
             try {
                 BigDecimal number = value.getAsBigDecimal();
                 return (min == null || number.compareTo(min) >= 0)
-                        && (max == null || number.compareTo(max) <= 0);
-            } catch (NumberFormatException ignored) {
+                        && (max == null || number.compareTo(max) <= 0)
+                        && (step == null || isSliderStep(number));
+            } catch (IllegalArgumentException | ArithmeticException ignored) {
                 return false;
             }
+        }
+
+        private boolean isSliderStep(BigDecimal number) {
+            if (number.compareTo(max) == 0) return true;
+            // A step can only have as many decimal places as min or step.
+            int scale = Math.max(0, Math.max(min.scale(), step.scale()));
+            BigDecimal normalized = number.stripTrailingZeros();
+            return normalized.scale() <= scale && normalized.subtract(min).remainder(step).signum() == 0;
         }
 
         public JsonPrimitive value(JsonObject overrides) {
@@ -112,27 +127,72 @@ public final class HudPack {
                 case "number" -> SettingType.NUMBER;
                 case "string" -> SettingType.STRING;
                 case "keybind" -> SettingType.KEYBIND;
-                default -> throw new IOException(location + ".type must be boolean, number, string or keybind");
+                case "choice" -> SettingType.CHOICE;
+                case "slider" -> SettingType.SLIDER;
+                default -> throw new IOException(location + ".type must be boolean, number, string, keybind, choice or slider");
             };
             JsonElement defaultValue = definition.get("default");
             if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);
             String tooltip = definition.has("tooltip") ? settingText(definition, "tooltip", location) : null;
-            if (type != SettingType.NUMBER && (definition.has("min") || definition.has("max"))) {
-                throw new IOException(location + " may only declare min or max for a number setting");
+            if (!type.isNumeric() && (definition.has("min") || definition.has("max"))) {
+                throw new IOException(location + " may only declare min or max for a number or slider setting");
             }
-            BigDecimal min = settingBound(definition, "min", location);
-            BigDecimal max = settingBound(definition, "max", location);
+            BigDecimal min = settingNumber(definition, "min", location);
+            BigDecimal max = settingNumber(definition, "max", location);
             if (min != null && max != null && min.compareTo(max) > 0) {
                 throw new IOException(location + ".min must be less than or equal to max");
             }
-            Setting setting = new Setting(key, label, type, defaultValue.getAsJsonPrimitive(), tooltip, min, max);
-            if (!setting.accepts(defaultValue)) throw new IOException(location + ".default must be within min and max");
+            if (type == SettingType.SLIDER && (min == null || max == null || min.compareTo(max) == 0
+                    || !isRepresentable(min) || !isRepresentable(max))) {
+                throw new IOException(location + " requires min and max in the supported numeric range, with min less than max");
+            }
+            if (type != SettingType.SLIDER && definition.has("step")) {
+                throw new IOException(location + " may only declare step for a slider setting");
+            }
+            BigDecimal step = settingNumber(definition, "step", location);
+            if (step != null && (step.signum() <= 0 || !isRepresentable(step))) {
+                throw new IOException(location + ".step must be a positive number in the supported numeric range");
+            }
+            if (type == SettingType.SLIDER) {
+                min = min.stripTrailingZeros();
+                max = max.stripTrailingZeros();
+                if (step != null) step = step.stripTrailingZeros();
+            }
+            List<String> choices = type == SettingType.CHOICE ? readChoices(definition.get("choices"), location) : List.of();
+            Setting setting = new Setting(key, label, type, defaultValue.getAsJsonPrimitive(), tooltip, min, max, step, choices);
+            if (!setting.accepts(defaultValue)) {
+                throw new IOException(location + switch (type) {
+                    case CHOICE -> ".default must be one of its choices";
+                    case SLIDER -> ".default must be a selectable slider value";
+                    default -> ".default must be within min and max";
+                });
+            }
             settings.add(setting);
         }
         return List.copyOf(settings);
     }
 
-    private static BigDecimal settingBound(JsonObject definition, String field, String location) throws IOException {
+    private static List<String> readChoices(JsonElement value, String location) throws IOException {
+        if (value == null || !value.isJsonArray() || value.getAsJsonArray().isEmpty()) {
+            throw new IOException(location + ".choices must be a nonempty array of strings");
+        }
+        Set<String> choices = new LinkedHashSet<>();
+        for (JsonElement choice : value.getAsJsonArray()) {
+            if (!SettingType.STRING.accepts(choice) || choice.getAsString().isBlank()) {
+                throw new IOException(location + ".choices must contain nonblank strings");
+            }
+            if (!choices.add(choice.getAsString())) {
+                throw new IOException(location + ".choices contains a duplicate value: " + choice.getAsString());
+            }
+        }
+        return List.copyOf(choices);
+    }
+
+    private static boolean isRepresentable(BigDecimal number) {
+        return number.signum() == 0 || number.doubleValue() != 0;
+    }
+
+    private static BigDecimal settingNumber(JsonObject definition, String field, String location) throws IOException {
         JsonElement value = definition.get(field);
         if (value == null) return null;
         if (!SettingType.NUMBER.accepts(value)) throw new IOException(location + "." + field + " must be a finite number");

@@ -87,6 +87,8 @@ class HudPackTest {
                   {"key":"enabled","label":"Enabled","type":"boolean","default":true},
                   {"key":"scale","label":"Scale","type":"number","default":1.25,"min":0.5,"max":2.75},
                   {"key":"title","label":"Title","type":"string","default":"Status"},
+                  {"key":"alignment","label":"Alignment","type":"choice","choices":["left","center","right"],"default":"center"},
+                  {"key":"opacity","label":"Opacity","type":"slider","min":0,"max":1,"step":0.2,"default":0.6},
                   {"key":"shortcut","label":"Shortcut","type":"keybind","default":"key.keyboard.k"},
                   {"key":"unbound","label":"Unbound","type":"keybind","default":"key.keyboard.unknown"}
                 ]}
@@ -97,6 +99,8 @@ class HudPackTest {
                 local get = lh.settings.get
                 assert(get("enabled") == false and get("scale") == 1.25 and get("title") == "Folder")
                 assert(get("shortcut") == "key.mouse.left" and get("unbound") == "key.keyboard.unknown")
+                assert(type(get("alignment")) == "string" and get("alignment") == "right")
+                assert(type(get("opacity")) == "number" and get("opacity") == 0.8)
                 assert(get("removed") == nil)
                 lh.on("tick", function()
                     if get("title") == "Folder" then lh.record("folder") end
@@ -106,6 +110,8 @@ class HudPackTest {
                 local get = lh.settings.get
                 assert(get("enabled") == true and get("scale") == 2.75 and get("title") == "Status")
                 assert(get("shortcut") == "key.keyboard.k" and get("unbound") == "key.keyboard.unknown")
+                assert(get("alignment") == "center")
+                assert(get("opacity") == 0.6)
                 lh.on("tick", function()
                     if get("scale") == 2.75 then lh.record("zip") end
                 end)
@@ -122,11 +128,15 @@ class HudPackTest {
         folderOverrides.addProperty("enabled", false);
         folderOverrides.addProperty("scale", 3);
         folderOverrides.addProperty("title", "Folder");
+        folderOverrides.addProperty("alignment", "right");
+        folderOverrides.addProperty("opacity", 0.8);
         folderOverrides.addProperty("shortcut", "key.mouse.left");
         folderOverrides.addProperty("removed", true);
         JsonObject zipOverrides = new JsonObject();
         zipOverrides.addProperty("scale", 2.75);
         zipOverrides.addProperty("shortcut", "key.inventory");
+        zipOverrides.addProperty("alignment", "removed option");
+        zipOverrides.addProperty("opacity", 0.9);
         runtime.executePack(folder, "pack/Folder", folderOverrides);
         runtime.executePack(zip, "pack/Archive.zip", zipOverrides);
         runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
@@ -134,6 +144,54 @@ class HudPackTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void sliderAcceptsStepsFromMinAndIncludesAnUnevenMax() throws Exception {
+        Files.writeString(directory.resolve("pack.json"), """
+                {"packFormat":1,"settings":[
+                  {"key":"scale","label":"Scale","type":"slider","default":0.4,"min":0.1,"max":0.5,"step":0.3},
+                  {"key":"width","label":"Width","type":"slider","default":0.4,"min":0,"max":1}
+                ]}
+                """);
+        var settings = new HudPack(directory).settings();
+        var scale = settings.getFirst();
+        assertTrue(scale.accepts(new JsonPrimitive(0.1)));
+        assertTrue(scale.accepts(new JsonPrimitive(0.4)));
+        assertTrue(scale.accepts(new JsonPrimitive(0.5)));
+        assertFalse(scale.accepts(new JsonPrimitive(0.3)));
+        assertFalse(scale.accepts(new JsonPrimitive(0.7)));
+        assertTrue(settings.get(1).accepts(new JsonPrimitive(0.53)));
+    }
+
+    @Test void sliderRequiresAnIncreasingRangeAndPositiveStepWhenSpecified() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        String template = """
+                {"packFormat":1,"settings":[{"key":"scale","label":"Scale","type":"slider","default":1,%s}]}
+                """;
+        for (String fields : List.of("\"min\":0", "\"max\":1", "\"min\":1,\"max\":1",
+                "\"min\":0,\"max\":2,\"step\":0", "\"min\":0,\"max\":2,\"step\":-0.5",
+                "\"min\":0,\"max\":2,\"step\":\"0.1\"", "\"min\":0,\"max\":2,\"step\":0.7")) {
+            Files.writeString(manifest, template.formatted(fields));
+            assertThrows(IOException.class, () -> new HudPack(directory), fields);
+        }
+    }
+
+    @Test void choicePreservesItsOrderAndRequiresADeclaredDefault() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        String template = """
+                {"packFormat":1,"settings":[{"key":"mode","label":"Mode","type":"choice","default":%s%s}]}
+                """;
+        Files.writeString(manifest, template.formatted("\"a\"", ",\"choices\":[\"b\",\"a\"]"));
+        assertEquals(List.of("b", "a"), new HudPack(directory).settings().getFirst().choices());
+
+        for (String fields : List.of("", ",\"choices\":null", ",\"choices\":[]", ",\"choices\":\"a\"",
+                ",\"choices\":[\"a\",\"a\"]", ",\"choices\":[\"a\",2]", ",\"choices\":[\"a\",\" \"]",
+                ",\"choices\":[\"b\"]")) {
+            Files.writeString(manifest, template.formatted("\"a\"", fields));
+            assertThrows(IOException.class, () -> new HudPack(directory), fields);
+        }
+        Files.writeString(manifest, template.formatted("1", ",\"choices\":[\"1\"]"));
+        assertThrows(IOException.class, () -> new HudPack(directory));
     }
 
     @Test void readsTooltipsAndAppliesInclusiveNumberBounds() throws Exception {

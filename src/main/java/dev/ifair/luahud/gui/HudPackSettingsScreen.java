@@ -155,7 +155,7 @@ public final class HudPackSettingsScreen extends Screen {
                 error = Text.translatable("gui.luahud.settings.invalid_number", setting.label());
                 return;
             }
-            if (setting.type() == HudPack.SettingType.NUMBER && !setting.accepts(value)) {
+            if (setting.type().isNumeric() && !setting.accepts(value)) {
                 error = rangeError(setting);
                 return;
             }
@@ -171,6 +171,9 @@ public final class HudPackSettingsScreen extends Screen {
     }
 
     private static Text rangeError(HudPack.Setting setting) {
+        if (setting.type() == HudPack.SettingType.SLIDER) {
+            return Text.translatable("gui.luahud.settings.invalid_slider", setting.label());
+        }
         if (setting.min() == null) {
             return Text.translatable("gui.luahud.settings.above_max", setting.label(), setting.max().toString());
         }
@@ -184,8 +187,8 @@ public final class HudPackSettingsScreen extends Screen {
     private static JsonPrimitive parseValue(HudPack.SettingType type, String input) {
         return switch (type) {
             case BOOLEAN -> new JsonPrimitive(Boolean.parseBoolean(input));
-            case STRING, KEYBIND -> new JsonPrimitive(input);
-            case NUMBER -> number(input);
+            case STRING, KEYBIND, CHOICE -> new JsonPrimitive(input);
+            case NUMBER, SLIDER -> number(input);
         };
     }
 
@@ -242,6 +245,19 @@ public final class HudPackSettingsScreen extends Screen {
                 var button = builder.omitKeyText().build(label, (widget, value) -> update(value.toString()));
                 editor = button;
                 resetEditor = () -> button.setValue(defaultValue.getAsBoolean());
+            } else if (setting.type() == HudPack.SettingType.CHOICE) {
+                //? if <1.21.11 {
+                var builder = CyclingButtonWidget.builder(Text::literal).values(setting.choices()).initially(input);
+                //?} else {
+                /*var builder = CyclingButtonWidget.builder(Text::literal, input).values(setting.choices());
+                *///?}
+                var button = builder.omitKeyText().build(label, (widget, value) -> update(value));
+                editor = button;
+                resetEditor = () -> button.setValue(defaultValue.getAsString());
+            } else if (setting.type() == HudPack.SettingType.SLIDER) {
+                var slider = new HudPackSlider(setting, new BigDecimal(input), this::update);
+                editor = slider;
+                resetEditor = () -> slider.showValue(defaultValue.getAsBigDecimal());
             } else if (setting.type() == HudPack.SettingType.KEYBIND) {
                 Text keyName = InputUtil.fromTranslationKey(input).getLocalizedText();
                 var button = ButtonWidget.builder(keyName, widget -> {
@@ -302,7 +318,7 @@ public final class HudPackSettingsScreen extends Screen {
 
         private void updateEditorState(String input) {
             JsonPrimitive value = parseValue(setting.type(), input);
-            boolean valid = setting.type() != HudPack.SettingType.NUMBER || setting.accepts(value);
+            boolean valid = !setting.type().isNumeric() || setting.accepts(value);
             resetButton.active = !valid || !setting.defaultValue().equals(value);
             if (setting.type() == HudPack.SettingType.NUMBER) {
                 ((TextFieldWidget) editor).setEditableColor(valid ? 0xFFE0E0E0 : 0xFFFFAAAA);
