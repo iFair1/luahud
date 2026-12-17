@@ -38,8 +38,12 @@ public final class HudPackSettingsScreen extends Screen {
 
     private final Screen parent;
     private final String profile;
-    private final List<HudPack.Setting> settings;
-    private final Map<String, String> draft = new HashMap<>();
+    private List<HudPack.Setting> settings = List.of();
+    private JsonObject savedOverrides = new JsonObject();
+    private Map<String, String> draft = new HashMap<>();
+    private long profileFilesRevision;
+    private boolean manifestReadFailed;
+    private SettingsList settingsList;
     private SettingEntry keybindEntry;
     private Text error;
 
@@ -47,31 +51,47 @@ public final class HudPackSettingsScreen extends Screen {
         super(Text.translatable("gui.luahud.settings.title", ConfigManager.profileDisplayName(profile)));
         this.parent = parent;
         this.profile = profile;
-        settings = readSettings();
-        JsonObject overrides = ConfigManager.getHudPackSettings(profile);
-        settings.forEach(setting -> draft.put(setting.key(), setting.value(overrides).getAsString()));
+        refreshSettings();
     }
 
-    private List<HudPack.Setting> readSettings() {
+    private boolean refreshSettings() {
+        profileFilesRevision = ConfigManager.getProfileFilesRevision();
+        List<HudPack.Setting> currentSettings;
         try {
-            return new HudPack(ConfigManager.getProfilePath(profile)).settings();
+            currentSettings = new HudPack(ConfigManager.getProfilePath(profile)).settings();
         } catch (IOException exception) {
             ErrorManager.reportProfile(profile, "settings", exception);
-            error = Text.translatable("gui.luahud.settings.load_failed");
-            return List.of();
+            manifestReadFailed = true;
+            return false;
         }
+
+        manifestReadFailed = false;
+        JsonObject currentOverrides = ConfigManager.getHudPackSettings(profile);
+        if (!settings.equals(currentSettings) || !savedOverrides.equals(currentOverrides)) {
+            draft = reconcileDraft(settings, currentSettings, savedOverrides, currentOverrides, draft);
+            settings = currentSettings;
+            savedOverrides = currentOverrides;
+            error = null;
+            keybindEntry = null;
+            if (settingsList != null) settingsList.reloadEntries();
+        }
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (profileFilesRevision != ConfigManager.getProfileFilesRevision()) refreshSettings();
     }
 
     @Override
     protected void init() {
         keybindEntry = null;
-        addDrawableChild(new SettingsList());
+        settingsList = addDrawableChild(new SettingsList());
         int buttonWidth = ButtonWidget.DEFAULT_WIDTH;
         int y = height - FooterWidget.MARGIN - FooterWidget.BUTTON_HEIGHT;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> {
-            if (settings.isEmpty()) close();
-            else save();
-        }).dimensions((width - buttonWidth) / 2, y, buttonWidth, FooterWidget.BUTTON_HEIGHT).build());
+        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> save())
+                .dimensions((width - buttonWidth) / 2, y, buttonWidth, FooterWidget.BUTTON_HEIGHT).build());
     }
 
     @Override
@@ -131,12 +151,13 @@ public final class HudPackSettingsScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
         String heading = textRenderer.trimToWidth(title.getString(), width - GAP * 2);
         context.drawCenteredTextWithShadow(textRenderer, heading, width / 2, LuaHUDScreen.TITLE_Y, 0xFFFFFFFF);
-        if (settings.isEmpty() && error == null) {
+        Text status = manifestReadFailed ? Text.translatable("gui.luahud.settings.load_failed") : error;
+        if (settings.isEmpty() && status == null) {
             context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.luahud.settings.empty"),
                     width / 2, ProfileListWidget.TOP_MARGIN + 6, 0xFFFFFFFF);
         }
-        if (error != null) {
-            String message = textRenderer.trimToWidth(error.getString(), width - GAP * 2);
+        if (status != null) {
+            String message = textRenderer.trimToWidth(status.getString(), width - GAP * 2);
             context.drawCenteredTextWithShadow(textRenderer, message, width / 2, LuaHUDScreen.TITLE_Y + textRenderer.fontHeight + 2, 0xFFFFAAAA);
         }
     }
@@ -148,6 +169,13 @@ public final class HudPackSettingsScreen extends Screen {
 
     private void save() {
         error = null;
+        // The file watcher may still be waiting for the editor to finish saving.
+        if (!refreshSettings()) return;
+        if (settings.isEmpty() && savedOverrides.isEmpty()) {
+            close();
+            return;
+        }
+
         JsonObject overrides = new JsonObject();
         for (HudPack.Setting setting : settings) {
             JsonPrimitive value = parseValue(setting.type(), draft.get(setting.key()));
@@ -162,12 +190,29 @@ public final class HudPackSettingsScreen extends Screen {
             if (!value.equals(setting.defaultValue())) overrides.add(setting.key(), value);
         }
 
-        if (!settings.equals(readSettings())) {
-            if (error == null) error = Text.translatable("gui.luahud.settings.changed");
-            return;
-        }
         if (ConfigManager.saveHudPackSettings(profile, overrides)) close();
         else error = Text.translatable("gui.luahud.settings.save_failed");
+    }
+
+    static Map<String, String> reconcileDraft(List<HudPack.Setting> previousSettings,
+                                               List<HudPack.Setting> currentSettings,
+                                               JsonObject previousOverrides, JsonObject currentOverrides,
+                                               Map<String, String> previousDraft) {
+        Map<String, HudPack.Setting> previousByKey = new HashMap<>();
+        previousSettings.forEach(setting -> previousByKey.put(setting.key(), setting));
+        Map<String, String> updatedDraft = new HashMap<>();
+        for (HudPack.Setting setting : currentSettings) {
+            String input = previousDraft.get(setting.key());
+            HudPack.Setting previous = previousByKey.get(setting.key());
+            if (input != null && previous != null && previous.type() == setting.type()
+                    && !input.equals(previous.value(previousOverrides).getAsString())
+                    && (setting.equals(previous) || setting.accepts(parseValue(setting.type(), input)))) {
+                updatedDraft.put(setting.key(), input);
+            } else {
+                updatedDraft.put(setting.key(), setting.value(currentOverrides).getAsString());
+            }
+        }
+        return updatedDraft;
     }
 
     private static Text rangeError(HudPack.Setting setting) {
@@ -213,6 +258,23 @@ public final class HudPackSettingsScreen extends Screen {
                     HudPackSettingsScreen.this.height - ProfileListWidget.TOP_MARGIN - ProfileListWidget.BOTTOM_MARGIN,
                     ProfileListWidget.TOP_MARGIN, ROW_HEIGHT);
             settings.forEach(setting -> addEntry(new SettingEntry(setting)));
+        }
+
+        void reloadEntries() {
+            if (getFocused() != null) getFocused().setFocused(null);
+            setFocused(null);
+            setDragging(false);
+            //? if <1.21.4 {
+            double scroll = getScrollAmount();
+            //?} else {
+            /*double scroll = getScrollY();
+            *///?}
+            replaceEntries(settings.stream().map(SettingEntry::new).toList());
+            //? if <1.21.4 {
+            setScrollAmount(scroll);
+            //?} else {
+            /*setScrollY(scroll);
+            *///?}
         }
 
         @Override

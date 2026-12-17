@@ -43,6 +43,7 @@ public class ConfigManager {
     private static ConfigData config = new ConfigData();
     private static long profileRevision;
     private static long profileKeybindRevision;
+    private static volatile long profileFilesRevision;
 
     private enum Change { PROFILES, KEYBINDS, RELOAD }
 
@@ -468,6 +469,14 @@ public class ConfigManager {
 
     public static synchronized long getProfileKeybindRevision() {
         return profileKeybindRevision;
+    }
+
+    static synchronized void markProfileFilesChanged() {
+        profileFilesRevision++;
+    }
+
+    public static long getProfileFilesRevision() {
+        return profileFilesRevision;
     }
 
     private static ConfigData.ProfileData findProfile(String name) {

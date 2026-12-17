@@ -132,6 +132,9 @@ public class FileWatcher {
                                 changed.add(id);
                             }
                         }
+                        if (overflow || changedFiles.stream().anyMatch(file -> !file.getParent().equals(ConfigManager.SYSTEM_DIR))) {
+                            ConfigManager.markProfileFilesChanged();
+                        }
                     }
                     if (!changed.isEmpty()) {
                         synchronized (changedProfiles) {

@@ -463,6 +463,25 @@ class ConfigManagerTest {
         }
     }
 
+    @Test void manifestEditsAdvanceTheFileRevisionWithoutChangingTheProfileList() throws Exception {
+        Path folder = Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("Example"));
+        Files.writeString(folder.resolve("main.lua"), "");
+        Path manifest = Files.writeString(folder.resolve("pack.json"), "{\"packFormat\":1}");
+        FileWatcher watcher = new FileWatcher();
+        watcher.start();
+        try {
+            long filesRevision = ConfigManager.getProfileFilesRevision();
+            long profilesRevision = ConfigManager.getProfileRevision();
+            Files.writeString(manifest, "{\"packFormat\":1,\"settings\":[]}");
+            await(watcher::consumeReloadSignal);
+            assertEquals(Set.of("pack/Example"), watcher.consumeChangedProfiles());
+            assertTrue(ConfigManager.getProfileFilesRevision() > filesRevision);
+            assertEquals(profilesRevision, ConfigManager.getProfileRevision());
+        } finally {
+            watcher.stop();
+        }
+    }
+
     @Test void watcherDiscoversFolderAndZipAndTracksNestedChangesAsOneHud() throws Exception {
         Path folder = Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("First"));
         Path modules = Files.createDirectory(folder.resolve("widgets"));

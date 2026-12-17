@@ -47,7 +47,6 @@
   "gui.luahud.settings.below_min": "%s must be at least %s.",
   "gui.luahud.settings.out_of_range": "%s must be between %s and %s.",
   "gui.luahud.settings.load_failed": "Could not read settings. See LuaHUD Errors for details.",
-  "gui.luahud.settings.changed": "Settings changed on disk. Reopen this screen to edit them.",
   "gui.luahud.settings.save_failed": "Could not save settings. Check that the hudpack still exists.",
   "key.category.luahud.main": "LuaHUD",
   "key.luahud.open_config": "Open Config Screen",
