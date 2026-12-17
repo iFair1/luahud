@@ -34,9 +34,13 @@ final class HudPackSlider extends SliderWidget {
 
     void showValue(BigDecimal selected) {
         this.selected = selected.stripTrailingZeros();
-        value = this.selected.subtract(min, MathContext.DECIMAL128)
-                .divide(range, MathContext.DECIMAL128).doubleValue();
+        updatePosition();
         updateMessage();
+    }
+
+    private void updatePosition() {
+        value = selected.subtract(min, MathContext.DECIMAL128)
+                .divide(range, MathContext.DECIMAL128).doubleValue();
     }
 
     @Override
@@ -60,8 +64,10 @@ final class HudPackSlider extends SliderWidget {
                 default -> snap(target);
             };
         }
-        showValue(target);
-        onChange.accept(target.stripTrailingZeros().toString());
+        BigDecimal previous = selected;
+        selected = target.stripTrailingZeros();
+        if (step != null && arrowDirection != 0) updatePosition();
+        if (!selected.equals(previous)) onChange.accept(selected.toString());
     }
 
     private BigDecimal snap(BigDecimal target) {
