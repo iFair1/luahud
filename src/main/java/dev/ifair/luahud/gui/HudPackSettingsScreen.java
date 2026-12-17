@@ -201,12 +201,41 @@ public final class HudPackSettingsScreen extends Screen {
         }
     }
 
+    static boolean cycleChoiceBackward(HudPack.SettingType type, ClickableWidget editor, double mouseX, double mouseY) {
+        if (type != HudPack.SettingType.CHOICE || !editor.isMouseOver(mouseX, mouseY)) return false;
+        // CyclingButtonWidget scrolls up to the previous value and invokes its change callback.
+        return editor.mouseScrolled(mouseX, mouseY, 0, 1);
+    }
+
     private final class SettingsList extends ElementListWidget<SettingEntry> {
         SettingsList() {
             super(MinecraftClient.getInstance(), HudPackSettingsScreen.this.width,
                     HudPackSettingsScreen.this.height - ProfileListWidget.TOP_MARGIN - ProfileListWidget.BOTTOM_MARGIN,
                     ProfileListWidget.TOP_MARGIN, ROW_HEIGHT);
             settings.forEach(setting -> addEntry(new SettingEntry(setting)));
+        }
+
+        @Override
+        //? if <1.21.9 {
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        //?} else {
+        /*public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+            double mouseX = click.x();
+            double mouseY = click.y();
+            int button = click.button();
+        *///?}
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && isMouseOver(mouseX, mouseY)) {
+                SettingEntry entry = getEntryAtPosition(mouseX, mouseY);
+                if (entry != null && cycleChoiceBackward(entry.setting.type(), entry.editor, mouseX, mouseY)) {
+                    entry.editor.playDownSound(MinecraftClient.getInstance().getSoundManager());
+                    return true;
+                }
+            }
+            //? if <1.21.9 {
+            return super.mouseClicked(mouseX, mouseY, button);
+            //?} else {
+            /*return super.mouseClicked(click, doubled);
+            *///?}
         }
 
         @Override
