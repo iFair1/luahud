@@ -33,6 +33,17 @@ class CobaltRuntimeTest {
         assertEquals(2, result.arg(3).checkInteger());
     }
 
+    @Test void standaloneSnippetCannotAccessProfileGlobalsWithTheSameName() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        registry.freeze();
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        executeProfile(runtime, "shared", "owner='profile'");
+        runtime.execute("assert(owner==nil); owner='snippet'", "shared");
+        assertEquals("profile", runtime.global("shared", "owner").checkString());
+        assertEquals("snippet", runtime.global("owner").checkString());
+    }
+
     @Test void replacingOneProfilePreservesOtherCallbacksAndTimers() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");

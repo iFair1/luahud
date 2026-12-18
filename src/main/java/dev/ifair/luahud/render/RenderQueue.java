@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 final class RenderQueue {
     private record Entry(RenderSection section, Object owner, String id, Double duration, long startedAt) {}
@@ -45,7 +46,11 @@ final class RenderQueue {
     }
 
     void removeOwner(Object owner) {
-        entries.removeIf(entry -> entry.owner() == owner);
+        removeOwners(candidate -> candidate == owner);
+    }
+
+    void removeOwners(Predicate<Object> matches) {
+        entries.removeIf(entry -> matches.test(entry.owner()));
     }
 
     void beginInvocation(Object owner) {

@@ -59,6 +59,23 @@ class HudPackTest {
         assertEquals(List.of("zip", "reloaded"), calls);
     }
 
+    @Test void replacingPackDisposesOldCallbacksEvenWhenReplacementFails() throws Exception {
+        Path folder = Files.createDirectory(directory.resolve("Folder"));
+        writeFolder(folder, files("lh.on('tick', function() lh.record('old') end)", "folder"));
+        var calls = new ArrayList<String>();
+        CobaltRuntime runtime = runtime(calls);
+        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        Files.writeString(folder.resolve("main.lua"),
+                "lh.on('tick', function() lh.record('broken') end); error('failed')");
+        assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
+        runtime.fireEvent("tick");
+        assertTrue(calls.isEmpty());
+        Files.writeString(folder.resolve("main.lua"), "lh.on('tick', function() lh.record('new') end)");
+        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        runtime.fireEvent("tick");
+        assertEquals(List.of("new"), calls);
+    }
+
     @Test void assetsResolveInsideBothPackFormats() throws Exception {
         Map<String, String> entries = Map.of("pack.json", "{\"packFormat\":1}", "main.lua", "",
                 "assets/icons/bar.png", "texture", "private.png", "outside assets");

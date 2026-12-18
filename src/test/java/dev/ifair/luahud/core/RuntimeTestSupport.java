@@ -16,6 +16,10 @@ public final class RuntimeTestSupport {
         return new Engine(registry, () -> true);
     }
 
+    public static void unload(CobaltRuntime runtime, String name) {
+        runtime.unloadProfile(name);
+    }
+
     public static CobaltRuntime withWatchdog(ApiRegistry registry, LongSupplier nanoTime) {
         return new CobaltRuntime(registry, () -> {}, 25, nanoTime);
     }

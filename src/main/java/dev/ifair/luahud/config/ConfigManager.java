@@ -168,7 +168,9 @@ public class ConfigManager {
                     .map(path -> path.getFileName().toString())
                     .filter(name -> name.endsWith(".lua"))
                     .sorted()
-                    .map(name -> "system/" + name.substring(0, name.length() - 4))
+                    .map(name -> name.substring(0, name.length() - 4))
+                    .filter(ConfigData::isValidProfileName)
+                    .map(name -> new ProfileId(ProfileId.Kind.SYSTEM, name).key())
                     .toList();
         } catch (IOException error) {
             ErrorManager.reportSystem("system scripts", error);
@@ -177,13 +179,7 @@ public class ConfigManager {
     }
 
     public static Path getProfilePath(String name) {
-        if (name.startsWith("system/")) return SYSTEM_DIR.resolve(name.substring(7) + ".lua").normalize();
-        if (isHudPack(name)) {
-            String filename = profileDisplayName(name);
-            if (!ConfigData.isValidProfileName(filename)) throw new IllegalArgumentException("Invalid hudpack name: " + name);
-            return PROFILES_DIR.resolve(filename);
-        }
-        return PROFILES_DIR.resolve(name + ".lua").normalize();
+        return ProfileId.parse(name).resolve(PROFILES_DIR, SYSTEM_DIR);
     }
 
     public static boolean isHudPack(String name) {
@@ -197,7 +193,7 @@ public class ConfigManager {
     static String profileId(Path path) {
         String filename = path.getFileName().toString();
         if (HudPack.hasRequiredFiles(path)) {
-            return ConfigData.isValidProfileName(filename) ? ConfigData.PACK_PREFIX + filename : null;
+            return ConfigData.isValidProfileName(filename) ? new ProfileId(ProfileId.Kind.PACK, filename).key() : null;
         }
         if (!filename.endsWith(".lua") || !Files.isRegularFile(path)) return null;
         String name = filename.substring(0, filename.length() - 4);
@@ -247,7 +243,10 @@ public class ConfigManager {
     }
 
     public static synchronized Path getProfileStoragePath(String name) {
-        ConfigData.ProfileData profile = findProfile(name);
+        return storagePath(findProfile(name));
+    }
+
+    public static Path storagePath(ConfigData.ProfileData profile) {
         UUID id = profile == null ? null : profile.getStorageId();
         return id == null ? null : MOD_CONFIG_DIR.resolve("storage").resolve(id + ".json");
     }
@@ -434,13 +433,13 @@ public class ConfigManager {
         boolean pack = isHudPack(oldName);
         boolean zip = pack && !Files.isDirectory(oldFile, LinkOption.NOFOLLOW_LINKS);
         if (zip && newName.endsWith(".zip")) newName = newName.substring(0, newName.length() - 4);
-        String prefix = pack ? ConfigData.PACK_PREFIX : "";
+        ProfileId.Kind kind = ProfileId.parse(oldName).kind();
         String extension = zip ? ".zip" : "";
-        String newId = prefix + newName + extension;
+        String newId = new ProfileId(kind, newName + extension).key();
         if (oldName.equals(newId)) return;
         while (hasProfile(newId)) {
             newName = incrementSuffix(newName);
-            newId = prefix + newName + extension;
+            newId = new ProfileId(kind, newName + extension).key();
         }
 
         Path newFile = getProfilePath(newId);

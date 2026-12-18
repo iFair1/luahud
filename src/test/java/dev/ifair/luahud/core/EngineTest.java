@@ -1,6 +1,10 @@
 package dev.ifair.luahud.core;
 
+import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.LuaType;
+import dev.ifair.luahud.api.models.ProfileModel;
+import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.api.models.ErrorModel;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
@@ -9,6 +13,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,7 +41,7 @@ class EngineTest {
         engine.checkForUpdates();
         engine.reloadAll();
         engine.runScript(profile);
-        engine.fireEvent("reload");
+        engine.fireEvent("reload", List.of());
         assertFalse(engine.isReady());
         assertEquals(0, creations.get());
         assertTrue(reloadRequested.get());
@@ -84,7 +91,7 @@ class EngineTest {
         reloadRequested.set(true);
         engine.checkForUpdates();
         engine.checkForUpdates();
-        assertEquals(2, creations.get());
+        assertEquals(1, creations.get());
         assertEquals(2, current.get().global("Profile", "version").checkInteger());
         assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
 
@@ -94,12 +101,45 @@ class EngineTest {
         reloadRequested.set(true);
         engine.reloadAll();
         engine.checkForUpdates();
-        assertEquals(2, creations.get());
+        assertEquals(1, creations.get());
         inWorld.set(true);
         engine.checkForUpdates();
-        assertEquals(3, creations.get());
+        assertEquals(2, creations.get());
         assertEquals(3, current.get().global("Profile", "version").checkInteger());
         assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
+    }
+
+    @Test void partialReloadReplacesOnlyEditedProfileAndDisposesDeletedOnes() throws Exception {
+        Path first = Files.writeString(directory.resolve("First.lua"),
+                "ticks=0; lh.on('tick', function() ticks=ticks+1 end)");
+        Path second = Files.writeString(directory.resolve("Second.lua"),
+                "ticks=0; lh.on('tick', function() ticks=ticks+1 end)");
+        var sources = new AtomicReference<>(List.of(script(first), script(second)));
+        var changes = new AtomicReference<Optional<Set<ProfileId>>>(Optional.empty());
+        ApiRegistry api = registry();
+        CobaltRuntime runtime = new CobaltRuntime(api, () -> {}, 0);
+        Engine engine = new Engine(api, () -> true, () -> runtime, directory,
+                sources::get, watcher -> changes.getAndSet(Optional.empty()));
+        try {
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            Files.writeString(first, "ticks=10; lh.on('tick', function() ticks=ticks+1 end)");
+            changes.set(Optional.of(Set.of(ProfileId.parse("First"))));
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertEquals(11, runtime.global("First", "ticks").checkInteger());
+            assertEquals(2, runtime.global("Second", "ticks").checkInteger());
+
+            sources.set(List.of(script(second)));
+            changes.set(Optional.of(Set.of()));
+            engine.checkForUpdates();
+            assertTrue(runtime.global("First", "ticks").isNil());
+            engine.fireEvent("tick");
+            assertEquals(3, runtime.global("Second", "ticks").checkInteger());
+        } finally {
+            engine.shutdown();
+        }
+        assertTrue(runtime.global("Second", "ticks").isNil());
     }
 
     @Test void manualReloadReadsEditedProfilesWithoutAFileWatcherSignal() throws Exception {
@@ -130,10 +170,11 @@ class EngineTest {
         AtomicBoolean reloadRequested = new AtomicBoolean();
         AtomicInteger attempts = new AtomicInteger();
         ApiRegistry registry = registry();
-        Engine engine = new Engine(() -> true, () -> {
+        Engine engine = new Engine(registry, () -> true, () -> {
             if (attempts.incrementAndGet() == 1) throw new IllegalStateException("Startup failed");
             return new CobaltRuntime(registry, () -> {}, 0);
-        }, value -> value.runScript(profile), () -> reloadRequested.getAndSet(false));
+        }, profile.getParent(), () -> List.of(script(profile)),
+                watcher -> changes(reloadRequested, profile));
 
         engine.checkForUpdates();
         assertFalse(engine.isReady());
@@ -165,10 +206,8 @@ class EngineTest {
                 """);
         ApiRegistry registry = registry();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
-        Engine engine = new Engine(() -> true, () -> runtime, value -> {
-            value.runScript(broken);
-            value.runScript(observer);
-        }, () -> false);
+        Engine engine = new Engine(registry, () -> true, () -> runtime, directory,
+                () -> List.of(script(broken), script(observer)), watcher -> Optional.empty());
 
         try {
             engine.checkForUpdates();
@@ -222,20 +261,31 @@ class EngineTest {
     private static Engine engine(AtomicBoolean inWorld, AtomicBoolean reloadRequested,
                                  AtomicInteger creations, AtomicReference<CobaltRuntime> current, Path profile) {
         ApiRegistry registry = registry();
-        return new Engine(inWorld::get, () -> {
+        return new Engine(registry, inWorld::get, () -> {
             creations.incrementAndGet();
             CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
             current.set(runtime);
             return runtime;
-        }, value -> value.runScript(profile), () -> reloadRequested.getAndSet(false));
+        }, profile.getParent(), () -> List.of(script(profile)),
+                watcher -> changes(reloadRequested, profile));
+    }
+
+    private static ProfileSource script(Path file) {
+        ProfileId id = ProfileId.script(file);
+        return new ProfileSource(id, file, null, new JsonObject(),
+                new Profile(id.name(), true, false, "key.keyboard.unknown"));
+    }
+
+    private static Optional<Set<ProfileId>> changes(AtomicBoolean requested, Path profile) {
+        return requested.getAndSet(false) ? Optional.of(Set.of(ProfileId.script(profile))) : Optional.empty();
     }
 
     private static ApiRegistry registry() {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
-        registry.registrar("luahud").event("reload", "");
+        var api = registry.registrar("luahud");
+        api.event("reload", LuaType.list(ProfileModel.register(api).type()), "");
         registry.registrar("luahud").event("tick", "");
         registry.registrar("luahud").event("render", "");
-        var api = registry.registrar("luahud");
         api.event("error", ErrorModel.register(api).type(), "");
         registry.addEventFunctions();
         registry.freeze();

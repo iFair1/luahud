@@ -4,7 +4,8 @@ import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
-import dev.ifair.luahud.render.HudPackTextures;
+import dev.ifair.luahud.config.ProfileId;
+import dev.ifair.luahud.core.ProfileRuntime.Environment;
 import dev.ifair.luahud.render.RenderBuffer;
 import dev.ifair.luahud.render.VanillaHudElement;
 import dev.ifair.luahud.error.ErrorManager;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.LongSupplier;
@@ -34,8 +36,7 @@ public final class CobaltRuntime {
     private static final int DEFAULT_TIMEOUT_MS = 25;
     private static final int WATCHDOG_HOOK_INTERVAL = 1000;
 
-    private record Environment(LuaState state, LuaValueConverter converter, ProfileStorage storage) {}
-    private record Callback(Environment environment, LuaFunction function, String profile, String key) {}
+    private record Callback(ProfileRuntime profile, LuaFunction function, String key) {}
     private record ChatClick(WeakReference<CobaltRuntime> runtime) implements Runnable {
         @Override
         public void run() {
@@ -66,16 +67,13 @@ public final class CobaltRuntime {
     private final List<MillisecondTimer> millisecondTimers = new ArrayList<>();
     // Chat text and any rendered sections own the click handle.
     private final Map<ChatClick, Callback> chatCallbacks = new WeakHashMap<>();
-    private final Map<String, Environment> profileEnvironments = new HashMap<>();
-    private final Map<String, Object> loadOwners = new HashMap<>();
-    private final Map<String, HudPackTextures> packTextures = new HashMap<>();
-    private final Map<String, Map<String, Object>> packSettings = new HashMap<>();
-    private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
-    private final Map<String, Integer> profileOrder = new HashMap<>();
+    private final Map<ProfileId, ProfileRuntime> profiles = new LinkedHashMap<>();
+    private final Map<ProfileId, ProfileRuntime> snippets = new HashMap<>();
+    private final Map<ProfileId, Integer> profileOrder = new HashMap<>();
     private boolean orderDirty;
     private Environment standalone;
     private Path scriptsDirectory;
-    private String currentProfile;
+    private ProfileRuntime currentProfile;
     private boolean watchdogActive;
     private boolean watchdogTimedOut;
     private long watchdogDeadline;
@@ -109,15 +107,7 @@ public final class CobaltRuntime {
 
     public void start(Path scriptsDirectory) throws LuaError {
         this.scriptsDirectory = scriptsDirectory;
-        standalone = null;
-        closePackTextures();
-        chatCallbacks.clear();
-        packSettings.clear();
-        listeners.clear(); timers.clear(); loadOwners.clear();
-        millisecondTimers.clear();
-        profileEnvironments.clear();
-        profileOrder.clear();
-        hudHideRequests.clear();
+        stop();
         RenderBuffer.clear();
         RenderModule.resetSection();
         standalone = createEnvironment(null, null);
@@ -147,7 +137,10 @@ public final class CobaltRuntime {
     /** Executes a standalone snippet outside the environments of loaded profiles. */
     public Varargs execute(InputStream source, String name) throws LuaError, CompileException {
         ready();
-        return executeInEnvironment(source, name, name, standalone);
+        ProfileId id = ProfileId.parse(name);
+        ProfileRuntime profile = snippets.computeIfAbsent(id,
+                key -> new ProfileRuntime(key, standalone, null, null, this::unregister));
+        return executeInEnvironment(source, name, profile);
     }
 
     Varargs execute(InputStream source, String name, String profile) throws LuaError, CompileException {
@@ -156,12 +149,13 @@ public final class CobaltRuntime {
 
     Varargs execute(InputStream source, String name, String profile, Path storageFile) throws LuaError, CompileException {
         ready();
-        Environment environment = profileEnvironments.get(profile);
-        if (environment == null) {
-            environment = createEnvironment(null, storageFile);
-            profileEnvironments.put(profile, environment);
+        ProfileId id = ProfileId.parse(profile);
+        ProfileRuntime owner = profiles.get(id);
+        if (owner == null) {
+            owner = new ProfileRuntime(id, createEnvironment(null, storageFile), null, null, this::unregister);
+            profiles.put(id, owner);
         }
-        return executeInEnvironment(source, name, profile, environment);
+        return executeInEnvironment(source, name, owner);
     }
 
     void executePack(Path file, String profile, JsonObject overrides) throws IOException, LuaError, CompileException {
@@ -170,48 +164,43 @@ public final class CobaltRuntime {
 
     void executePack(Path file, String profile, JsonObject overrides, Path storageFile)
             throws IOException, LuaError, CompileException {
+        loadProfile(new ProfileSource(ProfileId.parse(profile), file, storageFile, overrides, null));
+    }
+
+    void loadProfile(ProfileSource source) throws IOException, LuaError, CompileException {
         ready();
-        HudPack pack = new HudPack(file);
-        try (InputStream source = pack.open(HudPack.ENTRYPOINT)) {
-            if (source == null) throw new IOException("Hudpack is missing " + HudPack.ENTRYPOINT);
-            Environment environment = createEnvironment(pack, storageFile);
-            profileEnvironments.put(profile, environment);
-            packTextures.put(profile, new HudPackTextures(pack));
-            Map<String, Object> settings = new HashMap<>();
-            for (HudPack.Setting setting : pack.settings()) {
-                var value = setting.value(overrides);
-                settings.put(setting.key(), switch (setting.type()) {
-                    case BOOLEAN -> value.getAsBoolean();
-                    case NUMBER, SLIDER -> value.getAsDouble();
-                    case COLOR -> Long.parseLong(value.getAsString(), 16);
-                    case STRING, KEYBIND, CHOICE -> value.getAsString();
-                });
-            }
-            packSettings.put(profile, settings);
-            executeInEnvironment(LuaModules.skipBom(source), "@" + HudPack.ENTRYPOINT,
-                    profile, environment);
+        ProfileId id = source.id();
+        unloadProfile(id);
+        HudPack pack = id.kind() == ProfileId.Kind.PACK ? new HudPack(source.file()) : null;
+        String entry = pack == null ? source.file().getFileName().toString() : HudPack.ENTRYPOINT;
+        try (InputStream stream = pack == null ? Files.newInputStream(source.file()) : pack.open(entry)) {
+            if (stream == null) throw new IOException("Hudpack is missing " + entry);
+            ProfileRuntime profile = new ProfileRuntime(id, createEnvironment(pack, source.storage()),
+                    pack, source.settings(), this::unregister);
+            profiles.put(id, profile);
+            executeInEnvironment(pack == null ? stream : LuaModules.skipBom(stream), "@" + entry, profile);
         } catch (IOException | LuaError | CompileException | RuntimeException error) {
-            unloadProfile(profile);
+            unloadProfile(id);
             throw error;
         }
     }
 
-    private Varargs executeInEnvironment(InputStream source, String name, String profile, Environment environment)
+    private Varargs executeInEnvironment(InputStream source, String name, ProfileRuntime profile)
             throws LuaError, CompileException {
-        String previousProfile = currentProfile;
+        ProfileRuntime previousProfile = currentProfile;
         currentProfile = profile;
-        RenderModule.beginInvocation(loadOwners.computeIfAbsent(profile, ignored -> new Object()), packTextures.get(profile));
+        RenderModule.beginInvocation(profile, profile.textures);
         try {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
             try {
-                LuaState state = environment.state();
+                LuaState state = profile.environment.state();
                 Varargs result = LuaThread.runMain(state, LoadState.load(state, source, name, state.globals()));
                 throwIfTimedOut();
                 return result;
             } catch (LuaError error) {
-                clearHudHideRequests(profile);
-                if (watchdogTimedOut) removeProfileRegistrations(profile);
+                profile.hidden.clear();
+                if (watchdogTimedOut) unregister(profile);
                 throw error;
             } finally {
                 endWatchdog(previousWatchdog);
@@ -225,8 +214,8 @@ public final class CobaltRuntime {
     public LuaValue global(String name) { ready(); return standalone.state().globals().rawget(name); }
 
     LuaValue global(String profile, String name) {
-        Environment environment = profileEnvironments.get(profile);
-        return environment == null ? Constants.NIL : environment.state().globals().rawget(name);
+        ProfileRuntime owner = profiles.get(ProfileId.parse(profile));
+        return owner == null ? Constants.NIL : owner.environment.state().globals().rawget(name);
     }
 
     public void fireEvent(String eventName) { fireEvent(eventName, null); }
@@ -248,16 +237,16 @@ public final class CobaltRuntime {
         }
     }
 
-    void setProfileOrder(Set<String> names) {
+    void setProfileOrder(Set<ProfileId> names) {
         profileOrder.clear();
-        for (String name : names) profileOrder.put(name, profileOrder.size());
+        for (ProfileId name : names) profileOrder.put(name, profileOrder.size());
         orderDirty = true;
     }
 
     // Callbacks can register more callbacks after loading. Stable sort preserves registration order within a profile.
     private void applyProfileOrder() {
         if (!orderDirty || profileOrder.isEmpty()) return;
-        Comparator<Callback> order = Comparator.comparingInt(c -> profileOrder.getOrDefault(c.profile, Integer.MAX_VALUE));
+        Comparator<Callback> order = Comparator.comparingInt(c -> profileOrder.getOrDefault(c.profile.id, Integer.MAX_VALUE));
         listeners.values().forEach(callbacks -> callbacks.sort(order));
         timers.sort(Comparator.comparing(Timer::callback, order));
         millisecondTimers.sort(Comparator.comparing(timer -> timer.callback, order));
@@ -272,7 +261,9 @@ public final class CobaltRuntime {
             if (!timer.event.equals(event.name())) continue;
             if (++timer.elapsed[0] >= timer.interval) {
                 timer.elapsed[0] = 0;
-                if (invokeCallback(timer.callback, null, event, payload)) timers.removeIf(candidate -> candidate == timer);
+                if (invokeCallback(timer.callback, null, event, payload)) {
+                    timers.removeIf(candidate -> candidate == timer);
+                }
             }
         }
         for (Callback callback : callbackSnapshot) {
@@ -306,22 +297,22 @@ public final class CobaltRuntime {
     }
 
     private boolean invokeCallback(Callback callback, String cooldownKey, EventType<?> event, Object payload, Object renderOwner) {
-        String previousProfile = currentProfile;
+        ProfileRuntime previousProfile = currentProfile;
         currentProfile = callback.profile;
-        RenderModule.beginInvocation(renderOwner, packTextures.get(callback.profile));
+        RenderModule.beginInvocation(renderOwner, callback.profile.textures);
         try {
             invocationBoundary.run();
             WatchdogState previousWatchdog = beginWatchdog();
             try {
                 Varargs arguments = callback.key == null && event != null && event.hasPayload()
-                        ? callback.environment.converter().toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
+                        ? callback.profile.environment.converter().toLua(payload, event.payloadType(), "event " + event.name(), event.providerId())
                         : Constants.NONE;
-                LuaState state = callback.environment.state();
+                LuaState state = callback.profile.environment.state();
                 runEventCallback(state, callback.function, arguments);
                 throwIfTimedOut();
                 return false;
             } catch (LuaError error) {
-                ErrorManager.reportProfile(callback.profile, cooldownKey == null ? "timer" : cooldownKey, error);
+                ErrorManager.reportProfile(callback.profile.id.key(), cooldownKey == null ? "timer" : cooldownKey, error);
                 return watchdogTimedOut;
             } finally {
                 endWatchdog(previousWatchdog);
@@ -395,58 +386,51 @@ public final class CobaltRuntime {
     }
 
     boolean isHudElementHidden(VanillaHudElement element) {
-        return !hudHideRequests.getOrDefault(element, Set.of()).isEmpty();
+        for (ProfileRuntime profile : profiles.values()) {
+            if (profile.hidden.contains(element)) return true;
+        }
+        for (ProfileRuntime snippet : snippets.values()) {
+            if (snippet.hidden.contains(element)) return true;
+        }
+        return false;
     }
 
     private void setHudElementHidden(VanillaHudElement element, boolean hidden) {
-        if (hidden) {
-            hudHideRequests.computeIfAbsent(element, ignored -> new HashSet<>()).add(currentProfile);
-        } else {
-            Set<String> profiles = hudHideRequests.get(element);
-            if (profiles != null) profiles.remove(currentProfile);
-        }
+        if (hidden) currentProfile.hidden.add(element);
+        else currentProfile.hidden.remove(element);
     }
 
-    private void clearHudHideRequests(String profile) {
-        hudHideRequests.values().forEach(profiles -> profiles.remove(profile));
+    void unloadProfile(String name) {
+        ProfileId id = ProfileId.parse(name);
+        unloadProfile(id);
+        ProfileRuntime snippet = snippets.remove(id);
+        if (snippet != null) snippet.close();
     }
 
-    void unloadProfile(String profile) {
-        profileEnvironments.remove(profile);
-        clearHudHideRequests(profile);
-        Object owner = loadOwners.remove(profile);
-        if (owner != null) RenderBuffer.removeOwner(owner);
-        listeners.values().forEach(callbacks -> callbacks.stream()
-                .filter(callback -> Objects.equals(callback.profile, profile)).forEach(RenderBuffer::removeOwner));
-        timers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
-                .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
-        millisecondTimers.stream().filter(timer -> Objects.equals(timer.callback.profile, profile))
-                .forEach(timer -> RenderBuffer.removeOwner(timer.callback));
-        removeProfileRegistrations(profile);
-        packSettings.remove(profile);
-        HudPackTextures textures = packTextures.remove(profile);
-        if (textures != null) textures.close();
+    void unloadProfile(ProfileId id) {
+        ProfileRuntime profile = profiles.remove(id);
+        if (profile != null) profile.close();
     }
 
     void stop() {
         standalone = null;
-        millisecondTimers.clear();
-        chatCallbacks.clear();
-        closePackTextures();
+        profiles.values().forEach(ProfileRuntime::close);
+        profiles.clear();
+        snippets.values().forEach(ProfileRuntime::close);
+        snippets.clear();
+        profileOrder.clear();
+        orderDirty = false;
     }
 
-    private void closePackTextures() {
-        packTextures.values().forEach(HudPackTextures::close);
-        packTextures.clear();
-    }
-
-    private void removeProfileRegistrations(String profile) {
-        listeners.values().forEach(callbacks -> callbacks.removeIf(callback -> Objects.equals(callback.profile, profile)));
+    private void unregister(ProfileRuntime owner) {
+        listeners.values().forEach(list -> list.removeIf(callback -> callback.profile == owner));
         listeners.entrySet().removeIf(entry -> entry.getValue().isEmpty());
-        timers.removeIf(timer -> Objects.equals(timer.callback.profile, profile));
-        millisecondTimers.removeIf(timer -> Objects.equals(timer.callback.profile, profile));
+        timers.removeIf(timer -> timer.callback.profile == owner);
+        millisecondTimers.removeIf(timer -> timer.callback.profile == owner);
+        // Timed-out callbacks may still own drawings after leaving the dispatch lists.
+        RenderBuffer.removeOwners(key -> key instanceof Callback callback && callback.profile == owner);
         chatCallbacks.entrySet().removeIf(entry -> {
-            if (!Objects.equals(entry.getValue().profile, profile)) return false;
+            if (entry.getValue().profile != owner) return false;
             RenderBuffer.removeOwner(entry.getKey());
             return true;
         });
@@ -482,9 +466,9 @@ public final class CobaltRuntime {
         return table;
     }
 
-    private Runnable bindChatCallback(Environment environment, LuaFunction function) {
+    private Runnable bindChatCallback(LuaFunction function) {
         ChatClick click = new ChatClick(new WeakReference<>(this));
-        chatCallbacks.put(click, new Callback(environment, function, currentProfile, null));
+        chatCallbacks.put(click, new Callback(currentProfile, function, null));
         return click;
     }
 
@@ -496,7 +480,7 @@ public final class CobaltRuntime {
         }
     }
 
-    private void registerEventCallback(Environment environment, Varargs args) throws LuaError {
+    private void registerEventCallback(Varargs args) throws LuaError {
         boolean repeated = args.first().type() == Constants.TNUMBER;
         int eventIndex = repeated ? 2 : 1;
         String event = args.arg(eventIndex).checkString();
@@ -507,7 +491,7 @@ public final class CobaltRuntime {
         }
 
         orderDirty = true;
-        Callback callback = new Callback(environment, args.arg(eventIndex + 1).checkFunction(), currentProfile, null);
+        Callback callback = new Callback(currentProfile, args.arg(eventIndex + 1).checkFunction(), null);
         if (usesMilliseconds) {
             double milliseconds = args.first().checkDouble();
             if (!(milliseconds >= 1 && milliseconds <= Integer.MAX_VALUE && milliseconds == Math.floor(milliseconds))) {
@@ -528,7 +512,7 @@ public final class CobaltRuntime {
         return LibFunction.createV((luaState, args) -> {
             try {
                 if (definition.special() == ApiRegistry.SpecialFunction.EVENT) {
-                    registerEventCallback(environment, args);
+                    registerEventCallback(args);
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS
@@ -537,18 +521,18 @@ public final class CobaltRuntime {
                     String key = (String) converter.fromLua(args.arg(1), definition.parameters().getFirst().type());
                     orderDirty = true;
                     listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
-                            .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, key));
+                            .add(new Callback(currentProfile, args.arg(2).checkFunction(), key));
                     return Constants.NIL;
                 }
                 List<Object> converted = path.equals("lh.sendMessage") && definition.providerId().equals("luahud")
-                        ? converter.convertChatArguments(args, definition.parameters(), fn -> bindChatCallback(environment, fn))
+                        ? converter.convertChatArguments(args, definition.parameters(), this::bindChatCallback)
                         : converter.convertArguments(args, 0, definition.parameters());
                 if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
                     setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
                     return Constants.NIL;
                 }
                 if (definition.special() == ApiRegistry.SpecialFunction.GET_PACK_SETTING) {
-                    Object value = packSettings.getOrDefault(currentProfile, Map.of()).get((String) converted.getFirst());
+                    Object value = currentProfile.settings.get((String) converted.getFirst());
                     return converter.toLua(value, definition.returnType(), path, definition.providerId());
                 }
                 switch (definition.special()) {

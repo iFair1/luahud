@@ -117,7 +117,7 @@ public class FileWatcher {
                         for (Path file : changedFiles) {
                             if (file.getParent().equals(ConfigManager.SYSTEM_DIR)) {
                                 String name = file.getFileName().toString();
-                                changed.add("system/" + name.substring(0, name.length() - LUA_EXTENSION.length()));
+                                changed.add(new ProfileId(ProfileId.Kind.SYSTEM, name.substring(0, name.length() - LUA_EXTENSION.length())).key());
                             } else {
                                 String id = reconcileFile(file);
                                 if (id != null) changed.add(id);

@@ -4,6 +4,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class RenderBuffer {
     private static final RenderQueue QUEUE = new RenderQueue();
@@ -17,6 +18,11 @@ public final class RenderBuffer {
 
     public static void removeOwner(Object owner) {
         QUEUE.removeOwner(owner);
+        invalidateLayout();
+    }
+
+    public static void removeOwners(Predicate<Object> matches) {
+        QUEUE.removeOwners(matches);
         invalidateLayout();
     }
 

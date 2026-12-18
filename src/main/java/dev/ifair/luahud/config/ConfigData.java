@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.UUID;
 
 public final class ConfigData {
-    static final String PACK_PREFIX = "pack/";
     static final int DEFAULT_LUA_TIMEOUT_MS = 25;
     static final int MAX_LUA_TIMEOUT_MS = 1000;
 
@@ -23,11 +22,13 @@ public final class ConfigData {
     List<ProfileData> profiles = new ArrayList<>();
 
     public static boolean isHudPack(String name) {
-        return name != null && name.startsWith(PACK_PREFIX);
+        return name != null && ProfileId.parse(name).kind() == ProfileId.Kind.PACK;
     }
 
     public static String profileDisplayName(String name) {
-        return isHudPack(name) ? name.substring(PACK_PREFIX.length()) : name;
+        if (name == null) return null;
+        ProfileId id = ProfileId.parse(name);
+        return id.kind() == ProfileId.Kind.PACK ? id.name() : name;
     }
 
     static boolean isValidProfileName(String name) {

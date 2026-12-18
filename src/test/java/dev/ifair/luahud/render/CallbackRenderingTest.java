@@ -178,6 +178,8 @@ class CallbackRenderingTest {
         clock.set(0);
         runtime.fireEvent("damage");
         assertEquals(List.of("partial", "timed"), texts());
+        RuntimeTestSupport.unload(runtime, "timeout");
+        assertTrue(texts().isEmpty());
     }
 
     private static List<String> texts() {

@@ -51,6 +51,7 @@ class ConfigManagerTest {
         Field configDir = loader.getClass().getDeclaredField("configDir");
         configDir.setAccessible(true);
         configDir.set(loader, directory);
+        assertEquals(directory, ConfigManager.CONFIG_DIR, "Config tests must use the isolated fixture");
     }
 
     @BeforeEach
