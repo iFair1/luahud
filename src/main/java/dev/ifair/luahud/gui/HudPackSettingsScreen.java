@@ -2,6 +2,7 @@ package dev.ifair.luahud.gui;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import dev.ifair.luahud.compat.GuiCompat;
 import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.core.HudPack;
 import dev.ifair.luahud.error.ErrorManager;
@@ -13,6 +14,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.world.CreateWorldScreen;
 import net.minecraft.client.gui.tab.GridScreenTab;
 import net.minecraft.client.gui.tab.Tab;
 import net.minecraft.client.gui.tab.TabManager;
@@ -27,6 +29,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -109,8 +112,6 @@ public final class HudPackSettingsScreen extends Screen {
         categoryPicker = null;
         if (hasCategories()) addCategoryNavigation();
         settingsList = addDrawableChild(new SettingsList());
-        // The list draws its upper border at the bottom edge of the tab bar.
-        if (categoryTabs != null) addDrawable(categoryTabs);
         int buttonWidth = ButtonWidget.DEFAULT_WIDTH;
         int y = height - FooterWidget.MARGIN - FooterWidget.BUTTON_HEIGHT;
         addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> save())
@@ -149,7 +150,7 @@ public final class HudPackSettingsScreen extends Screen {
 
         TabManager manager = new TabManager(this::addDrawableChild, this::remove);
         Tab[] tabs = IntStream.range(0, categories.size()).mapToObj(CategoryTab::new).toArray(Tab[]::new);
-        categoryTabs = addSelectableChild(TabNavigationWidget.builder(manager, width).tabs(tabs).build());
+        categoryTabs = addDrawableChild(TabNavigationWidget.builder(manager, width).tabs(tabs).build());
         categoryTabs.init();
         int top = listTop();
         manager.setTabArea(new ScreenRect(0, top, width, Math.max(0, height - ProfileListWidget.BOTTOM_MARGIN - top)));
@@ -217,6 +218,18 @@ public final class HudPackSettingsScreen extends Screen {
     private void setSelectedKeybind(InputUtil.Key key) {
         keybindEntry.setKeybind(key);
         keybindEntry = null;
+    }
+
+    @Override
+    protected void renderDarkening(DrawContext context) {
+        if (categoryTabs == null) {
+            super.renderDarkening(context);
+            return;
+        }
+        int top = listTop();
+        GuiCompat.drawTexture(context, CreateWorldScreen.TAB_HEADER_BACKGROUND_TEXTURE, 0, 0,
+                0, 0, width, top, 16, 16);
+        renderDarkening(context, 0, top, width, height - top);
     }
 
     @Override
@@ -370,6 +383,29 @@ public final class HudPackSettingsScreen extends Screen {
             //?} else {
             /*refreshScroll();
             *///?}
+        }
+
+        @Override
+        protected void drawMenuListBackground(DrawContext context) {
+            if (categoryTabs == null) super.drawMenuListBackground(context);
+        }
+
+        @Override
+        protected void drawHeaderAndFooterSeparators(DrawContext context) {
+            if (categoryTabs == null) {
+                super.drawHeaderAndFooterSeparators(context);
+                return;
+            }
+            // The tab bar draws the upper separator with an opening under the selected tab.
+            Identifier footer = MinecraftClient.getInstance().world == null
+                    ? FOOTER_SEPARATOR_TEXTURE : INWORLD_FOOTER_SEPARATOR_TEXTURE;
+            //? if <1.21.2 {
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            //?}
+            GuiCompat.drawTexture(context, footer, getX(), getBottom(), 0, 0, getWidth(), 2, 32, 2);
+            //? if <1.21.2 {
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            //?}
         }
 
         private SettingsRow createRow(HudPack.SettingsEntry entry) {
