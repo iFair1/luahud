@@ -58,8 +58,19 @@ public final class HudPack {
         }
     }
 
+    public sealed interface SettingsEntry permits Setting, Section {}
+
+    public record Section(String label, String description) implements SettingsEntry {}
+
+    public record SettingsCategory(String label, List<SettingsEntry> entries) {
+        public SettingsCategory {
+            entries = List.copyOf(entries);
+        }
+    }
+
     public record Setting(String key, String label, SettingType type, JsonPrimitive defaultValue,
-                          String tooltip, BigDecimal min, BigDecimal max, BigDecimal step, List<String> choices) {
+                          String tooltip, BigDecimal min, BigDecimal max, BigDecimal step,
+                          List<String> choices) implements SettingsEntry {
         public boolean accepts(JsonElement value) {
             if (!type.accepts(value)) return false;
             if (type == SettingType.CHOICE) return choices.contains(value.getAsString());
@@ -90,6 +101,7 @@ public final class HudPack {
 
     private final Path path;
     private final boolean directory;
+    private final List<SettingsCategory> settingsCategories;
     private final List<Setting> settings;
 
     public HudPack(Path path) throws IOException {
@@ -104,7 +116,9 @@ public final class HudPack {
                     || format.getAsBigDecimal().compareTo(BigDecimal.ONE) != 0) {
                 throw new IOException("Expected packFormat 1 in " + MANIFEST);
             }
-            settings = readSettings(document.getAsJsonObject().get("settings"));
+            settingsCategories = readCategories(document.getAsJsonObject().get("settings"));
+            settings = settingsCategories.stream().flatMap(category -> category.entries().stream())
+                    .filter(Setting.class::isInstance).map(Setting.class::cast).toList();
         } catch (JsonParseException | NumberFormatException error) {
             throw new IOException("Invalid hudpack " + MANIFEST, error);
         }
@@ -114,19 +128,43 @@ public final class HudPack {
         return settings;
     }
 
-    private static List<Setting> readSettings(JsonElement entries) throws IOException {
-        if (entries == null) return List.of();
+    public List<SettingsCategory> settingsCategories() {
+        return settingsCategories;
+    }
+
+    private static List<SettingsCategory> readCategories(JsonElement entries) throws IOException {
+        if (entries == null) return List.of(new SettingsCategory(null, List.of()));
         if (!entries.isJsonArray()) throw new IOException("settings must be an array in " + MANIFEST);
-        List<Setting> settings = new ArrayList<>();
+        List<SettingsCategory> categories = new ArrayList<>();
+        Set<String> categoryLabels = new HashSet<>();
+        String categoryLabel = null;
+        List<SettingsEntry> settings = new ArrayList<>();
         Set<String> keys = new HashSet<>();
+        int index = 0;
         for (JsonElement entry : entries.getAsJsonArray()) {
-            String location = "settings[" + (settings.size() + 1) + "]";
+            String location = "settings[" + (++index) + "]";
             if (!entry.isJsonObject()) throw new IOException(location + " must be an object");
             JsonObject definition = entry.getAsJsonObject();
+            String label = settingText(definition, "label", location);
+            String typeName = settingText(definition, "type", location);
+            if (typeName.equals("category")) {
+                if (!categoryLabels.add(label)) throw new IOException("Duplicate hudpack category label: " + label);
+                if (categoryLabel != null || !settings.isEmpty()) {
+                    categories.add(new SettingsCategory(categoryLabel, settings));
+                    settings.clear();
+                }
+                categoryLabel = label;
+                continue;
+            }
+            if (typeName.equals("section")) {
+                String description = definition.has("description") ? settingText(definition, "description", location) : null;
+                settings.add(new Section(label, description));
+                continue;
+            }
+
             String key = settingText(definition, "key", location);
             if (!keys.add(key)) throw new IOException("Duplicate hudpack setting key: " + key);
-            String label = settingText(definition, "label", location);
-            SettingType type = switch (settingText(definition, "type", location)) {
+            SettingType type = switch (typeName) {
                 case "boolean" -> SettingType.BOOLEAN;
                 case "number" -> SettingType.NUMBER;
                 case "string" -> SettingType.STRING;
@@ -134,7 +172,7 @@ public final class HudPack {
                 case "choice" -> SettingType.CHOICE;
                 case "slider" -> SettingType.SLIDER;
                 case "color" -> SettingType.COLOR;
-                default -> throw new IOException(location + ".type must be boolean, number, string, keybind, choice, slider or color");
+                default -> throw new IOException(location + ".type must be boolean, number, string, keybind, choice, slider, color, section or category");
             };
             JsonElement defaultValue = definition.get("default");
             if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);
@@ -174,7 +212,8 @@ public final class HudPack {
             }
             settings.add(setting);
         }
-        return List.copyOf(settings);
+        categories.add(new SettingsCategory(categoryLabel, settings));
+        return List.copyOf(categories);
     }
 
     private static List<String> readChoices(JsonElement value, String location) throws IOException {

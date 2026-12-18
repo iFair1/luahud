@@ -85,6 +85,8 @@ class HudPackTest {
         String manifest = """
                 {"packFormat":1,"settings":[
                   {"key":"enabled","label":"Enabled","type":"boolean","default":true},
+                  {"type":"category","label":"layout"},
+                  {"type":"section","label":"appearance","description":"HUD appearance"},
                   {"key":"scale","label":"Scale","type":"number","default":1.25,"min":0.5,"max":2.75},
                   {"key":"title","label":"Title","type":"string","default":"Status"},
                   {"key":"alignment","label":"Alignment","type":"choice","choices":["left","center","right"],"default":"center"},
@@ -103,7 +105,7 @@ class HudPackTest {
                 assert(type(get("alignment")) == "string" and get("alignment") == "right")
                 assert(type(get("opacity")) == "number" and get("opacity") == 0.8)
                 assert(type(get("accent")) == "number" and get("accent") == 0x80402010)
-                assert(get("removed") == nil)
+                assert(get("removed") == nil and get("appearance") == nil and get("layout") == nil)
                 lh.on("tick", function()
                     if get("title") == "Folder" then lh.record("folder") end
                 end)
@@ -149,6 +151,59 @@ class HudPackTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void keepsSettingsAndSectionHeadersInCategoryOrder() throws Exception {
+        Files.writeString(directory.resolve("pack.json"), """
+                {"packFormat":1,"settings":[
+                  {"key":"enabled","label":"Enabled","type":"boolean","default":true},
+                  {"type":"category","label":"Layout"},
+                  {"type":"section","label":"Appearance","description":"HUD appearance"},
+                  {"key":"scale","label":"Scale","type":"number","default":1},
+                  {"type":"category","label":"Input"},
+                  {"type":"section","label":"Controls"},
+                  {"key":"shortcut","label":"Shortcut","type":"keybind","default":"key.keyboard.k"}
+                ]}
+                """);
+
+        HudPack pack = new HudPack(directory);
+        var settings = pack.settings();
+        assertEquals(List.of("enabled", "scale", "shortcut"), settings.stream().map(HudPack.Setting::key).toList());
+        assertEquals(List.of(
+                new HudPack.SettingsCategory(null, List.of(settings.get(0))),
+                new HudPack.SettingsCategory("Layout", List.of(new HudPack.Section("Appearance", "HUD appearance"), settings.get(1))),
+                new HudPack.SettingsCategory("Input", List.of(new HudPack.Section("Controls", null), settings.get(2)))),
+                pack.settingsCategories());
+    }
+
+    @Test void categoryAtStartOmitsGeneralAndSettingKeysStayUniqueAcrossCategories() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        String start = """
+                {"packFormat":1,"settings":[
+                  {"type":"category","label":"Appearance"},
+                  {"key":"enabled","label":"Enabled","type":"boolean","default":true}
+                """;
+        Files.writeString(manifest, start + "]}");
+        HudPack pack = new HudPack(directory);
+        assertEquals(List.of(new HudPack.SettingsCategory("Appearance", List.of(pack.settings().getFirst()))),
+                pack.settingsCategories());
+
+        Files.writeString(manifest, start + """
+                ,{"type":"category","label":"Controls"},
+                 {"key":"enabled","label":"Enabled","type":"boolean","default":true}]}
+                """);
+        assertTrue(assertThrows(IOException.class, () -> new HudPack(directory)).getMessage().contains("Duplicate"));
+        Files.writeString(manifest, start + ",{\"type\":\"category\",\"label\":\"Appearance\"}]}");
+        assertTrue(assertThrows(IOException.class, () -> new HudPack(directory)).getMessage().contains("Duplicate"));
+    }
+
+    @Test void rejectsInvalidSectionLabelsAndDescriptions() throws Exception {
+        Path manifest = directory.resolve("pack.json");
+        for (String fields : List.of("", ",\"label\":\" \"", ",\"label\":false",
+                ",\"label\":\"Appearance\",\"description\":42", ",\"label\":\"Appearance\",\"description\":\" \"")) {
+            Files.writeString(manifest, "{\"packFormat\":1,\"settings\":[{\"type\":\"section\"" + fields + "}]}");
+            assertThrows(IOException.class, () -> new HudPack(directory), fields);
+        }
     }
 
     @Test void colorDefaultsRequireEightHexDigitsInAString() throws Exception {
