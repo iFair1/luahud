@@ -5,7 +5,7 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 
 final class ColorSwatchButton extends ButtonWidget {
-    static final int SWATCH_SIZE = 15;
+    static final int SWATCH_SIZE = 12;
 
     private int color;
 
@@ -42,7 +42,7 @@ final class ColorSwatchButton extends ButtonWidget {
     }
 
     static void drawCheckerboard(DrawContext context, int x, int y, int width, int height) {
-        int tile = SWATCH_SIZE / 5;
+        int tile = 3;
         context.fill(x, y, x + width, y + height, 0xFFC8C8C8);
         for (int row = 0; row < height; row += tile) {
             for (int column = (row / tile % 2) * tile; column < width; column += 2 * tile) {
