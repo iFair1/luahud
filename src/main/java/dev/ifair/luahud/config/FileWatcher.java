@@ -183,7 +183,7 @@ public class FileWatcher {
     }
 
     private static String reconcileFile(Path file) {
-        String id = ConfigManager.profileId(file);
+        String id = ProfileFiles.profileId(file);
         if (id != null) ConfigManager.addDiscoveredProfile(id);
         return id;
     }

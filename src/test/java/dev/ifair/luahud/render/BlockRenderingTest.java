@@ -36,7 +36,7 @@ class BlockRenderingTest {
         Engine engine = RuntimeTestSupport.inWorldEngine(new ApiRegistry(ignored -> {}));
         var world = allocate(net.minecraft.client.world.ClientWorld.class);
         var blocks = BlockPainter.class.getDeclaredField("world");
-        var entities = RenderModule.class.getDeclaredField("entityCacheWorld");
+        var entities = EntityResolver.class.getDeclaredField("entityCacheWorld");
         blocks.setAccessible(true);
         entities.setAccessible(true);
         try {

@@ -4,6 +4,9 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.render.VanillaHudElement;
+import net.minecraft.Bootstrap;
+import net.minecraft.SharedConstants;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.squiddev.cobalt.LuaError;
@@ -15,6 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VanillaHudVisibilityTest {
     private final ApiRegistry registry = new ApiRegistry();
     private CobaltRuntime runtime;
+
+    @BeforeAll
+    static void bootstrapMinecraft() {
+        SharedConstants.createGameVersion();
+        Bootstrap.initialize();
+    }
 
     @BeforeEach
     void startRuntime() throws LuaError {

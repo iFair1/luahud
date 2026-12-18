@@ -10,6 +10,7 @@ import dev.ifair.luahud.api.models.RegistryIds;
 import dev.ifair.luahud.render.Anchor;
 import dev.ifair.luahud.render.CanvasDrawing;
 import dev.ifair.luahud.render.CanvasTransform;
+import dev.ifair.luahud.render.EntityResolver;
 import dev.ifair.luahud.render.HudPackTextures;
 import dev.ifair.luahud.render.InlineAlignment;
 import dev.ifair.luahud.render.InlineDirection;
@@ -21,13 +22,11 @@ import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.SectionLayout;
 import dev.ifair.luahud.render.SectionState;
 import dev.ifair.luahud.render.TextureImage;
+import dev.ifair.luahud.render.TextureResolver;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -35,14 +34,9 @@ import net.minecraft.resource.ResourceFactory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -51,23 +45,10 @@ import static dev.ifair.luahud.api.models.ColorType.COLOR;
 public final class RenderModule {
     private static final LuaType<String> TEXTURE_PATH = LuaType.alias("TexturePath", LuaType.string(),
             "Namespaced Minecraft resource path or path relative to the current hudpack's assets directory");
-    private static final Map<Identifier, TextureImage> RESOURCE_IMAGES = new HashMap<>();
-    private static final int ENTITY_CACHE_SIZE = 128;
-    private static final Map<UUID, Integer> ENTITY_IDS = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<UUID, Integer> eldest) {
-            return size() > ENTITY_CACHE_SIZE;
-        }
-    };
-    private static final Map<EntityType<?>, Entity> ENTITY_PREVIEWS = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<EntityType<?>, Entity> eldest) {
-            return size() > ENTITY_CACHE_SIZE;
-        }
-    };
     private static SectionState currentState = SectionState.defaults();
     private static HudPackTextures packTextures;
     private record InvocationState(SectionState section, HudPackTextures packTextures) {}
     private static final Deque<InvocationState> INVOCATION_STATES = new ArrayDeque<>();
-    private static ClientWorld entityCacheWorld;
 
     private RenderModule() {}
 
@@ -182,7 +163,7 @@ public final class RenderModule {
         FunctionBuilder<TextureImage> loadTexture = api.root().function("loadTexture", image.type(),
                 "Load a PNG from Minecraft resources or the current hudpack as an Image.");
         LuaParameter<String> texturePath = loadTexture.parameter("path", TEXTURE_PATH, "Texture to load");
-        loadTexture.call(arguments -> loadTexture(arguments.get(texturePath), resources));
+        loadTexture.call(arguments -> TextureResolver.load(arguments.get(texturePath), resources, packTextures));
 
         LuaType<Object> imageType = LuaType.union(TEXTURE_PATH, image.type());
         FunctionBuilder<Void> drawTexture = api.root().function("drawTexture", LuaType.nil(), "Draw a texture or a loaded Image.");
@@ -227,8 +208,7 @@ public final class RenderModule {
     }
 
     public static void clearTextureCache() {
-        RESOURCE_IMAGES.clear();
-        CanvasModule.clearImageSizes();
+        TextureResolver.clear();
     }
 
     private static LuaType<LuaTableValue> canvasImageOptions(LuaType<LuaTableValue> canvasDraw) {
@@ -608,92 +588,14 @@ public final class RenderModule {
         options = LuaTableValue.orEmpty(options);
         Draw draw = prepareDraw(options, canvas, x, y);
         CanvasTransform transform = draw.transform();
-        Entity entity = reference instanceof Entity value ? value : resolveEntity((String) reference);
+        Entity entity = reference instanceof Entity value ? value : EntityResolver.resolve((String) reference);
         draw.add(new RenderElement.Entity(entity, draw.iconScale(options), angle(options, "yaw"), angle(options, "pitch"),
                 bool(options, "fullBright", true), bool(options, "useEntityRotation", false),
                 draw.background(options), transform.x(), transform.y(), draw.opacity()), newLine(options));
     }
 
-    private static Entity resolveEntity(String value) {
-        UUID uuid;
-        try {
-            uuid = UUID.fromString(value);
-        } catch (IllegalArgumentException error) {
-            return previewEntity(value);
-        }
-        return findEntity(uuid, entityWorld());
-    }
-
     public static void clearEntityCache() {
-        entityCacheWorld = null;
-        ENTITY_IDS.clear();
-        ENTITY_PREVIEWS.clear();
-    }
-
-    private static ClientWorld entityWorld() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client == null ? null : client.world;
-        if (entityCacheWorld != world) {
-            clearEntityCache();
-            entityCacheWorld = world;
-        }
-        if (world == null) throw new IllegalStateException("Cannot draw an entity without a loaded world");
-        return world;
-    }
-
-    private static Entity previewEntity(String id) {
-        Identifier identifier = Identifier.tryParse(id);
-        if (identifier == null) throw new IllegalArgumentException("Invalid entity type ID or UUID: " + id);
-        if (!Registries.ENTITY_TYPE.containsId(identifier)) {
-            throw new IllegalArgumentException("Entity type not found: " + id);
-        }
-        EntityType<?> type = Registries.ENTITY_TYPE.get(identifier);
-        ClientWorld world = entityWorld();
-        Entity preview = ENTITY_PREVIEWS.computeIfAbsent(type, value ->
-                //? if <1.21.2 {
-                value.create(world)
-                //?} else {
-                /*value.create(world, net.minecraft.entity.SpawnReason.LOAD)
-                *///?}
-        );
-        if (preview == null) throw new IllegalArgumentException("Entity type cannot be drawn by ID: " + id);
-        var player = MinecraftClient.getInstance().player;
-        if (player != null) preview.setPosition(player.getX(), player.getY(), player.getZ());
-        return preview;
-    }
-
-    private static Entity findEntity(UUID uuid, ClientWorld world) {
-        Integer entityId = ENTITY_IDS.get(uuid);
-        if (entityId != null) {
-            Entity cached = world.getEntityById(entityId);
-            if (cached != null && cached.getUuid().equals(uuid)) return cached;
-            ENTITY_IDS.remove(uuid);
-        }
-        for (Entity entity : world.getEntities()) {
-            if (entity.getUuid().equals(uuid)) {
-                ENTITY_IDS.put(uuid, entity.getId());
-                return entity;
-            }
-        }
-        throw new IllegalArgumentException("No loaded entity found for UUID: " + uuid);
-    }
-
-    private static TextureImage loadTexture(String path, Supplier<ResourceFactory> resources) {
-        TextureImage asset = hudPackImage(path);
-        if (asset != null) return asset;
-        return RESOURCE_IMAGES.computeIfAbsent(parseTexturePath(path), id -> {
-            var resource = resources.get().getResource(id)
-                    .orElseThrow(() -> new IllegalArgumentException("Texture not found: " + path));
-            try (var stream = resource.getInputStream(); NativeImage pixels = NativeImage.read(stream)) {
-                return TextureImage.fromPixels(id, pixels);
-            } catch (IOException error) {
-                throw new IllegalArgumentException("Cannot read texture: " + path, error);
-            }
-        });
-    }
-
-    private static TextureImage hudPackImage(String path) {
-        return packTextures != null && path.indexOf(':') < 0 ? packTextures.get(path) : null;
+        EntityResolver.clearEntityCache();
     }
 
     private static void drawTexture(Object source, LuaTableValue options, Supplier<ResourceFactory> resources,
@@ -701,12 +603,16 @@ public final class RenderModule {
         options = LuaTableValue.orEmpty(options);
         Draw draw = prepareDraw(options, canvas, x, y);
         CanvasTransform transform = draw.transform();
-        TextureImage image = source instanceof TextureImage loaded ? loaded : hudPackImage((String) source);
-        Identifier texture = image == null ? textureIdentifier((String) source,
+        TextureImage image = source instanceof TextureImage loaded ? loaded : TextureResolver.hudPackImage((String) source, packTextures);
+        Identifier texture = image == null ? TextureResolver.textureIdentifier((String) source,
                 id -> resources.get().getResource(id).isPresent()) : image.id();
         if (draw.canvas() != null) {
-            if (image == null) CanvasModule.drawImage(draw.canvas(), texture, options, transform, draw.opacity());
-            else CanvasModule.drawImage(draw.canvas(), image, options, transform, draw.opacity());
+            if (image == null) {
+                var size = TextureResolver.size(texture, resources);
+                CanvasModule.drawImage(draw.canvas(), texture, size.width(), size.height(), options, transform, draw.opacity());
+            } else {
+                CanvasModule.drawImage(draw.canvas(), image, options, transform, draw.opacity());
+            }
             return;
         }
         draw.add(new RenderElement.Texture(texture, draw.iconScale(options), draw.background(options),
@@ -715,20 +621,6 @@ public final class RenderModule {
 
     static boolean invertTextureBlend(LuaTableValue options) {
         return "invert".equals(options.string("blend", "normal"));
-    }
-
-    static Identifier textureIdentifier(String path, Predicate<Identifier> resourceExists) {
-        Identifier texture = parseTexturePath(path);
-        if (!resourceExists.test(texture)) {
-            throw new IllegalArgumentException("Texture not found: " + path);
-        }
-        return texture;
-    }
-
-    private static Identifier parseTexturePath(String path) {
-        Identifier texture = Identifier.tryParse(path);
-        if (texture == null) throw new IllegalArgumentException("Invalid texture path: " + path);
-        return texture;
     }
 
     public static int breakStage(double progress) {

@@ -6,19 +6,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
-import dev.ifair.luahud.core.HudPack;
 import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.*;
 import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -153,29 +148,9 @@ public class ConfigManager {
         return copy;
     }
 
-    private static void restoreFile(Path source, Path target, String component) {
-        try {
-            Files.move(source, target);
-        } catch (IOException e) {
-            ErrorManager.reportSystem(component + " rollback", e);
-        }
-    }
-
     /** System scripts have runtime owners, but no configurable profile entries. */
-    public static java.util.List<String> getSystemScripts() {
-        try (var files = Files.list(SYSTEM_DIR)) {
-            return files.filter(Files::isRegularFile)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> name.endsWith(".lua"))
-                    .sorted()
-                    .map(name -> name.substring(0, name.length() - 4))
-                    .filter(ConfigData::isValidProfileName)
-                    .map(name -> new ProfileId(ProfileId.Kind.SYSTEM, name).key())
-                    .toList();
-        } catch (IOException error) {
-            ErrorManager.reportSystem("system scripts", error);
-            return java.util.List.of();
-        }
+    public static List<String> getSystemScripts() {
+        return ProfileFiles.systemScripts(SYSTEM_DIR);
     }
 
     public static Path getProfilePath(String name) {
@@ -188,20 +163,6 @@ public class ConfigManager {
 
     public static String profileDisplayName(String name) {
         return ConfigData.profileDisplayName(name);
-    }
-
-    static String profileId(Path path) {
-        String filename = path.getFileName().toString();
-        if (HudPack.hasRequiredFiles(path)) {
-            return ConfigData.isValidProfileName(filename) ? new ProfileId(ProfileId.Kind.PACK, filename).key() : null;
-        }
-        if (!filename.endsWith(".lua") || !Files.isRegularFile(path)) return null;
-        String name = filename.substring(0, filename.length() - 4);
-        return ConfigData.isValidProfileName(name) ? name : null;
-    }
-
-    private static boolean isPackDirectory(Path path) {
-        return Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(path.resolve(HudPack.MANIFEST));
     }
 
     public static Path getScriptsDir() {
@@ -262,7 +223,7 @@ public class ConfigManager {
         added.setName(name);
         added.normalize();
         candidate.profiles.add(added);
-        commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS);
+        commitProfiles(candidate);
     }
 
     private static String incrementSuffix(String name) {
@@ -299,15 +260,11 @@ public class ConfigManager {
         ConfigData candidate = copyConfig();
         candidate.profiles.add(new ConfigData.ProfileData(name));
 
-        try {
-            Files.createFile(profileFile);
-            if (!commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS)) {
-                Files.deleteIfExists(profileFile);
-                return;
-            }
-        } catch (IOException e) {
-            ErrorManager.reportSystem("profile create", e);
-        }
+        ProfileFiles.create(profileFile, () -> commitProfiles(candidate));
+    }
+
+    private static boolean commitProfiles(ConfigData candidate) {
+        return commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS);
     }
 
     public static synchronized void removeProfile(String name) {
@@ -324,49 +281,7 @@ public class ConfigManager {
         Path profileFile = getProfilePath(name);
         ConfigData candidate = copyConfig();
         candidate.profiles.remove(index);
-        Path stagingDirectory = null;
-        Path stagedFile = null;
-        try {
-            if (Files.exists(profileFile, LinkOption.NOFOLLOW_LINKS)) {
-                if (!Files.isRegularFile(profileFile) && !(isHudPack(name) && isPackDirectory(profileFile))) {
-                    throw new IOException("Invalid profile file: " + profileFile);
-                }
-                stagingDirectory = Files.createTempDirectory(PROFILES_DIR, ".luahud-delete-");
-                stagedFile = stagingDirectory.resolve("profile");
-                Files.move(profileFile, stagedFile);
-            }
-            if (!commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS)) {
-                if (stagedFile != null) restoreFile(stagedFile, profileFile, "profile delete");
-                return;
-            }
-            if (stagedFile != null) deleteTree(stagedFile);
-        } catch (IOException e) {
-            ErrorManager.reportSystem("profile delete", e);
-        } finally {
-            // A failed rollback must retain the staged file for recovery.
-            if (stagingDirectory != null && Files.notExists(stagedFile, LinkOption.NOFOLLOW_LINKS)) {
-                try {
-                    Files.deleteIfExists(stagingDirectory);
-                } catch (IOException e) {
-                    ErrorManager.reportSystem("profile delete cleanup", e);
-                }
-            }
-        }
-    }
-
-    private static void deleteTree(Path root) throws IOException {
-        Files.walkFileTree(root, new SimpleFileVisitor<>() {
-            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                Files.delete(file);
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override public FileVisitResult postVisitDirectory(Path directory, IOException error) throws IOException {
-                if (error != null) throw error;
-                Files.delete(directory);
-                return FileVisitResult.CONTINUE;
-            }
-        });
+        ProfileFiles.delete(profileFile, isHudPack(name), () -> commitProfiles(candidate));
     }
 
     public static synchronized void moveProfile(String name, int offset) {
@@ -431,7 +346,7 @@ public class ConfigManager {
         if (findProfile(oldName) == null) return;
         Path oldFile = getProfilePath(oldName);
         boolean pack = isHudPack(oldName);
-        boolean zip = pack && !Files.isDirectory(oldFile, LinkOption.NOFOLLOW_LINKS);
+        boolean zip = pack && ProfileFiles.isArchive(oldFile);
         if (zip && newName.endsWith(".zip")) newName = newName.substring(0, newName.length() - 4);
         ProfileId.Kind kind = ProfileId.parse(oldName).kind();
         String extension = zip ? ".zip" : "";
@@ -447,15 +362,7 @@ public class ConfigManager {
         ConfigData candidate = copyConfig();
         candidate.profiles.get(indexOfProfile(oldName)).setName(newId);
 
-        try {
-            Files.move(oldFile, newFile);
-            if (!commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS)) {
-                restoreFile(newFile, oldFile, "profile rename");
-                return;
-            }
-        } catch (IOException e) {
-            ErrorManager.reportSystem("profile rename", e);
-        }
+        ProfileFiles.rename(oldFile, newFile, () -> commitProfiles(candidate));
     }
 
     public static boolean consumeProfileReloadSignal() {

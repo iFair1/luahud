@@ -4,21 +4,15 @@ import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.ColorType;
 import dev.ifair.luahud.render.*;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import static dev.ifair.luahud.api.models.ColorType.COLOR;
 
 /** Canvas-only primitives and resource-backed image options. */
 final class CanvasModule {
-    private static final Map<Identifier, ImageSize> IMAGE_SIZES = new LinkedHashMap<>();
-    private record ImageSize(int width, int height) {}
     private CanvasModule() {}
 
     static float number(LuaTableValue options, String key, float fallback) {
@@ -107,11 +101,6 @@ final class CanvasModule {
         return options.contains(key) ? ColorType.toArgb(options.get(key)) : 0xFFFFFFFF;
     }
 
-    static void drawImage(CanvasDrawing drawing, Identifier texture, LuaTableValue options, CanvasTransform transform, float opacity) {
-        ImageSize size = IMAGE_SIZES.computeIfAbsent(texture, CanvasModule::readSize);
-        drawImage(drawing, texture, size.width, size.height, options, transform, opacity);
-    }
-
     static void drawImage(CanvasDrawing drawing, Identifier texture, int sourceWidth, int sourceHeight,
                           LuaTableValue options, CanvasTransform transform, float opacity) {
         drawImage(drawing, texture, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight, options, transform, opacity);
@@ -147,16 +136,5 @@ final class CanvasModule {
         drawing.addImage(texture, sourceWidth, sourceHeight, length(options, "width", sw), length(options, "height", sh),
                 x + sx, y + sy, sw, sh, left, right, top, bottom, slice != null,
                 RenderModule.invertTextureBlend(options), transform, opacity);
-    }
-
-    static void clearImageSizes() { IMAGE_SIZES.clear(); }
-
-    private static ImageSize readSize(Identifier texture) {
-        try (var stream = MinecraftClient.getInstance().getResourceManager().getResourceOrThrow(texture).getInputStream();
-             NativeImage image = NativeImage.read(stream)) {
-            return new ImageSize(image.getWidth(), image.getHeight());
-        } catch (IOException error) {
-            throw new IllegalArgumentException("Cannot read texture: " + texture, error);
-        }
     }
 }

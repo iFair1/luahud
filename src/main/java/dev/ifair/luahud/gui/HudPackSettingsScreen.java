@@ -34,10 +34,8 @@ import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.IntStream;
 
 public final class HudPackSettingsScreen extends Screen {
@@ -49,10 +47,8 @@ public final class HudPackSettingsScreen extends Screen {
     private final Screen parent;
     private final String profile;
     private List<HudPack.SettingsCategory> categories = List.of(new HudPack.SettingsCategory(null, List.of()));
-    private List<HudPack.Setting> settings = List.of();
     private int categoryIndex;
-    private JsonObject savedOverrides = new JsonObject();
-    private Map<String, String> draft = new HashMap<>();
+    private final HudPackSettingsDraft draft = new HudPackSettingsDraft();
     private long profileFilesRevision;
     private boolean manifestReadFailed;
     private SettingsList settingsList;
@@ -81,14 +77,12 @@ public final class HudPackSettingsScreen extends Screen {
 
         manifestReadFailed = false;
         JsonObject currentOverrides = ConfigManager.getHudPackSettings(profile);
-        if (!categories.equals(pack.settingsCategories()) || !savedOverrides.equals(currentOverrides)) {
+        if (!categories.equals(pack.settingsCategories()) || !draft.matchesSavedOverrides(currentOverrides)) {
             List<String> previousLabels = categories.stream().map(HudPack.SettingsCategory::label).toList();
             List<String> currentLabels = pack.settingsCategories().stream().map(HudPack.SettingsCategory::label).toList();
-            draft = reconcileDraft(settings, pack.settings(), savedOverrides, currentOverrides, draft);
+            draft.refresh(pack.settings(), currentOverrides);
             categoryIndex = Math.max(0, currentLabels.indexOf(previousLabels.get(categoryIndex)));
             categories = pack.settingsCategories();
-            settings = pack.settings();
-            savedOverrides = currentOverrides;
             error = null;
             keybindEntry = null;
             if (settingsList != null) {
@@ -263,31 +257,22 @@ public final class HudPackSettingsScreen extends Screen {
         error = null;
         // The file watcher may still be waiting for the editor to finish saving.
         if (!refreshSettings()) return;
-        if (settings.isEmpty() && savedOverrides.isEmpty()) {
+        if (draft.isEmpty()) {
             close();
             return;
         }
 
-        JsonObject overrides = new JsonObject();
-        for (HudPack.Setting setting : settings) {
-            JsonPrimitive value = parseValue(setting.type(), draft.get(setting.key()));
-            if (setting.type() == HudPack.SettingType.COLOR && !setting.accepts(value)) {
-                showSettingError(setting, Text.translatable("gui.luahud.settings.invalid_color", setting.label()));
-                return;
+        switch (draft.validate()) {
+            case HudPackSettingsDraft.Invalid(var setting, var reason) -> showSettingError(setting, switch (reason) {
+                case COLOR -> Text.translatable("gui.luahud.settings.invalid_color", setting.label());
+                case NUMBER -> Text.translatable("gui.luahud.settings.invalid_number", setting.label());
+                case RANGE -> rangeError(setting);
+            });
+            case HudPackSettingsDraft.Valid(var overrides) -> {
+                if (ConfigManager.saveHudPackSettings(profile, overrides)) close();
+                else error = Text.translatable("gui.luahud.settings.save_failed");
             }
-            if (value == null) {
-                showSettingError(setting, Text.translatable("gui.luahud.settings.invalid_number", setting.label()));
-                return;
-            }
-            if (setting.type().isNumeric() && !setting.accepts(value)) {
-                showSettingError(setting, rangeError(setting));
-                return;
-            }
-            if (!matchesDefault(setting, value)) overrides.add(setting.key(), value);
         }
-
-        if (ConfigManager.saveHudPackSettings(profile, overrides)) close();
-        else error = Text.translatable("gui.luahud.settings.save_failed");
     }
 
     private void showSettingError(HudPack.Setting setting, Text message) {
@@ -303,27 +288,6 @@ public final class HudPackSettingsScreen extends Screen {
         error = message;
     }
 
-    static Map<String, String> reconcileDraft(List<HudPack.Setting> previousSettings,
-                                               List<HudPack.Setting> currentSettings,
-                                               JsonObject previousOverrides, JsonObject currentOverrides,
-                                               Map<String, String> previousDraft) {
-        Map<String, HudPack.Setting> previousByKey = new HashMap<>();
-        previousSettings.forEach(setting -> previousByKey.put(setting.key(), setting));
-        Map<String, String> updatedDraft = new HashMap<>();
-        for (HudPack.Setting setting : currentSettings) {
-            String input = previousDraft.get(setting.key());
-            HudPack.Setting previous = previousByKey.get(setting.key());
-            if (input != null && previous != null && previous.type() == setting.type()
-                    && !input.equals(previous.value(previousOverrides).getAsString())
-                    && (setting.equals(previous) || setting.accepts(parseValue(setting.type(), input)))) {
-                updatedDraft.put(setting.key(), input);
-            } else {
-                updatedDraft.put(setting.key(), setting.value(currentOverrides).getAsString());
-            }
-        }
-        return updatedDraft;
-    }
-
     private static Text rangeError(HudPack.Setting setting) {
         if (setting.type() == HudPack.SettingType.SLIDER) {
             return Text.translatable("gui.luahud.settings.invalid_slider", setting.label());
@@ -336,29 +300,6 @@ public final class HudPackSettingsScreen extends Screen {
         }
         return Text.translatable("gui.luahud.settings.out_of_range",
                 setting.label(), setting.min().toString(), setting.max().toString());
-    }
-
-    private static JsonPrimitive parseValue(HudPack.SettingType type, String input) {
-        return switch (type) {
-            case BOOLEAN -> new JsonPrimitive(Boolean.parseBoolean(input));
-            case STRING, KEYBIND, CHOICE, COLOR -> new JsonPrimitive(input);
-            case NUMBER, SLIDER -> number(input);
-        };
-    }
-
-    private static boolean matchesDefault(HudPack.Setting setting, JsonPrimitive value) {
-        return setting.type() == HudPack.SettingType.COLOR
-                ? value.getAsString().equalsIgnoreCase(setting.defaultValue().getAsString())
-                : setting.defaultValue().equals(value);
-    }
-
-    private static JsonPrimitive number(String input) {
-        try {
-            JsonPrimitive value = new JsonPrimitive(new BigDecimal(input.strip()));
-            return HudPack.SettingType.NUMBER.accepts(value) ? value : null;
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
     }
 
     static <T> CyclingButtonWidget<T> buildSettingCycleButton(CyclingButtonWidget.Builder<T> builder,
@@ -628,7 +569,7 @@ public final class HudPackSettingsScreen extends Screen {
             if (setting.type() == HudPack.SettingType.COLOR) {
                 colorButton = new ColorSwatchButton(button -> openColorPicker());
                 controls = List.of(colorButton, editor, resetButton);
-                previewColor = Integer.parseUnsignedInt(setting.value(savedOverrides).getAsString(), 16);
+                previewColor = Integer.parseUnsignedInt(draft.savedValue(setting).getAsString(), 16);
                 colorButton.setColor(previewColor);
             } else {
                 colorButton = null;
@@ -641,9 +582,8 @@ public final class HudPackSettingsScreen extends Screen {
             MinecraftClient.getInstance().setScreen(new HudPackColorScreen(HudPackSettingsScreen.this, label,
                     previewColor, color -> {
                         refreshSettings();
-                        if (settings.stream().anyMatch(current -> current.key().equals(setting.key())
-                                && current.type() == HudPack.SettingType.COLOR)) {
-                            draft.put(setting.key(), HexFormat.of().withUpperCase().toHexDigits(color));
+                        if (draft.contains(setting)) {
+                            draft.update(setting.key(), HexFormat.of().withUpperCase().toHexDigits(color));
                             error = null;
                             settingsList.reloadEntries(true);
                         }
@@ -663,15 +603,15 @@ public final class HudPackSettingsScreen extends Screen {
         }
 
         private void update(String value) {
-            draft.put(setting.key(), value);
+            draft.update(setting.key(), value);
             error = null;
             updateEditorState(value);
         }
 
         private void updateEditorState(String input) {
-            JsonPrimitive value = parseValue(setting.type(), input);
+            JsonPrimitive value = HudPackSettingsDraft.parseValue(setting.type(), input);
             boolean valid = setting.accepts(value);
-            resetButton.active = !valid || !matchesDefault(setting, value);
+            resetButton.active = !valid || !HudPackSettingsDraft.matchesDefault(setting, value);
             if (setting.type() == HudPack.SettingType.NUMBER || colorButton != null) {
                 ((TextFieldWidget) editor).setEditableColor(valid ? 0xFFE0E0E0 : 0xFFFFAAAA);
             }

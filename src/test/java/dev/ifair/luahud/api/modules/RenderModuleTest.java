@@ -11,6 +11,7 @@ import dev.ifair.luahud.render.InlineDirection;
 import dev.ifair.luahud.render.RowAlignment;
 import dev.ifair.luahud.render.RowDirection;
 import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.TextureResolver;
 import dev.ifair.luahud.render.SectionState;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFactory;
@@ -178,11 +179,11 @@ class RenderModuleTest {
     @Test void texturePathsMustBeValidAndReferToAnExistingResource() {
         Identifier expected = Identifier.of("minecraft", "textures/gui/icon.png");
 
-        assertEquals(expected, RenderModule.textureIdentifier(expected.toString(), expected::equals));
+        assertEquals(expected, TextureResolver.textureIdentifier(expected.toString(), expected::equals));
         IllegalArgumentException malformed = assertThrows(IllegalArgumentException.class,
-                () -> RenderModule.textureIdentifier("minecraft:Invalid Path", ignored -> true));
+                () -> TextureResolver.textureIdentifier("minecraft:Invalid Path", ignored -> true));
         IllegalArgumentException missing = assertThrows(IllegalArgumentException.class,
-                () -> RenderModule.textureIdentifier("minecraft:textures/gui/missing.png", ignored -> false));
+                () -> TextureResolver.textureIdentifier("minecraft:textures/gui/missing.png", ignored -> false));
 
         assertTrue(malformed.getMessage().contains("Invalid texture path"));
         assertTrue(missing.getMessage().contains("Texture not found"));
@@ -211,7 +212,11 @@ class RenderModuleTest {
         var bytes = new ByteArrayOutputStream();
         ImageIO.write(pixels, "png", bytes);
         byte[] png = bytes.toByteArray();
-        var resources = ResourceFactory.fromMap(Map.of(id, new Resource(null, () -> new ByteArrayInputStream(png))));
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var resources = ResourceFactory.fromMap(Map.of(id, new Resource(null, () -> {
+            reads.incrementAndGet();
+            return new ByteArrayInputStream(png);
+        })));
 
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
@@ -245,6 +250,7 @@ class RenderModuleTest {
                     lh.drawTexture(image, {blend = 'normal'})
                     lh.drawTexture(crop, {opacity = 0.5, blend = 'invert'})
                     lh.canvas({width = 10, height = 10}, function(c)
+                        c:image(0, 0, 'test:image.png')
                         c:image(0, 0, crop, {blend = 'normal'})
                         c:image(0, 0, strip, {blend = 'invert', region = {x = 1, y = 0, width = 1, height = 1}})
                         c:image(0, 0, strip, {width = 10, nineSlice = {left = 1, right = 0, top = 0, bottom = 0}})
@@ -253,6 +259,10 @@ class RenderModuleTest {
                         end))
                     end)
                     """, "texture-image");
+            assertEquals(1, reads.get(), "Canvas should reuse dimensions from the decoded image");
+            RenderModule.clearTextureCache();
+            assertEquals(new TextureResolver.ImageSize(3, 2), TextureResolver.size(id, () -> resources));
+            assertEquals(2, reads.get());
             assertEquals(0x80FF0000, runtime.global("color").checkInteger());
             assertEquals(0xFFFF0000, runtime.global("redPixel").checkInteger());
             assertEquals(0x000000FF, runtime.global("bluePixel").checkInteger());
