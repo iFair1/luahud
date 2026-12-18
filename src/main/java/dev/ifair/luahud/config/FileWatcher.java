@@ -8,7 +8,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -92,7 +91,7 @@ public class FileWatcher {
 
         for (ConfigData.ProfileData profile : ConfigManager.getProfiles()) {
             String id = profile.getName();
-            if (!Objects.equals(id, ConfigManager.profileId(ConfigManager.getProfilePath(id)))) {
+            if (profileMissing(id, ConfigManager.getProfilePath(id))) {
                 ConfigManager.removeProfile(id);
             }
         }
@@ -128,7 +127,7 @@ public class FileWatcher {
                             String id = profile.getName();
                             Path file = ConfigManager.getProfilePath(id);
                             if (changedFiles.contains(file) && !changed.contains(id)) {
-                                ConfigManager.removeProfile(id);
+                                if (profileMissing(id, file)) ConfigManager.removeProfile(id);
                                 changed.add(id);
                             }
                         }
@@ -175,6 +174,12 @@ public class FileWatcher {
         } catch (Exception e) {
             ErrorManager.reportSystem("file watcher", e);
         }
+    }
+
+    private static boolean profileMissing(String id, Path file) {
+        // An incomplete pack or unreadable archive still owns its settings and storage ID.
+        if (ConfigManager.isHudPack(id)) return Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+        return !Files.isRegularFile(file);
     }
 
     private static String reconcileFile(Path file) {

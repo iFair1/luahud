@@ -42,25 +42,23 @@ public final class Engine {
 
     private static final ProfileState SYSTEM_PROFILE = new ProfileState(true, new JsonObject());
     private final Map<String, ProfileState> knownProfiles = new LinkedHashMap<>();
-    private final Set<String> loadedProfiles = new HashSet<>();
 
     public Engine(ApiRegistry registry) {
-        this.registry = registry;
-        scriptsDirectory = ConfigManager::getScriptsDir;
-        inWorld = () -> {
+        this(registry, () -> {
             MinecraftClient client = MinecraftClient.getInstance();
             return client.world != null && client.player != null;
-        };
+        });
+    }
+
+    Engine(ApiRegistry registry, BooleanSupplier inWorld) {
+        this.registry = registry;
+        this.inWorld = inWorld;
+        scriptsDirectory = ConfigManager::getScriptsDir;
         runtimeFactory = () -> {
             RenderBuffer.configureClock("gameTime".equals(ConfigManager.getSectionDurationClock()));
             return new CobaltRuntime(registry, RenderModule::resetSection, ConfigManager.getLuaTimeoutMs());
         };
-        profileLoader = engine -> {
-            ConfigManager.getSystemScripts().forEach(engine::runProfile);
-            for (ConfigData.ProfileData profile : ConfigManager.getProfiles()) {
-                if (profile.isActive()) engine.runProfile(profile.getName());
-            }
-        };
+        profileLoader = engine -> engine.loadProfiles(true);
         reloadRequested = () -> {
             boolean filesChanged = fileWatcher.consumeReloadSignal();
             boolean profilesChanged = ConfigManager.consumeProfileReloadSignal();
@@ -96,84 +94,79 @@ public final class Engine {
             ErrorManager.reportSystem("runtime", error);
             return;
         }
-        loadedProfiles.clear();
         profileLoader.accept(this);
-        rememberProfiles();
-        fireReload();
-    }
-
-    public void runProfile(String name) {
-        Path file = ConfigManager.getProfilePath(name);
-        if (ConfigManager.isHudPack(name)) {
-            if (!isReady()) return;
-            try {
-                runtime.executePack(file, name, ConfigManager.getHudPackSettings(name),
-                        ConfigManager.getProfileStoragePath(name));
-                LuaHUD.LOGGER.info("Hudpack loaded successfully at {}", file.toAbsolutePath());
-            } catch (Exception error) {
-                ErrorManager.reportProfile(name, "load", error);
-                return;
-            }
-        } else {
-            runScript(file, name);
-        }
-        loadedProfiles.add(name);
-    }
-
-    private void fireReload() {
-        // Test/addon registries may still declare reload without a payload.
         if (registry == null) runtime.fireEvent("reload");
-        else fireEvent("reload", ConfigManager.getProfiles().stream()
-                .filter(profile -> loadedProfiles.contains(profile.getName()))
-                .map(profile -> new Profile(ConfigManager.profileDisplayName(profile.getName()), true,
-                        profile.isHidden(), profile.getKeybind()))
-                .toList());
     }
 
-    private void rememberProfiles() {
-        knownProfiles.clear();
-        ConfigManager.getProfiles().forEach(profile -> knownProfiles.put(profile.getName(), new ProfileState(profile)));
-        if (registry != null) ConfigManager.getSystemScripts().forEach(name -> knownProfiles.put(name, SYSTEM_PROFILE));
+    public void runProfile(String name) { tryLoadProfile(name); }
+
+    private boolean tryLoadProfile(String name) {
+        Path file = ConfigManager.getProfilePath(name);
+        if (!ConfigManager.isHudPack(name)) return runScript(file, name);
+        if (!isReady()) return false;
+        try {
+            runtime.executePack(file, name, ConfigManager.getHudPackSettings(name),
+                    ConfigManager.getProfileStoragePath(name));
+            LuaHUD.LOGGER.info("Hudpack loaded successfully at {}", file.toAbsolutePath());
+            return true;
+        } catch (Exception error) {
+            ErrorManager.reportProfile(name, "load", error);
+            return false;
+        }
     }
 
-    private void reloadChangedProfiles() {
-        Set<String> changed = fileWatcher.consumeChangedProfiles();
+    private void loadProfiles(boolean fullReload) {
+        List<String> systemScripts = ConfigManager.getSystemScripts();
         List<ConfigData.ProfileData> profiles = ConfigManager.getProfiles();
         Map<String, ProfileState> current = new LinkedHashMap<>();
-        profiles.forEach(profile -> current.put(profile.getName(), new ProfileState(profile)));
-        java.util.List<String> systemScripts = ConfigManager.getSystemScripts();
         systemScripts.forEach(name -> current.put(name, SYSTEM_PROFILE));
-        current.forEach((name, profile) -> {
-            if (!Objects.equals(knownProfiles.get(name), profile)) changed.add(name);
-        });
-        knownProfiles.keySet().stream().filter(name -> !current.containsKey(name)).forEach(changed::add);
-        loadedProfiles.removeAll(changed);
-        for (String name : changed) {
-            runtime.unloadProfile(name);
-            ErrorManager.beginProfileReload(name);
+        profiles.forEach(profile -> current.put(profile.getName(), new ProfileState(profile)));
+
+        Set<String> changed = fullReload ? current.keySet() : fileWatcher.consumeChangedProfiles();
+        if (!fullReload) {
+            current.forEach((name, state) -> {
+                if (!state.equals(knownProfiles.get(name))) changed.add(name);
+            });
+            knownProfiles.keySet().stream().filter(name -> !current.containsKey(name)).forEach(changed::add);
+            for (String name : changed) {
+                runtime.unloadProfile(name);
+                ErrorManager.beginProfileReload(name);
+            }
         }
+        knownProfiles.clear();
+        knownProfiles.putAll(current);
+        runtime.setProfileOrder(current.keySet());
+        if (!fullReload && changed.isEmpty()) return;
+
+        List<Profile> loaded = new ArrayList<>();
         for (String name : systemScripts) {
             if (changed.contains(name)) runProfile(name);
         }
         for (ConfigData.ProfileData profile : profiles) {
-            if (profile.isActive() && changed.contains(profile.getName())) runProfile(profile.getName());
+            String name = profile.getName();
+            if (profile.isActive() && changed.contains(name) && tryLoadProfile(name)) {
+                loaded.add(new Profile(ConfigManager.profileDisplayName(name), true, profile.isHidden(), profile.getKeybind()));
+            }
         }
-        rememberProfiles();
-        if (!changed.isEmpty()) fireReload();
+        fireEvent("reload", loaded);
     }
+
     public void runScript(Path file) { runScript(file, stripExtension(file.getFileName().toString())); }
-    private void runScript(Path file, String profile) {
-        if (!isReady()) return;
+    private boolean runScript(Path file, String profile) {
+        if (!isReady()) return false;
         if (Files.notExists(file)) {
             String message = "Couldn't find the Lua profile at " + file.toAbsolutePath();
             ErrorManager.reportProfile(profile, "load", message);
-            return;
+            return false;
         }
         try (InputStream stream = Files.newInputStream(file)) {
             runtime.execute(stream, "@" + file.getFileName(), profile, ConfigManager.getProfileStoragePath(profile));
             LuaHUD.LOGGER.info("Script loaded successfully at {}", file.toAbsolutePath());
+            return true;
         } catch (Exception error) {
+            runtime.unloadProfile(profile);
             ErrorManager.reportProfile(profile, "load", error);
+            return false;
         }
     }
 
@@ -183,10 +176,7 @@ public final class Engine {
             keyInputEvents.clear();
             ErrorManager.drainEvents();
             if (worldActive || runtime != null) {
-                if (runtime != null) runtime.stop();
-                runtime = null;
-                RenderBuffer.clear();
-                RenderModule.resetSection();
+                stopRuntime();
             }
             worldActive = false;
             reloadPending = true;
@@ -199,7 +189,7 @@ public final class Engine {
         if (reloadRequested.getAsBoolean()) {
             LuaHUD.LOGGER.info("A profile or script change was detected. HUD is reloading...");
             if (registry == null || !isReady()) reloadPending = true;
-            else if (!reloadPending) reloadChangedProfiles();
+            else if (!reloadPending) loadProfiles(false);
         }
         if (reloadPending) {
             fileWatcher.consumeChangedProfiles();
@@ -239,11 +229,17 @@ public final class Engine {
     }
     public void shutdown() {
         fileWatcher.stop();
-        if (runtime != null) runtime.stop();
-        runtime = null;
+        keyInputEvents.clear();
+        stopRuntime();
         worldActive = false;
         ErrorManager.drainEvents();
         reloadPending = true;
+    }
+
+    private void stopRuntime() {
+        if (runtime != null) runtime.stop();
+        runtime = null;
+        RenderModule.clearEntityCache();
         RenderBuffer.clear();
         RenderModule.resetSection();
     }

@@ -22,6 +22,7 @@ public final class RenderBuffer {
 
     public static void clear() {
         QUEUE.clear();
+        BlockPainter.clearCache();
         invalidateLayout();
     }
 

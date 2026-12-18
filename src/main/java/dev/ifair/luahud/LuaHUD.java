@@ -65,6 +65,7 @@ public class LuaHUD implements ClientModInitializer {
 		Engine engine = new Engine(api);
 		EventDispatcher.attach(engine);
 		engine.init();
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> engine.shutdown());
 
 		//? if >=1.21.6 {
 		/*for (VanillaHudElement element : VanillaHudElement.values()) {

@@ -22,6 +22,11 @@ final class BlockPainter {
 
     private BlockPainter() {}
 
+    static void clearCache() {
+        world = null;
+        DISPLAYS.clear();
+    }
+
     static void paint(DrawContext context, RenderElement.Block block, float sectionScale, int x, int y) {
         GuiBlockDisplayEntity display = display(block);
         if (display == null) return;
@@ -40,7 +45,7 @@ final class BlockPainter {
         BlockState state = block.value();
         ClientWorld currentWorld = MinecraftClient.getInstance().world;
         if (currentWorld != world) {
-            DISPLAYS.clear();
+            clearCache();
             world = currentWorld;
         }
         if (world == null || state.isAir()) return null;

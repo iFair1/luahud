@@ -624,13 +624,18 @@ public final class RenderModule {
         return findEntity(uuid, entityWorld());
     }
 
+    public static void clearEntityCache() {
+        entityCacheWorld = null;
+        ENTITY_IDS.clear();
+        ENTITY_PREVIEWS.clear();
+    }
+
     private static ClientWorld entityWorld() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientWorld world = client == null ? null : client.world;
         if (entityCacheWorld != world) {
+            clearEntityCache();
             entityCacheWorld = world;
-            ENTITY_IDS.clear();
-            ENTITY_PREVIEWS.clear();
         }
         if (world == null) throw new IllegalStateException("Cannot draw an entity without a loaded world");
         return world;

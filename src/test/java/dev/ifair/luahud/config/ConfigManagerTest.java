@@ -2,6 +2,13 @@ package dev.ifair.luahud.config;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import dev.ifair.luahud.api.LuaType;
+import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.models.ErrorModel;
+import dev.ifair.luahud.api.models.ProfileModel;
+import dev.ifair.luahud.core.Engine;
+import dev.ifair.luahud.core.RuntimeTestSupport;
+import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.loader.api.FabricLoader;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +25,7 @@ import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -455,6 +463,7 @@ class ConfigManagerTest {
             Files.writeString(ConfigManager.PROFILES_DIR.resolve("Third.lua"), "third script");
             await(() -> ConfigManager.hasProfile("Third"));
             Files.delete(ConfigManager.PROFILES_DIR.resolve("First.lua"));
+            Files.createDirectory(ConfigManager.PROFILES_DIR.resolve("First.lua"));
             await(() -> !ConfigManager.hasProfile("First"));
 
             assertEquals(List.of("Second", "Third"), names());
@@ -480,6 +489,90 @@ class ConfigManagerTest {
         } finally {
             watcher.stop();
         }
+    }
+
+    @Test void invalidArchiveRetainsSettingsAndStorageAcrossWatcherRestartAndRepair() throws Exception {
+        Path zip = ConfigManager.PROFILES_DIR.resolve("Example.zip");
+        String id = "pack/Example.zip";
+        writeHudPackZip(zip, true);
+        FileWatcher watcher = new FileWatcher();
+        watcher.start();
+        try {
+            Path storage = ConfigManager.getProfileStoragePath(id);
+            assertNotNull(storage);
+            JsonObject settings = new JsonObject();
+            settings.addProperty("enabled", false);
+            assertTrue(ConfigManager.saveHudPackSettings(id, settings));
+            ConfigManager.setProfileActive(id, false);
+            Files.writeString(zip, "partial archive");
+            await(watcher::consumeReloadSignal);
+            assertEquals(Set.of(id), watcher.consumeChangedProfiles());
+            assertEquals(storage, ConfigManager.getProfileStoragePath(id));
+            watcher.stop();
+            ConfigManager.load();
+            watcher.start();
+            assertEquals(settings, ConfigManager.getHudPackSettings(id));
+            writeHudPackZip(zip, true);
+            await(watcher::consumeReloadSignal);
+            assertEquals(storage, ConfigManager.getProfileStoragePath(id));
+            assertFalse(ConfigManager.getProfiles().getLast().isActive());
+            Files.delete(zip);
+            await(() -> !ConfigManager.hasProfile(id));
+        } finally {
+            watcher.stop();
+        }
+    }
+
+    @Test void partialReloadReportsOnlySuccessesAndPreservesCallbackOrderAndState() throws Exception {
+        Files.createDirectories(ConfigManager.SYSTEM_DIR);
+        Files.writeString(ConfigManager.getProfilePath("First"), """
+                lh.on('tick', function() lh.capture('first') end)
+                lh.on(1, 'tick', function() lh.capture('timer') end)
+                error('failed after registration')
+                """);
+        Files.writeString(ConfigManager.getProfilePath("Second"), """
+                local ticks = 0
+                lh.on('tick', function() ticks = ticks + 1; lh.capture('second' .. ticks) end)
+                lh.on('reload', function(profiles)
+                    lh.capture('reload:' .. #profiles .. ':' .. (profiles[1] and profiles[1].name or ''))
+                end)
+                """);
+        List<String> calls = new ArrayList<>();
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        api.event("tick", "");
+        api.event("error", ErrorModel.register(api).type(), "");
+        api.event("reload", LuaType.list(ProfileModel.register(api).type()), "");
+        var capture = api.root().function("capture", LuaType.nil(), "");
+        var value = capture.parameter("value", LuaType.string(), "");
+        capture.call(args -> { calls.add(args.get(value)); return null; });
+        registry.addEventFunctions();
+        registry.freeze();
+        Engine engine = RuntimeTestSupport.inWorldEngine(registry);
+        try {
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertEquals(List.of("reload:1:Second", "second1"), calls);
+            calls.clear();
+            ConfigManager.setProfileActive("First", false);
+            engine.checkForUpdates();
+            assertEquals(List.of("reload:0:"), calls);
+            calls.clear();
+            Files.writeString(ConfigManager.getProfilePath("First"), "lh.on('tick', function() lh.capture('first') end)");
+            ConfigManager.setProfileActive("First", true);
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertEquals(List.of("reload:1:First", "first", "second2"), calls);
+            calls.clear();
+            ConfigManager.moveProfile("First", 1);
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertEquals(List.of("second3", "first"), calls);
+        } finally {
+            engine.shutdown();
+            ErrorManager.beginProfileReload();
+        }
+        assertFalse(engine.isReady());
     }
 
     @Test void watcherDiscoversFolderAndZipAndTracksNestedChangesAsOneHud() throws Exception {

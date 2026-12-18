@@ -6,6 +6,8 @@ import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.core.CobaltRuntime;
+import dev.ifair.luahud.core.Engine;
+import dev.ifair.luahud.core.RuntimeTestSupport;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.Blocks;
@@ -28,6 +30,23 @@ class BlockRenderingTest {
     @AfterEach void clear() {
         RenderBuffer.clear();
         RenderModule.resetSection();
+    }
+
+    @Test void shutdownReleasesCachedWorldReferences() throws Exception {
+        Engine engine = RuntimeTestSupport.inWorldEngine(new ApiRegistry(ignored -> {}));
+        var world = allocate(net.minecraft.client.world.ClientWorld.class);
+        var blocks = BlockPainter.class.getDeclaredField("world");
+        var entities = RenderModule.class.getDeclaredField("entityCacheWorld");
+        blocks.setAccessible(true);
+        entities.setAccessible(true);
+        try {
+            blocks.set(null, world);
+            entities.set(null, world);
+        } finally {
+            engine.shutdown();
+        }
+        assertNull(blocks.get(null));
+        assertNull(entities.get(null));
     }
 
     @Test void blocksAcceptIdsTablesAndModelsAndPreservePlacedState() throws Exception {

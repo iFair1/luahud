@@ -71,6 +71,8 @@ public final class CobaltRuntime {
     private final Map<String, HudPackTextures> packTextures = new HashMap<>();
     private final Map<String, Map<String, Object>> packSettings = new HashMap<>();
     private final Map<VanillaHudElement, Set<String>> hudHideRequests = new EnumMap<>(VanillaHudElement.class);
+    private final Map<String, Integer> profileOrder = new HashMap<>();
+    private boolean orderDirty;
     private Environment standalone;
     private Path scriptsDirectory;
     private String currentProfile;
@@ -114,6 +116,7 @@ public final class CobaltRuntime {
         listeners.clear(); timers.clear(); loadOwners.clear();
         millisecondTimers.clear();
         profileEnvironments.clear();
+        profileOrder.clear();
         hudHideRequests.clear();
         RenderBuffer.clear();
         RenderModule.resetSection();
@@ -245,7 +248,24 @@ public final class CobaltRuntime {
         }
     }
 
+    void setProfileOrder(Set<String> names) {
+        profileOrder.clear();
+        for (String name : names) profileOrder.put(name, profileOrder.size());
+        orderDirty = true;
+    }
+
+    // Callbacks can register more callbacks after loading. Stable sort preserves registration order within a profile.
+    private void applyProfileOrder() {
+        if (!orderDirty || profileOrder.isEmpty()) return;
+        Comparator<Callback> order = Comparator.comparingInt(c -> profileOrder.getOrDefault(c.profile, Integer.MAX_VALUE));
+        listeners.values().forEach(callbacks -> callbacks.sort(order));
+        timers.sort(Comparator.comparing(Timer::callback, order));
+        millisecondTimers.sort(Comparator.comparing(timer -> timer.callback, order));
+        orderDirty = false;
+    }
+
     private void dispatchCallbacks(EventType<?> event, Object payload) {
+        applyProfileOrder();
         List<Callback> callbacks = listeners.get(event.name());
         List<Callback> callbackSnapshot = callbacks == null ? List.of() : List.copyOf(callbacks);
         for (Timer timer : List.copyOf(timers)) {
@@ -266,6 +286,7 @@ public final class CobaltRuntime {
 
     void runDueTimers() {
         if (millisecondTimers.isEmpty()) return;
+        applyProfileOrder();
         long now = nanoTime.getAsLong();
         for (MillisecondTimer timer : List.copyOf(millisecondTimers)) {
             long lateness = now - timer.nextDeadline;
@@ -485,6 +506,7 @@ public final class CobaltRuntime {
             catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
         }
 
+        orderDirty = true;
         Callback callback = new Callback(environment, args.arg(eventIndex + 1).checkFunction(), currentProfile, null);
         if (usesMilliseconds) {
             double milliseconds = args.first().checkDouble();
@@ -513,6 +535,7 @@ public final class CobaltRuntime {
                         || definition.special() == ApiRegistry.SpecialFunction.KEY_RELEASE) {
                     String event = definition.special() == ApiRegistry.SpecialFunction.KEY_PRESS ? "key-press" : "key-release";
                     String key = (String) converter.fromLua(args.arg(1), definition.parameters().getFirst().type());
+                    orderDirty = true;
                     listeners.computeIfAbsent(event, ignored -> new ArrayList<>())
                             .add(new Callback(environment, args.arg(2).checkFunction(), currentProfile, key));
                     return Constants.NIL;

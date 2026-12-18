@@ -12,6 +12,10 @@ import java.util.function.LongSupplier;
 public final class RuntimeTestSupport {
     private RuntimeTestSupport() {}
 
+    public static Engine inWorldEngine(ApiRegistry registry) {
+        return new Engine(registry, () -> true);
+    }
+
     public static CobaltRuntime withWatchdog(ApiRegistry registry, LongSupplier nanoTime) {
         return new CobaltRuntime(registry, () -> {}, 25, nanoTime);
     }
