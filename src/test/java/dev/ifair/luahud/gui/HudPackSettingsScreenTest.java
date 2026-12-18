@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.core.HudPack.Setting;
 import dev.ifair.luahud.core.HudPack.SettingType;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.text.Text;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HudPackSettingsScreenTest {
@@ -62,6 +64,24 @@ class HudPackSettingsScreenTest {
         assertEquals("Second", editor.getMessage().getString());
         assertEquals(List.of("Third", "Second"), changes);
     }
+
+    //? if <1.21.6 {
+    @Test void choiceTooltipSurvivesCyclingAndResetting() {
+        var tooltip = Tooltip.of(Text.literal("Choose a HUD layout"));
+        var builder = CyclingButtonWidget.builder(Text::literal).values("First", "Second").initially("First");
+        var editor = HudPackSettingsScreen.buildSettingCycleButton(builder, Text.literal("Choice"), tooltip,
+                (widget, value) -> {});
+        assertSame(tooltip, editor.getTooltip());
+
+        editor.mouseScrolled(0, 0, 0, -1);
+        assertEquals("Second", editor.getValue());
+        assertSame(tooltip, editor.getTooltip());
+
+        editor.setValue("First");
+        assertEquals("First", editor.getValue());
+        assertSame(tooltip, editor.getTooltip());
+    }
+    //?}
 
     private static Setting choice(String key, String defaultValue, String... otherChoices) {
         var choices = new ArrayList<String>();

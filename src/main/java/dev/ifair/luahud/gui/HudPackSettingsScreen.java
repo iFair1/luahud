@@ -361,6 +361,11 @@ public final class HudPackSettingsScreen extends Screen {
         }
     }
 
+    static <T> CyclingButtonWidget<T> buildSettingCycleButton(CyclingButtonWidget.Builder<T> builder,
+            Text label, Tooltip tooltip, CyclingButtonWidget.UpdateCallback<T> onChange) {
+        return builder.tooltip(value -> tooltip).omitKeyText().build(label, onChange);
+    }
+
     static boolean cycleChoiceBackward(HudPack.SettingType type, ClickableWidget editor, double mouseX, double mouseY) {
         if (type != HudPack.SettingType.CHOICE || !editor.isMouseOver(mouseX, mouseY)) return false;
         // CyclingButtonWidget scrolls up to the previous value and invokes its change callback.
@@ -556,6 +561,7 @@ public final class HudPackSettingsScreen extends Screen {
             label = Text.literal(setting.label());
             String input = draft.get(setting.key());
             JsonPrimitive defaultValue = setting.defaultValue();
+            Tooltip tooltip = setting.tooltip() == null ? null : Tooltip.of(Text.literal(setting.tooltip()));
             Runnable resetEditor;
             if (setting.type() == HudPack.SettingType.BOOLEAN) {
                 Text yes = ScreenTexts.YES.copy().formatted(Formatting.GREEN);
@@ -566,7 +572,7 @@ public final class HudPackSettingsScreen extends Screen {
                 //?} else {
                 /*var builder = CyclingButtonWidget.onOffBuilder(yes, no, enabled);
                 *///?}
-                var button = builder.omitKeyText().build(label, (widget, value) -> update(value.toString()));
+                var button = buildSettingCycleButton(builder, label, tooltip, (widget, value) -> update(value.toString()));
                 editor = button;
                 resetEditor = () -> button.setValue(defaultValue.getAsBoolean());
             } else if (setting.type() == HudPack.SettingType.CHOICE) {
@@ -575,7 +581,7 @@ public final class HudPackSettingsScreen extends Screen {
                 //?} else {
                 /*var builder = CyclingButtonWidget.builder(Text::literal, input).values(setting.choices());
                 *///?}
-                var button = builder.omitKeyText().build(label, (widget, value) -> update(value));
+                var button = buildSettingCycleButton(builder, label, tooltip, (widget, value) -> update(value));
                 editor = button;
                 resetEditor = () -> button.setValue(defaultValue.getAsString());
             } else if (setting.type() == HudPack.SettingType.SLIDER) {
@@ -612,7 +618,7 @@ public final class HudPackSettingsScreen extends Screen {
                 };
             }
 
-            if (setting.tooltip() != null) editor.setTooltip(Tooltip.of(Text.literal(setting.tooltip())));
+            if (tooltip != null && !(editor instanceof CyclingButtonWidget<?>)) editor.setTooltip(tooltip);
             var resetLabel = Text.translatable("gui.luahud.settings.reset");
             resetButton = new IconButtonWidget(0, 0, ButtonWidget.DEFAULT_HEIGHT, ButtonWidget.DEFAULT_HEIGHT,
                     GuiTextures.RESET_TO_DEFAULT, resetLabel, button -> {
