@@ -180,6 +180,7 @@ public final class CobaltRuntime {
                 settings.put(setting.key(), switch (setting.type()) {
                     case BOOLEAN -> value.getAsBoolean();
                     case NUMBER, SLIDER -> value.getAsDouble();
+                    case COLOR -> Long.parseLong(value.getAsString(), 16);
                     case STRING, KEYBIND, CHOICE -> value.getAsString();
                 });
             }

@@ -28,6 +28,7 @@ import org.lwjgl.glfw.GLFW;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -179,6 +180,10 @@ public final class HudPackSettingsScreen extends Screen {
         JsonObject overrides = new JsonObject();
         for (HudPack.Setting setting : settings) {
             JsonPrimitive value = parseValue(setting.type(), draft.get(setting.key()));
+            if (setting.type() == HudPack.SettingType.COLOR && !setting.accepts(value)) {
+                error = Text.translatable("gui.luahud.settings.invalid_color", setting.label());
+                return;
+            }
             if (value == null) {
                 error = Text.translatable("gui.luahud.settings.invalid_number", setting.label());
                 return;
@@ -187,7 +192,7 @@ public final class HudPackSettingsScreen extends Screen {
                 error = rangeError(setting);
                 return;
             }
-            if (!value.equals(setting.defaultValue())) overrides.add(setting.key(), value);
+            if (!matchesDefault(setting, value)) overrides.add(setting.key(), value);
         }
 
         if (ConfigManager.saveHudPackSettings(profile, overrides)) close();
@@ -232,9 +237,15 @@ public final class HudPackSettingsScreen extends Screen {
     private static JsonPrimitive parseValue(HudPack.SettingType type, String input) {
         return switch (type) {
             case BOOLEAN -> new JsonPrimitive(Boolean.parseBoolean(input));
-            case STRING, KEYBIND, CHOICE -> new JsonPrimitive(input);
+            case STRING, KEYBIND, CHOICE, COLOR -> new JsonPrimitive(input);
             case NUMBER, SLIDER -> number(input);
         };
+    }
+
+    private static boolean matchesDefault(HudPack.Setting setting, JsonPrimitive value) {
+        return setting.type() == HudPack.SettingType.COLOR
+                ? value.getAsString().equalsIgnoreCase(setting.defaultValue().getAsString())
+                : setting.defaultValue().equals(value);
     }
 
     private static JsonPrimitive number(String input) {
@@ -316,6 +327,9 @@ public final class HudPackSettingsScreen extends Screen {
         private final Text label;
         private final ClickableWidget editor;
         private final ButtonWidget resetButton;
+        private final ColorSwatchButton colorButton;
+        private final List<ClickableWidget> controls;
+        private int previewColor;
         private String textBeforeFocus;
 
         SettingEntry(HudPack.Setting setting) {
@@ -386,7 +400,29 @@ public final class HudPackSettingsScreen extends Screen {
                         resetEditor.run();
                         update(defaultValue.getAsString());
                     }, ignored -> resetLabel.copy());
+            if (setting.type() == HudPack.SettingType.COLOR) {
+                colorButton = new ColorSwatchButton(button -> openColorPicker());
+                controls = List.of(colorButton, editor, resetButton);
+                previewColor = Integer.parseUnsignedInt(setting.value(savedOverrides).getAsString(), 16);
+                colorButton.setColor(previewColor);
+            } else {
+                colorButton = null;
+                controls = List.of(editor, resetButton);
+            }
             updateEditorState(input);
+        }
+
+        private void openColorPicker() {
+            MinecraftClient.getInstance().setScreen(new HudPackColorScreen(HudPackSettingsScreen.this, label,
+                    previewColor, color -> {
+                        refreshSettings();
+                        if (settings.stream().anyMatch(current -> current.key().equals(setting.key())
+                                && current.type() == HudPack.SettingType.COLOR)) {
+                            draft.put(setting.key(), HexFormat.of().withUpperCase().toHexDigits(color));
+                            error = null;
+                            settingsList.reloadEntries();
+                        }
+                    }));
         }
 
         private void setKeybind(InputUtil.Key key) {
@@ -409,10 +445,14 @@ public final class HudPackSettingsScreen extends Screen {
 
         private void updateEditorState(String input) {
             JsonPrimitive value = parseValue(setting.type(), input);
-            boolean valid = !setting.type().isNumeric() || setting.accepts(value);
-            resetButton.active = !valid || !setting.defaultValue().equals(value);
-            if (setting.type() == HudPack.SettingType.NUMBER) {
+            boolean valid = setting.accepts(value);
+            resetButton.active = !valid || !matchesDefault(setting, value);
+            if (setting.type() == HudPack.SettingType.NUMBER || colorButton != null) {
                 ((TextFieldWidget) editor).setEditableColor(valid ? 0xFFE0E0E0 : 0xFFFFAAAA);
+            }
+            if (colorButton != null && valid) {
+                previewColor = Integer.parseUnsignedInt(value.getAsString(), 16);
+                colorButton.setColor(previewColor);
             }
         }
 
@@ -429,24 +469,27 @@ public final class HudPackSettingsScreen extends Screen {
             int controlHeight = ButtonWidget.DEFAULT_HEIGHT;
             int controlsWidth = entryWidth / 2;
             int resetX = x + entryWidth - controlHeight;
-            editor.setDimensionsAndPosition(controlsWidth - controlHeight - RESET_GAP, controlHeight,
-                    x + entryWidth - controlsWidth, y);
+            int editorX = x + entryWidth - controlsWidth;
+            if (colorButton != null) {
+                colorButton.setDimensionsAndPosition(controlHeight, controlHeight, editorX, y);
+                editorX += controlHeight + RESET_GAP;
+            }
+            editor.setDimensionsAndPosition(resetX - RESET_GAP - editorX, controlHeight, editorX, y);
             resetButton.setDimensionsAndPosition(controlHeight, controlHeight, resetX, y);
             String visibleLabel = textRenderer.trimToWidth(label.getString(), entryWidth - controlsWidth - GAP);
             int textY = y + (ButtonWidget.DEFAULT_HEIGHT - textRenderer.fontHeight) / 2 + ProfileEntry.LABEL_Y_OFFSET;
             context.drawTextWithShadow(textRenderer, visibleLabel, x, textY, 0xFFFFFFFF);
-            editor.render(context, mouseX, mouseY, delta);
-            resetButton.render(context, mouseX, mouseY, delta);
+            for (ClickableWidget control : controls) control.render(context, mouseX, mouseY, delta);
         }
 
         @Override
         public List<? extends Element> children() {
-            return List.of(editor, resetButton);
+            return controls;
         }
 
         @Override
         public List<? extends Selectable> selectableChildren() {
-            return List.of(editor, resetButton);
+            return controls;
         }
     }
 }

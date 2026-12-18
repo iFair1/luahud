@@ -90,7 +90,8 @@ class HudPackTest {
                   {"key":"alignment","label":"Alignment","type":"choice","choices":["left","center","right"],"default":"center"},
                   {"key":"opacity","label":"Opacity","type":"slider","min":0,"max":1,"step":0.2,"default":0.6},
                   {"key":"shortcut","label":"Shortcut","type":"keybind","default":"key.keyboard.k"},
-                  {"key":"unbound","label":"Unbound","type":"keybind","default":"key.keyboard.unknown"}
+                  {"key":"unbound","label":"Unbound","type":"keybind","default":"key.keyboard.unknown"},
+                  {"key":"accent","label":"Accent","type":"color","default":"ffff0000"}
                 ]}
                 """;
         Path folder = Files.createDirectory(directory.resolve("Folder"));
@@ -101,6 +102,7 @@ class HudPackTest {
                 assert(get("shortcut") == "key.mouse.left" and get("unbound") == "key.keyboard.unknown")
                 assert(type(get("alignment")) == "string" and get("alignment") == "right")
                 assert(type(get("opacity")) == "number" and get("opacity") == 0.8)
+                assert(type(get("accent")) == "number" and get("accent") == 0x80402010)
                 assert(get("removed") == nil)
                 lh.on("tick", function()
                     if get("title") == "Folder" then lh.record("folder") end
@@ -112,6 +114,7 @@ class HudPackTest {
                 assert(get("shortcut") == "key.keyboard.k" and get("unbound") == "key.keyboard.unknown")
                 assert(get("alignment") == "center")
                 assert(get("opacity") == 0.6)
+                assert(get("accent") == 0xFFFF0000)
                 lh.on("tick", function()
                     if get("scale") == 2.75 then lh.record("zip") end
                 end)
@@ -132,11 +135,13 @@ class HudPackTest {
         folderOverrides.addProperty("opacity", 0.8);
         folderOverrides.addProperty("shortcut", "key.mouse.left");
         folderOverrides.addProperty("removed", true);
+        folderOverrides.addProperty("accent", "80402010");
         JsonObject zipOverrides = new JsonObject();
         zipOverrides.addProperty("scale", 2.75);
         zipOverrides.addProperty("shortcut", "key.inventory");
         zipOverrides.addProperty("alignment", "removed option");
         zipOverrides.addProperty("opacity", 0.9);
+        zipOverrides.addProperty("accent", "FF0000");
         runtime.executePack(folder, "pack/Folder", folderOverrides);
         runtime.executePack(zip, "pack/Archive.zip", zipOverrides);
         runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
@@ -144,6 +149,23 @@ class HudPackTest {
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
+    }
+
+    @Test void colorDefaultsRequireEightHexDigitsInAString() throws Exception {
+        Path folder = Files.createDirectory(directory.resolve("Colors"));
+        String manifest = """
+                {"packFormat":1,"settings":[{"key":"accent","label":"Accent","type":"color","default":%s}]}
+                """;
+
+        for (String value : List.of("00000000", "0812aB3f", "FFFFFFFF")) {
+            writeFolder(folder, Map.of("pack.json", manifest.formatted(new JsonPrimitive(value))));
+            assertEquals(value, new HudPack(folder).settings().getFirst().defaultValue().getAsString());
+        }
+        for (String value : List.of("null", "true", "4294967295", "\"FFFFFF\"", "\"123456789\"",
+                "\"0xFFFFFF\"", "\"#FFFFFFF\"", "\"1234567G\"")) {
+            writeFolder(folder, Map.of("pack.json", manifest.formatted(value)));
+            assertThrows(IOException.class, () -> new HudPack(folder), value);
+        }
     }
 
     @Test void sliderAcceptsStepsFromMinAndIncludesAnUnevenMax() throws Exception {

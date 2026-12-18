@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -31,7 +32,9 @@ public final class HudPack {
     public static final String MANIFEST = "pack.json";
 
     public enum SettingType {
-        BOOLEAN, NUMBER, STRING, KEYBIND, CHOICE, SLIDER;
+        BOOLEAN, NUMBER, STRING, KEYBIND, CHOICE, SLIDER, COLOR;
+
+        private static final Pattern ARGB_HEX = Pattern.compile("[0-9a-fA-F]{8}");
 
         public boolean isNumeric() {
             return this == NUMBER || this == SLIDER;
@@ -44,6 +47,7 @@ public final class HudPack {
                 case BOOLEAN -> primitive.isBoolean();
                 case NUMBER, SLIDER -> primitive.isNumber() && Double.isFinite(primitive.getAsDouble());
                 case STRING, CHOICE -> primitive.isString();
+                case COLOR -> primitive.isString() && ARGB_HEX.matcher(primitive.getAsString()).matches();
                 case KEYBIND -> {
                     if (!primitive.isString()) yield false;
                     String id = primitive.getAsString();
@@ -129,7 +133,8 @@ public final class HudPack {
                 case "keybind" -> SettingType.KEYBIND;
                 case "choice" -> SettingType.CHOICE;
                 case "slider" -> SettingType.SLIDER;
-                default -> throw new IOException(location + ".type must be boolean, number, string, keybind, choice or slider");
+                case "color" -> SettingType.COLOR;
+                default -> throw new IOException(location + ".type must be boolean, number, string, keybind, choice, slider or color");
             };
             JsonElement defaultValue = definition.get("default");
             if (!type.accepts(defaultValue)) throw new IOException("Invalid default value for hudpack setting: " + key);
