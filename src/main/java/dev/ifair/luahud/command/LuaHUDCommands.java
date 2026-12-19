@@ -58,7 +58,7 @@ public final class LuaHUDCommands {
                         .then(literal("regenerate")
                                 .then(regenerateTarget("stubs", force -> ConfigInstaller.generateStub(api, force) ? 1 : 0))
                                 .then(regenerateTarget("examples", ConfigInstaller::generateExamples))
-                                .then(regenerateTarget("system", force -> ConfigInstaller.generateSystem(force) ? 1 : 0))
+                                .then(regenerateTarget("system", ConfigInstaller::generateSystem))
                                 .then(regenerateTarget("luarc", force -> ConfigInstaller.generateLuarc(force) ? 1 : 0)))
                         .then(literal("clear")
                                 .executes(context -> {

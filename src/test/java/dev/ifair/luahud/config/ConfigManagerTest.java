@@ -7,11 +7,14 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
 import dev.ifair.luahud.api.models.ErrorModel;
 import dev.ifair.luahud.api.models.ProfileModel;
+import dev.ifair.luahud.api.models.RegistryIds;
+import dev.ifair.luahud.api.modules.LuaHUDModule;
 import dev.ifair.luahud.core.Engine;
 import dev.ifair.luahud.core.EventDispatcher;
 import dev.ifair.luahud.core.RuntimeTestSupport;
 import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -43,7 +47,6 @@ class ConfigManagerTest {
     static Path directory;
 
     private long revision;
-    private long keybindRevision;
     private String originalJson;
 
     @BeforeAll
@@ -73,7 +76,6 @@ class ConfigManagerTest {
         ConfigManager.load();
         ConfigManager.consumeProfileReloadSignal();
         revision = ConfigManager.getProfileRevision();
-        keybindRevision = ConfigManager.getProfileKeybindRevision();
         originalJson = Files.readString(ConfigManager.JSON_CONFIG);
     }
 
@@ -112,7 +114,7 @@ class ConfigManagerTest {
         assertFalse(Files.exists(ConfigManager.getApiDir().resolve(".luarc.json")));
         assertTrue(Files.isRegularFile(ConfigManager.getProfilePath("system/notifications")));
         assertFalse(ConfigManager.hasProfile("system/notifications"));
-        assertEquals(List.of("system/notifications"), ConfigManager.getSystemScripts());
+        assertEquals(List.of("system/keybinds", "system/notifications"), ConfigManager.getSystemScripts());
         String settings = Files.readString(ConfigManager.MOD_CONFIG_DIR.resolve(".luarc.json"));
         assertEquals("./api", com.google.gson.JsonParser.parseString(settings).getAsJsonObject()
                 .getAsJsonArray("Lua.workspace.library").get(0).getAsString());
@@ -158,13 +160,14 @@ class ConfigManagerTest {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         registry.freeze();
         Path stub = ConfigManager.getApiDir().resolve("lh.lua");
-        Path system = ConfigManager.getProfilePath("system/notifications");
+        Path notifications = ConfigManager.getProfilePath("system/notifications");
+        Path keybinds = ConfigManager.getProfilePath("system/keybinds");
         Path luarc = ConfigManager.getModConfigDir().resolve(".luarc.json");
 
         assertTrue(ConfigInstaller.generateStub(registry, false));
-        assertTrue(ConfigInstaller.generateSystem(false));
+        assertEquals(2, ConfigInstaller.generateSystem(false));
         assertTrue(ConfigInstaller.generateLuarc(false));
-        List<Path> targets = List.of(stub, system, luarc);
+        List<Path> targets = List.of(stub, notifications, keybinds, luarc);
         var originals = new ArrayList<String>();
         for (Path target : targets) {
             originals.add(Files.readString(target));
@@ -172,12 +175,17 @@ class ConfigManagerTest {
         }
 
         assertFalse(ConfigInstaller.generateStub(registry, false));
-        assertFalse(ConfigInstaller.generateSystem(false));
+        assertEquals(0, ConfigInstaller.generateSystem(false));
         assertFalse(ConfigInstaller.generateLuarc(false));
         for (Path target : targets) assertEquals("custom content", Files.readString(target));
 
+        Files.delete(keybinds);
+        assertEquals(1, ConfigInstaller.generateSystem(false));
+        assertEquals(originals.get(2), Files.readString(keybinds));
+        assertEquals("custom content", Files.readString(notifications));
+
         assertTrue(ConfigInstaller.generateStub(registry, true));
-        assertTrue(ConfigInstaller.generateSystem(true));
+        assertEquals(2, ConfigInstaller.generateSystem(true));
         assertTrue(ConfigInstaller.generateLuarc(true));
         for (int index = 0; index < targets.size(); index++) {
             assertEquals(originals.get(index), Files.readString(targets.get(index)));
@@ -187,6 +195,56 @@ class ConfigManagerTest {
         ConfigInstaller.updateStub(registry);
         assertEquals(originals.getFirst(), Files.readString(stub));
         assertEquals(originalJson, Files.readString(ConfigManager.JSON_CONFIG));
+    }
+
+    @Test
+    void systemKeybindsToggleMatchingProfilesOnlyOutsideScreens() throws Exception {
+        String key = "key.keyboard.j";
+        String mouse = "key.mouse.middle";
+        Files.writeString(ConfigManager.getProfilePath("First"), "");
+        Files.writeString(ConfigManager.getProfilePath("Second"), "");
+        ConfigInstaller.copyFromResource("/assets/luahud/lua/system/keybinds.lua", ConfigManager.SYSTEM_DIR, false);
+        ConfigManager.setProfileKeybind("First", key);
+        ConfigManager.setProfileKeybind("Second", key);
+        ConfigManager.setProfileActive("Second", false);
+
+        AtomicBoolean screenOpen = new AtomicBoolean(true);
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        api.event("key-press", RegistryIds.KEY, "");
+        var error = ErrorModel.register(api).type();
+        api.event("error", error, "");
+        var profile = ProfileModel.register(api).type();
+        api.event("profile-enable", profile, "");
+        api.event("profile-disable", profile, "");
+        api.root().namespace("display", display -> display.bool("isScreenOpen", "", screenOpen::get));
+        LuaHUDModule.register(api, api.model("Mod", ModMetadata.class), profile, error);
+        registry.addEventFunctions();
+        registry.freeze();
+        Engine engine = RuntimeTestSupport.inWorldEngine(registry);
+        EventDispatcher.attach(engine);
+        try {
+            engine.checkForUpdates();
+            engine.fireEvent("key-press", key);
+            assertTrue(ConfigManager.getProfiles().getFirst().isActive());
+            assertFalse(ConfigManager.getProfiles().getLast().isActive());
+
+            screenOpen.set(false);
+            engine.fireEvent("key-press", key);
+            assertFalse(ConfigManager.getProfiles().getFirst().isActive());
+            assertTrue(ConfigManager.getProfiles().getLast().isActive());
+
+            ConfigManager.setProfileKeybind("First", mouse);
+            engine.checkForUpdates();
+            engine.fireEvent("key-press", mouse);
+            ConfigManager.load();
+            assertTrue(ConfigManager.getProfiles().getFirst().isActive());
+            assertTrue(ConfigManager.getProfiles().getLast().isActive());
+        } finally {
+            engine.shutdown();
+            EventDispatcher.attach(null);
+            ErrorManager.beginProfileReload();
+        }
     }
 
     @Test
@@ -326,12 +384,10 @@ class ConfigManagerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("successfulSettingChanges")
     void successfulChangesNotifyOnlyAffectedConsumers(String name, Runnable change,
-                                                       boolean profilesChanged, boolean keybindsChanged,
-                                                       boolean reload) throws Exception {
+                                                       boolean profilesChanged, boolean reload) throws Exception {
         change.run();
 
         assertEquals(revision + (profilesChanged ? 1 : 0), ConfigManager.getProfileRevision());
-        assertEquals(keybindRevision + (keybindsChanged ? 1 : 0), ConfigManager.getProfileKeybindRevision());
         assertEquals(reload, ConfigManager.consumeProfileReloadSignal());
         assertFalse(ConfigManager.consumeProfileReloadSignal());
         Gson gson = new Gson();
@@ -343,14 +399,14 @@ class ConfigManagerTest {
 
     private static Stream<Arguments> successfulSettingChanges() {
         return Stream.of(
-                Arguments.of("show hidden files", (Runnable) () -> ConfigManager.setShowHiddenFiles(true), true, false, false),
-                Arguments.of("example profiles", (Runnable) () -> ConfigManager.setGenerateExampleProfiles(false), false, false, false),
-                Arguments.of("active profile", (Runnable) () -> ConfigManager.setProfileActive("First", false), true, false, true),
-                Arguments.of("hidden profile", (Runnable) () -> ConfigManager.setProfileHidden("First", true), true, false, false),
-                Arguments.of("profile keybind", (Runnable) () -> ConfigManager.setProfileKeybind("First", "key.keyboard.a"), true, true, false),
-                Arguments.of("profile order", (Runnable) () -> ConfigManager.moveProfile("First", 1), true, false, true),
-                Arguments.of("remove profile", (Runnable) () -> ConfigManager.removeProfile("First"), true, true, true),
-                Arguments.of("add profile", (Runnable) () -> ConfigManager.addProfile("Third"), true, true, true));
+                Arguments.of("show hidden files", (Runnable) () -> ConfigManager.setShowHiddenFiles(true), true, false),
+                Arguments.of("example profiles", (Runnable) () -> ConfigManager.setGenerateExampleProfiles(false), false, false),
+                Arguments.of("active profile", (Runnable) () -> ConfigManager.setProfileActive("First", false), true, true),
+                Arguments.of("hidden profile", (Runnable) () -> ConfigManager.setProfileHidden("First", true), true, false),
+                Arguments.of("profile keybind", (Runnable) () -> ConfigManager.setProfileKeybind("First", "key.keyboard.a"), true, false),
+                Arguments.of("profile order", (Runnable) () -> ConfigManager.moveProfile("First", 1), true, true),
+                Arguments.of("remove profile", (Runnable) () -> ConfigManager.removeProfile("First"), true, true),
+                Arguments.of("add profile", (Runnable) () -> ConfigManager.addProfile("Third"), true, true));
     }
 
     @Test
@@ -818,7 +874,6 @@ class ConfigManagerTest {
     private void assertUnchanged() {
         assertEquals(List.of("First", "Second"), names());
         assertEquals(revision, ConfigManager.getProfileRevision());
-        assertEquals(keybindRevision, ConfigManager.getProfileKeybindRevision());
         assertFalse(ConfigManager.consumeProfileReloadSignal());
     }
 
@@ -826,7 +881,6 @@ class ConfigManagerTest {
         ConfigData saved = new Gson().fromJson(Files.readString(ConfigManager.JSON_CONFIG), ConfigData.class);
         assertEquals(names(), saved.profiles.stream().map(ConfigData.ProfileData::getName).toList());
         assertEquals(revision + 1, ConfigManager.getProfileRevision());
-        assertEquals(keybindRevision + 1, ConfigManager.getProfileKeybindRevision());
         assertTrue(ConfigManager.consumeProfileReloadSignal());
         assertFalse(ConfigManager.consumeProfileReloadSignal());
     }

@@ -42,10 +42,9 @@ public class ConfigManager {
     private static final AtomicBoolean profileReloadNeeded = new AtomicBoolean(false);
     private static ConfigData config = new ConfigData();
     private static long profileRevision;
-    private static long profileKeybindRevision;
     private static volatile long profileFilesRevision;
 
-    private enum Change { PROFILES, KEYBINDS, RELOAD }
+    private enum Change { PROFILES, RELOAD }
 
     public static synchronized void load() {
         boolean saveNormalizedConfig = false;
@@ -53,7 +52,6 @@ public class ConfigManager {
             config = new ConfigData();
             save();
             profileRevision++;
-            profileKeybindRevision++;
             return;
         }
 
@@ -89,7 +87,6 @@ public class ConfigManager {
         }
         if (saveNormalizedConfig) save();
         profileRevision++;
-        profileKeybindRevision++;
     }
 
     private static void save() {
@@ -113,7 +110,6 @@ public class ConfigManager {
         for (Change change : changes) {
             switch (change) {
                 case PROFILES -> profileRevision++;
-                case KEYBINDS -> profileKeybindRevision++;
                 case RELOAD -> profileReloadNeeded.set(true);
             }
         }
@@ -233,7 +229,7 @@ public class ConfigManager {
     static synchronized void addDiscoveredProfile(String id) {
         if (hasProfile(id)) return;
         updateConfig(candidate -> candidate.profiles.add(new ConfigData.ProfileData(id)),
-                Change.RELOAD, Change.PROFILES, Change.KEYBINDS);
+                Change.RELOAD, Change.PROFILES);
     }
 
     public static synchronized void createProfile(String name) {
@@ -251,14 +247,14 @@ public class ConfigManager {
     }
 
     private static boolean commitProfiles(ConfigData candidate) {
-        return commit(candidate, Change.RELOAD, Change.PROFILES, Change.KEYBINDS);
+        return commit(candidate, Change.RELOAD, Change.PROFILES);
     }
 
     public static synchronized void removeProfile(String name) {
         int index = indexOfProfile(name);
         if (index < 0) return;
         updateConfig(candidate -> candidate.profiles.remove(index),
-                Change.RELOAD, Change.PROFILES, Change.KEYBINDS);
+                Change.RELOAD, Change.PROFILES);
     }
 
     public static synchronized void deleteProfile(String name) {
@@ -314,11 +310,6 @@ public class ConfigManager {
                 Change.RELOAD, Change.PROFILES);
     }
 
-    public static synchronized void toggleProfileActive(String name) {
-        updateProfile(name, profile -> true, profile -> profile.setActive(!profile.isActive()),
-                Change.RELOAD, Change.PROFILES);
-    }
-
     public static synchronized void setProfileHidden(String name, boolean hidden) {
         updateProfile(name, profile -> profile.isHidden() != hidden, profile -> profile.setHidden(hidden), Change.PROFILES);
     }
@@ -326,7 +317,7 @@ public class ConfigManager {
     public static synchronized void setProfileKeybind(String name, String keybind) {
         String normalized = ConfigData.ProfileData.normalizeKeybind(keybind);
         updateProfile(name, profile -> !profile.getKeybind().equals(normalized), profile -> profile.setKeybind(normalized),
-                Change.PROFILES, Change.KEYBINDS);
+                Change.PROFILES);
     }
 
     public static synchronized void renameProfile(String oldName, String newName) {
@@ -359,10 +350,6 @@ public class ConfigManager {
 
     public static synchronized long getProfileRevision() {
         return profileRevision;
-    }
-
-    public static synchronized long getProfileKeybindRevision() {
-        return profileKeybindRevision;
     }
 
     static synchronized void markProfileFilesChanged() {

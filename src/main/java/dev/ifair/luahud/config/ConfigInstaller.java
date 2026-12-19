@@ -61,8 +61,12 @@ public class ConfigInstaller {
         return write(target, StubGenerator.generate(api, true).getBytes(StandardCharsets.UTF_8), force);
     }
 
-    public static boolean generateSystem(boolean force) throws IOException {
-        return copyFromResource(LUA_SOURCE + "system/notifications.lua", SYSTEM_DIR, force);
+    public static int generateSystem(boolean force) throws IOException {
+        int written = 0;
+        for (String file : new String[]{"keybinds.lua", "notifications.lua"}) {
+            if (copyFromResource(LUA_SOURCE + "system/" + file, SYSTEM_DIR, force)) written++;
+        }
+        return written;
     }
 
     public static boolean generateLuarc(boolean force) throws IOException {
