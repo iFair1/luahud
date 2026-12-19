@@ -71,6 +71,7 @@ class RenderModuleTest {
         registry.freeze();
 
         String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@alias Color string | integer | \"transparent\""));
         assertTrue(stub.contains("---@param id ItemId | ItemStack | ItemStackInput Namespaced item ID or ItemStack model"));
         assertTrue(stub.contains("---@param entity EntityTypeId | string | Entity | EntityInput "
                 + "Entity type ID, UUID, or a table with a string uuid field (including lh.player)"));

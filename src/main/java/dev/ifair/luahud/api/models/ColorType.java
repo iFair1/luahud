@@ -3,7 +3,7 @@ package dev.ifair.luahud.api.models;
 import dev.ifair.luahud.api.LuaType;
 
 public final class ColorType {
-    public static final LuaType<Object> COLOR = LuaType.alias("Color", LuaType.union(LuaType.string(), LuaType.integer()),
+    public static final LuaType<Object> COLOR = LuaType.alias("Color", LuaType.union(LuaType.string(), LuaType.integer(), LuaType.literal("transparent")),
             "Packed ARGB integer (0xAARRGGBB) or a 6-digit RGB / 8-digit ARGB hex string with an optional #. "
                     + "Use 'transparent' for a fully transparent color. Six-digit strings are opaque. Integer alpha is always read from the top byte.");
 
