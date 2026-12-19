@@ -2,6 +2,7 @@ package dev.ifair.luahud.api.core;
 
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.core.CobaltRuntime;
+import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.mixin.FishingBobberAccessor;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.Person;
@@ -164,6 +165,49 @@ class CoreApiTest {
         assertTrue(stub.contains("---@field mods Mod[]"));
         assertTrue(stub.contains("---@field description string"));
         assertTrue(stub.contains("---@field authors string[]"));
+    }
+
+    @Test
+    void luaHudExtendsModAndExposesTypedErrorSnapshots() throws Exception {
+        CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        String phase = "luahud-api-test";
+        try {
+            ErrorManager.withoutEvents(() -> ErrorManager.reportSystem(phase, "example error"));
+            runtime.execute("""
+                    local hud = lh.luahud
+                    for _, mod in ipairs(lh.session.mods) do
+                        if mod.id == 'luahud' then
+                            assert(hud.id == mod.id and hud.name == mod.name and hud.version == mod.version)
+                            assert(hud.description == mod.description)
+                            assert(table.concat(hud.authors) == table.concat(mod.authors))
+                        end
+                    end
+                    assert(type(hud.profiles) == "table")
+                    function findError()
+                        for _, err in ipairs(hud.errors) do
+                            if err.phase == "luahud-api-test" then return err end
+                        end
+                    end
+                    firstError = assert(findError())
+                    assert(firstError.isNew and firstError.count == 1)
+                    """, "luahud-api");
+            ErrorManager.withoutEvents(() -> ErrorManager.reportSystem(phase, "example error"));
+            runtime.execute("""
+                    local err = assert(findError())
+                    assert(err.id == firstError.id and err.count == 2 and not err.isNew)
+                    assert(firstError.count == 1 and firstError.isNew)
+                    """, "luahud-error-snapshot");
+        } finally {
+            ErrorManager.snapshot().stream().filter(error -> error.phase().equals(phase))
+                    .forEach(error -> ErrorManager.dismiss(error.id()));
+        }
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@class LuaHUD: Mod"));
+        assertTrue(stub.contains("---@field luahud LuaHUD"));
+        assertTrue(stub.contains("---@field profiles Profile[]"));
+        assertTrue(stub.contains("---@field errors Error[]"));
+        assertTrue(stub.contains("---@field loaded boolean"));
     }
 
     @Test

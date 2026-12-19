@@ -167,6 +167,49 @@ class EngineTest {
         assertTrue(runtime.global("Second", "ticks").isNil());
     }
 
+    @Test void profileSnapshotDistinguishesEnabledFromSuccessfullyLoaded() throws Exception {
+        Path first = Files.writeString(directory.resolve("First.lua"), """
+                lh.on('reload', function(profiles) assert(profiles[1].loaded); reloaded = true end)
+                """);
+        Path broken = Files.writeString(directory.resolve("Broken.lua"), "error('failed to load')");
+        var disabledId = ProfileId.parse("Disabled");
+        var disabled = new ProfileSource(disabledId, directory.resolve("Disabled.lua"), null, new JsonObject(),
+                new Profile(disabledId.name(), false, true, "key.keyboard.k"));
+        var system = new ProfileSource(ProfileId.parse("system/Helper"),
+                Files.writeString(directory.resolve("Helper.lua"), ""), null, new JsonObject(), null);
+        var sources = new AtomicReference<>(List.of(system, script(first), disabled, script(broken)));
+        var changes = new AtomicReference<Optional<Set<ProfileId>>>(Optional.empty());
+        ApiRegistry api = registry();
+        CobaltRuntime runtime = new CobaltRuntime(api, () -> {}, 0);
+        Engine engine = new Engine(api, () -> true, () -> runtime, directory,
+                sources::get, watcher -> changes.getAndSet(Optional.empty()));
+        try {
+            engine.checkForUpdates();
+            assertEquals(List.of(
+                    new Profile("First", true, false, "key.keyboard.unknown", true),
+                    disabled.metadata(),
+                    script(broken).metadata()
+            ), engine.profileSnapshot());
+            assertTrue(runtime.global("First", "reloaded").toBoolean());
+
+            var rebound = new ProfileSource(disabledId, disabled.file(), null, new JsonObject(),
+                    new Profile(disabledId.name(), false, true, "key.keyboard.j"));
+            sources.set(List.of(system, rebound, script(first), script(broken)));
+            changes.set(Optional.of(Set.of()));
+            engine.checkForUpdates();
+            assertEquals(rebound.metadata(), engine.profileSnapshot().getFirst());
+            assertTrue(engine.profileSnapshot().get(1).loaded());
+
+            Files.writeString(broken, "");
+            changes.set(Optional.of(Set.of(ProfileId.script(broken))));
+            engine.checkForUpdates();
+            assertTrue(engine.profileSnapshot().getLast().loaded());
+        } finally {
+            engine.shutdown();
+            ErrorManager.beginProfileReload("Broken");
+        }
+    }
+
     @Test void manualReloadReadsEditedProfilesWithoutAFileWatcherSignal() throws Exception {
         Path profile = directory.resolve("Profile.lua");
         Files.writeString(profile, "version=1");

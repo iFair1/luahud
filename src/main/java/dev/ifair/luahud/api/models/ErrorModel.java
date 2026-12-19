@@ -4,7 +4,7 @@ import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.ModelBuilder;
 import dev.ifair.luahud.error.ErrorEntry;
 
-/** Registers the immutable error snapshot delivered to Lua error listeners. */
+/** Registers the immutable error snapshot exposed to Lua. */
 public final class ErrorModel {
     private ErrorModel() {}
 
@@ -23,7 +23,8 @@ public final class ErrorModel {
         });
         model.string("message", "Error message without the source location prefix", ErrorEntry::displayMessage);
         model.integer("count", "Occurrence count at the time of this snapshot", ErrorEntry::count);
-        model.bool("isNew", "Whether this snapshot represents the first occurrence of the active error", ErrorEntry::isNew);
+        model.bool("isNew", "True when count is 1. In the error list, this means the error has only occurred once.",
+                ErrorEntry::isNew);
         return model;
     }
 }

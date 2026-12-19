@@ -21,6 +21,7 @@ final class ProfileRuntime implements AutoCloseable {
     final EnumSet<VanillaHudElement> hidden = EnumSet.noneOf(VanillaHudElement.class);
     final HudPackTextures textures;
     final Map<String, Object> settings;
+    boolean loaded;
     private final Consumer<ProfileRuntime> unregister;
 
     ProfileRuntime(ProfileId id, Environment environment, HudPack pack, JsonObject overrides,

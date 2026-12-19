@@ -45,7 +45,7 @@ public final class Engine {
         this(registry, inWorld, () -> {
             RenderBuffer.configureClock("gameTime".equals(ConfigManager.getSectionDurationClock()));
             return new CobaltRuntime(registry, RenderModule::resetSection, ConfigManager.getLuaTimeoutMs());
-        }, ConfigManager.getScriptsDir(), ProfileSource::configured, Engine::pendingChanges);
+        }, ConfigManager.getScriptsDir(), ProfileSource::configured, new ProfileChanges());
     }
 
     Engine(ApiRegistry registry, BooleanSupplier inWorld, Supplier<CobaltRuntime> runtimeFactory,
@@ -59,13 +59,21 @@ public final class Engine {
         this.changes = changes;
     }
 
-    private static Optional<Set<ProfileId>> pendingChanges(FileWatcher watcher) {
-        boolean files = watcher.consumeReloadSignal();
-        boolean config = ConfigManager.consumeProfileReloadSignal();
-        if (!files && !config) return Optional.empty();
-        Set<ProfileId> ids = new LinkedHashSet<>();
-        watcher.consumeChangedProfiles().forEach(name -> ids.add(ProfileId.parse(name)));
-        return Optional.of(ids);
+    private static final class ProfileChanges implements Function<FileWatcher, Optional<Set<ProfileId>>> {
+        private long profileRevision = ConfigManager.getProfileRevision();
+
+        @Override
+        public Optional<Set<ProfileId>> apply(FileWatcher watcher) {
+            boolean files = watcher.consumeReloadSignal();
+            boolean config = ConfigManager.consumeProfileReloadSignal();
+            long revision = ConfigManager.getProfileRevision();
+            boolean metadataChanged = revision != profileRevision;
+            profileRevision = revision;
+            if (!files && !config) return metadataChanged ? Optional.of(Set.of()) : Optional.empty();
+            Set<ProfileId> ids = new LinkedHashSet<>();
+            watcher.consumeChangedProfiles().forEach(name -> ids.add(ProfileId.parse(name)));
+            return Optional.of(ids);
+        }
     }
 
     public void init() { fileWatcher.start(); }
@@ -130,9 +138,17 @@ public final class Engine {
         List<Profile> loaded = new ArrayList<>();
         for (ProfileSource source : current) {
             if (!source.active() || !changed.contains(source.id())) continue;
-            if (load(source) && source.metadata() != null) loaded.add(source.metadata());
+            if (load(source) && source.metadata() != null) loaded.add(source.metadata().withLoaded(true));
         }
         fireEvent("reload", loaded);
+    }
+
+    List<Profile> profileSnapshot() {
+        CobaltRuntime current = isReady() ? runtime : null;
+        return knownProfiles.values().stream()
+                .filter(source -> source.metadata() != null)
+                .map(source -> source.metadata().withLoaded(current != null && current.isProfileLoaded(source.id())))
+                .toList();
     }
 
     /** Updates the world lifecycle even when no Lua runtime is ready yet. */

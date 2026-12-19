@@ -75,6 +75,7 @@ public final class CoreApi {
         var error = ErrorModel.register(api);
         api.event("error", error.type(),
                 "Runs when an error is recorded.");
+        LuaHUDModule.register(api, models.mod(), profile.type(), error.type());
         registry.addEventFunctions();
         registry.addKeyFunctions();
         registry.addHudFunctions();

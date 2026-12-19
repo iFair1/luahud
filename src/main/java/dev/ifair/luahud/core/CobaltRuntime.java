@@ -133,9 +133,10 @@ public final class CobaltRuntime {
         unloadProfile(id);
         HudPack pack = id.kind() == ProfileId.Kind.PACK ? new HudPack(source.file()) : null;
         String entry = pack == null ? source.file().getFileName().toString() : HudPack.ENTRYPOINT;
+        ProfileRuntime profile;
         try (InputStream stream = pack == null ? Files.newInputStream(source.file()) : pack.open(entry)) {
             if (stream == null) throw new IOException("Hudpack is missing " + entry);
-            ProfileRuntime profile = new ProfileRuntime(id, createEnvironment(pack, source.storage()),
+            profile = new ProfileRuntime(id, createEnvironment(pack, source.storage()),
                     pack, source.settings(), this::unregister);
             profiles.put(id, profile);
             executeInEnvironment(pack == null ? stream : LuaModules.skipBom(stream), "@" + entry, profile);
@@ -143,6 +144,12 @@ public final class CobaltRuntime {
             unloadProfile(id);
             throw error;
         }
+        profile.loaded = true;
+    }
+
+    boolean isProfileLoaded(ProfileId id) {
+        ProfileRuntime profile = profiles.get(id);
+        return profile != null && profile.loaded;
     }
 
     /** Restores the outer profile, rendering state and time budget after a nested Lua call. */

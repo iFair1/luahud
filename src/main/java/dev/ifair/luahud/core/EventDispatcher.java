@@ -5,6 +5,8 @@ import dev.ifair.luahud.render.VanillaHudElement;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
 
+import java.util.List;
+
 /** Java-side dispatch adapter. Use the public api.Events facade from addons. */
 public final class EventDispatcher {
     private static volatile Engine engine;
@@ -33,6 +35,11 @@ public final class EventDispatcher {
     public static boolean isHudElementHidden(VanillaHudElement element) {
         Engine target = engine;
         return target != null && target.isHudElementHidden(element);
+    }
+
+    public static List<Profile> profileSnapshot() {
+        Engine target = engine;
+        return target == null ? List.of() : target.profileSnapshot();
     }
 
     public static void fireEvent(String name) {
