@@ -17,6 +17,18 @@ public final class ProfileModel {
         model.bool("hidden", "Whether the profile is hidden", Profile::hidden);
         model.string("keybind", "Profile key binding", Profile::keybind);
 
+        var setActive = model.method("setActive", LuaType.nil(), "Enable or disable this profile.");
+        var active = setActive.parameter("active", LuaType.bool(), "Whether the profile is enabled");
+        setActive.call((profile, args) -> { profile.setActive(args.get(active)); return null; });
+
+        var setHidden = model.method("setHidden", LuaType.nil(), "Show or hide this profile.");
+        var hidden = setHidden.parameter("hidden", LuaType.bool(), "Whether the profile is hidden");
+        setHidden.call((profile, args) -> { profile.setHidden(args.get(hidden)); return null; });
+
+        var setKeybind = model.method("setKeybind", LuaType.nil(), "Set this profile's key binding.");
+        var keybind = setKeybind.parameter("keybind", LuaType.string(), "Minecraft input key ID");
+        setKeybind.call((profile, args) -> { profile.setKeybind(args.get(keybind)); return null; });
+
         var value = LuaType.<Object>union(LuaType.bool(), LuaType.number(), LuaType.string());
         var optionalValue = LuaType.optional(value);
         var getSetting = model.method("getSetting", optionalValue,

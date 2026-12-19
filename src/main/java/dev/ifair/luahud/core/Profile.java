@@ -18,6 +18,9 @@ public record Profile(String name, boolean active, boolean hidden, String keybin
         return access;
     }
 
+    public void setActive(boolean active) { requireAccess().setActive(active); }
+    public void setHidden(boolean hidden) { requireAccess().setHidden(hidden); }
+    public void setKeybind(String keybind) { requireAccess().setKeybind(keybind); }
     public Object getSetting(String key) throws IOException { return requireAccess().getSetting(key); }
     public void setSetting(String key, Object value) throws IOException { requireAccess().setSetting(key, value); }
     public Object getStored(String key, Object fallback) throws IOException { return requireAccess().storage().get(key, fallback); }

@@ -21,6 +21,26 @@ final class ProfileAccess {
         this.loadedPack = loadedPack;
     }
 
+    void setActive(boolean active) {
+        requireConfiguredProfile();
+        ConfigManager.setProfileActive(source.id().key(), active);
+    }
+
+    void setHidden(boolean hidden) {
+        requireConfiguredProfile();
+        ConfigManager.setProfileHidden(source.id().key(), hidden);
+    }
+
+    void setKeybind(String keybind) {
+        requireConfiguredProfile();
+        ConfigManager.setProfileKeybind(source.id().key(), keybind);
+    }
+
+    private void requireConfiguredProfile() {
+        if (!source.configBacked()) throw new IllegalStateException("Profile is not configured");
+        requireCurrentProfile();
+    }
+
     Object getSetting(String key) throws IOException {
         requireCurrentProfile();
         HudPack.Setting setting = findSetting(key);
