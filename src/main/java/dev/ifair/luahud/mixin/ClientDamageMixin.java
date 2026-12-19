@@ -14,6 +14,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.network.packet.s2c.play.DeathMessageS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +27,8 @@ import java.util.List;
 public abstract class ClientDamageMixin implements DeathState {
     @Unique private final DamageTracker luahud$damageTracker = new DamageTracker();
     @Unique private DeathEvent luahud$lastDeath;
+    @Unique private boolean luahud$awaitingRespawn;
+    @Unique private String luahud$previousDimension;
 
     @Override
     public DeathEvent luahud$getLastDeath() {
@@ -76,9 +79,35 @@ public abstract class ClientDamageMixin implements DeathState {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player != null && client.world != null && packet.playerId() == player.getId()) {
+            luahud$awaitingRespawn = true;
             luahud$lastDeath = DeathEvent.fromNotification(player,
                     client.world.getRegistryKey().getValue().toString(), packet.message());
             EventDispatcher.fireEvent("death", luahud$lastDeath);
+        }
+    }
+
+    @Inject(method = "onPlayerRespawn", at = @At("HEAD"))
+    private void luahud$beforeRespawn(PlayerRespawnS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.isOnThread() && client.world != null) {
+            luahud$previousDimension = client.world.getRegistryKey().getValue().toString();
+            if (client.player != null && client.player.isDead()) luahud$awaitingRespawn = true;
+        }
+    }
+
+    @Inject(method = "onPlayerRespawn", at = @At("TAIL"))
+    private void luahud$afterRespawn(PlayerRespawnS2CPacket packet, CallbackInfo ci) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world != null) {
+            String dimension = client.world.getRegistryKey().getValue().toString();
+            if (luahud$previousDimension != null && !luahud$previousDimension.equals(dimension)) {
+                EventDispatcher.fireEvent("dimension-change", dimension);
+            }
+        }
+        luahud$previousDimension = null;
+        if (luahud$awaitingRespawn) {
+            luahud$awaitingRespawn = false;
+            EventDispatcher.fireEvent("respawn");
         }
     }
 

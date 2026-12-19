@@ -53,6 +53,11 @@ public final class CoreApi {
         registry.addCurrentProfile(profile.type());
         api.event("reload", LuaType.list(profile.type()),
                 "Runs when a profile or profiles are loaded or reloaded.");
+        api.event("world-join", "Runs when the client joins a world or server.");
+        api.event("world-leave", "Runs when the client disconnects from a world or server.");
+        api.event("dimension-change", LuaType.string(), "Runs after a dimension change, with the new namespaced dimension ID.");
+        api.event("respawn", "Runs when the local player respawns after death.");
+        api.event("chat-receive", models.text().type(), "Runs for received player and game chat messages, excluding action bar messages.");
         api.event("tick", "Runs at the end of each client tick.");
         api.event("render", "Runs before each HUD frame is drawn.");
         api.event("key-press", RegistryIds.KEY,

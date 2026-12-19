@@ -17,6 +17,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -64,7 +65,16 @@ public class LuaHUD implements ClientModInitializer {
         api.discoverAddons();
         api.freeze();
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> generateStub(api));
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> generateStub(api));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            generateStub(api);
+            EventDispatcher.fireEvent("world-join");
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> EventDispatcher.fireEvent("world-leave"));
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> EventDispatcher.fireEvent("chat-receive", message));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) EventDispatcher.fireEvent("chat-receive", message);
+        });
 
         Engine engine = new Engine(api);
         EventDispatcher.attach(engine);
