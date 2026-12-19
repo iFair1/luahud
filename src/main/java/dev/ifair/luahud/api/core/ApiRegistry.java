@@ -3,6 +3,7 @@ package dev.ifair.luahud.api.core;
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.RegistryIds;
+import dev.ifair.luahud.core.Profile;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.render.VanillaHudElement;
 import net.fabricmc.loader.api.FabricLoader;
@@ -17,8 +18,7 @@ public final class ApiRegistry {
     public static final String ENTRYPOINT_KEY = "luahud:api";
     static final String MILLISECOND_INTERVAL = "millisecond";
     public enum SpecialFunction {
-        NONE, EVENT, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, GET_PACK_SETTING,
-        STORAGE_GET, STORAGE_SET, STORAGE_REMOVE, CANVAS
+        NONE, EVENT, KEY_PRESS, KEY_RELEASE, SET_HUD_HIDDEN, CANVAS
     }
 
     public sealed interface Node permits NamespaceNode, ValueNode, FunctionNode {
@@ -34,7 +34,12 @@ public final class ApiRegistry {
         public Map<String, Node> children() { return Collections.unmodifiableMap(children); }
     }
 
-    public record ValueNode(String name, String providerId, LuaDoc doc, LuaType<?> type, Supplier<?> supplier) implements Node {}
+    public record ValueNode(String name, String providerId, LuaDoc doc, LuaType<?> type, Supplier<?> supplier,
+                            boolean currentProfile) implements Node {
+        public ValueNode(String name, String providerId, LuaDoc doc, LuaType<?> type, Supplier<?> supplier) {
+            this(name, providerId, doc, type, supplier, false);
+        }
+    }
 
     public record FunctionOverload(LuaType<?> returnType, List<LuaType<?>> parameterTypes) {
         public FunctionOverload {
@@ -157,48 +162,11 @@ public final class ApiRegistry {
         param(setHidden, "hidden", LuaType.bool(), "Whether this profile wants the element hidden");
     }
 
-    void addSettingsFunctions() {
-        NamespaceNode settings = new NamespaceNode("settings", "luahud", LuaDoc.NONE);
-        leaf(root, settings, "lh.settings");
-        var value = LuaType.optional(LuaType.union(LuaType.bool(), LuaType.number(), LuaType.string()));
-        FunctionNode get = new FunctionNode("get", "luahud",
-                LuaDoc.of("Return the saved value or manifest default for a hudpack setting. "
-                        + "A keybind is an input ID string, such as key.keyboard.k, key.mouse.left, "
-                        + "or key.keyboard.unknown when unbound. "
-                        + "A choice is returned as the selected string. "
-                        + "A color is declared as an eight-digit AARRGGBB string and returned as an unsigned packed ARGB number. "
-                        + "Returns nil when the setting is not declared by the current hudpack."),
-                value, SpecialFunction.GET_PACK_SETTING);
-        leaf(settings, get, "lh.settings.get");
-        param(get, "key", LuaType.string(), "Setting key declared in pack.json");
-    }
-
-    void addStorageFunctions() {
-        NamespaceNode storage = new NamespaceNode("storage", "luahud",
-                LuaDoc.of("Persistent storage owned by the current profile or hudpack."));
-        leaf(root, storage, "lh.storage");
-        var value = LuaType.union(LuaType.bool(), LuaType.number(), LuaType.string());
-        var optionalValue = LuaType.optional(value);
-
-        FunctionNode get = new FunctionNode("get", "luahud",
-                LuaDoc.of("Read a saved value. Returns the supplied default or nil when the key is missing."),
-                optionalValue, SpecialFunction.STORAGE_GET);
-        leaf(storage, get, "lh.storage.get");
-        param(get, "key", LuaType.string(), "Storage key");
-        param(get, "default", optionalValue, "Fallback when the key is missing");
-
-        FunctionNode set = new FunctionNode("set", "luahud",
-                LuaDoc.of("Save a string, boolean, or finite number across reloads and restarts. Call when the value changes."),
-                LuaType.nil(), SpecialFunction.STORAGE_SET);
-        leaf(storage, set, "lh.storage.set");
-        param(set, "key", LuaType.string(), "Storage key");
-        param(set, "value", value, "Value to save");
-
-        FunctionNode remove = new FunctionNode("remove", "luahud",
-                LuaDoc.of("Delete a saved key. A missing key has no effect."),
-                LuaType.nil(), SpecialFunction.STORAGE_REMOVE);
-        leaf(storage, remove, "lh.storage.remove");
-        param(remove, "key", LuaType.string(), "Storage key");
+    void addCurrentProfile(LuaType<Profile> type) {
+        mutable();
+        leaf(root, new ValueNode("profile", "luahud",
+                LuaDoc.of("The calling profile, or nil when running outside a configured profile."),
+                LuaType.optional(type), null, true), "lh.profile");
     }
 
     public void freeze() {

@@ -43,7 +43,8 @@ final class LuaFunctionBinder {
             metatable.rawset("__index", LibFunction.create((luaState, ignored, key) -> {
                 ApiRegistry.ValueNode value = key.isString() ? lazy.get(key.checkString()) : null;
                 if (value == null) return Constants.NIL;
-                return environment.converter().supplied(value.supplier(), value.type(), path + "." + value.name(), value.providerId());
+                return environment.converter().supplied(value.currentProfile() ? runtime::currentProfile : value.supplier(),
+                        value.type(), path + "." + value.name(), value.providerId());
             }));
             table.setMetatable(environment.state(), metatable);
         }
@@ -72,25 +73,6 @@ final class LuaFunctionBinder {
                 if (definition.special() == ApiRegistry.SpecialFunction.SET_HUD_HIDDEN) {
                     runtime.setHudElementHidden(VanillaHudElement.byId((String) converted.get(0)), (Boolean) converted.get(1));
                     return Constants.NIL;
-                }
-                if (definition.special() == ApiRegistry.SpecialFunction.GET_PACK_SETTING) {
-                    Object value = runtime.packSetting((String) converted.getFirst());
-                    return converter.toLua(value, definition.returnType(), path, definition.providerId());
-                }
-                switch (definition.special()) {
-                    case STORAGE_GET -> {
-                        Object value = storage(environment).get((String) converted.getFirst(), converted.get(1));
-                        return converter.toLua(value, definition.returnType(), path, definition.providerId());
-                    }
-                    case STORAGE_SET -> {
-                        storage(environment).set((String) converted.getFirst(), converted.get(1));
-                        return Constants.NIL;
-                    }
-                    case STORAGE_REMOVE -> {
-                        storage(environment).remove((String) converted.getFirst());
-                        return Constants.NIL;
-                    }
-                    default -> { }
                 }
                 LuaArguments arguments = new LuaValueConverter.Arguments(definition, converted);
                 Object result = definition.callable().call(arguments);
@@ -159,10 +141,5 @@ final class LuaFunctionBinder {
                 }
             }
         };
-    }
-
-    private static ProfileStorage storage(Environment environment) throws LuaError {
-        if (environment.storage() == null) throw new LuaError("lh.storage requires a configured profile or hudpack");
-        return environment.storage();
     }
 }

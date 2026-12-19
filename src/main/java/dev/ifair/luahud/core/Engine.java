@@ -101,7 +101,12 @@ public final class Engine {
     public void runScript(Path file) {
         if (!isReady()) return;
         ProfileId id = ProfileId.script(file);
-        load(new ProfileSource(id, file, ConfigManager.getProfileStoragePath(id.key()), new JsonObject(), null));
+        ProfileSource source = knownProfiles.get(id);
+        if (source != null && source.file().toAbsolutePath().normalize().equals(file.toAbsolutePath().normalize())) {
+            load(source);
+        } else {
+            load(new ProfileSource(id, file, null, new JsonObject(), null));
+        }
     }
 
     private boolean load(ProfileSource source) {
@@ -132,13 +137,13 @@ public final class Engine {
                 ErrorManager.beginProfileReload(id.key());
             }
         }
-        runtime.setProfileOrder(knownProfiles.keySet());
+        runtime.syncProfiles(current);
         if (!fullReload && changed.isEmpty()) return;
 
         List<Profile> loaded = new ArrayList<>();
         for (ProfileSource source : current) {
             if (!source.active() || !changed.contains(source.id())) continue;
-            if (load(source) && source.metadata() != null) loaded.add(source.metadata().withLoaded(true));
+            if (load(source) && source.metadata() != null) loaded.add(runtime.profileView(source));
         }
         fireEvent("reload", loaded);
     }
@@ -147,7 +152,7 @@ public final class Engine {
         CobaltRuntime current = isReady() ? runtime : null;
         return knownProfiles.values().stream()
                 .filter(source -> source.metadata() != null)
-                .map(source -> source.metadata().withLoaded(current != null && current.isProfileLoaded(source.id())))
+                .map(source -> current == null ? source.profileView(false, null) : current.profileView(source))
                 .toList();
     }
 

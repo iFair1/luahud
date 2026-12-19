@@ -185,11 +185,13 @@ class EngineTest {
                 sources::get, watcher -> changes.getAndSet(Optional.empty()));
         try {
             engine.checkForUpdates();
-            assertEquals(List.of(
-                    new Profile("First", true, false, "key.keyboard.unknown", true),
-                    disabled.metadata(),
-                    script(broken).metadata()
-            ), engine.profileSnapshot());
+            var profiles = engine.profileSnapshot();
+            assertEquals(List.of("First", "Disabled", "Broken"), profiles.stream().map(Profile::name).toList());
+            assertTrue(profiles.getFirst().loaded());
+            assertFalse(profiles.get(1).loaded());
+            assertFalse(profiles.get(1).active());
+            assertFalse(profiles.getLast().loaded());
+            assertTrue(profiles.getLast().active());
             assertTrue(runtime.global("First", "reloaded").toBoolean());
 
             var rebound = new ProfileSource(disabledId, disabled.file(), null, new JsonObject(),
@@ -197,7 +199,7 @@ class EngineTest {
             sources.set(List.of(system, rebound, script(first), script(broken)));
             changes.set(Optional.of(Set.of()));
             engine.checkForUpdates();
-            assertEquals(rebound.metadata(), engine.profileSnapshot().getFirst());
+            assertEquals("key.keyboard.j", engine.profileSnapshot().getFirst().keybind());
             assertTrue(engine.profileSnapshot().get(1).loaded());
 
             Files.writeString(broken, "");

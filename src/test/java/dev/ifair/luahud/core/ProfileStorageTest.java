@@ -24,35 +24,35 @@ class ProfileStorageTest {
         Path second = directory.resolve("storage/second.json");
         CobaltRuntime original = runtime();
         runProfile(original, "First", first, """
-                local store = lh.storage
-                assert(store.get("missing") == nil)
-                assert(store.get("missing", false) == false)
-                store.remove("missing")
-                store.set("score", 12.5)
-                store.set("visible", false)
-                store.set("name", "İlk")
-                assert(store.get("visible", true) == false)
-                assert(not pcall(store.set, "score", {}))
-                assert(not pcall(store.set, "score", math.huge))
-                assert(store.get("score") == 12.5)
+                local store = assert(lh.profile)
+                assert(store:getStored("missing") == nil)
+                assert(store:getStored("missing", false) == false)
+                store:removeStored("missing")
+                store:setStored("score", 12.5)
+                store:setStored("visible", false)
+                store:setStored("name", "İlk")
+                assert(store:getStored("visible", true) == false)
+                assert(not pcall(store.setStored, store, "score", {}))
+                assert(not pcall(store.setStored, store, "score", math.huge))
+                assert(store:getStored("score") == 12.5)
                 """);
         runProfile(original, "Second", second, """
-                assert(lh.storage.get("score", 0) == 0)
-                lh.storage.set("score", 2)
+                assert(lh.profile:getStored("score", 0) == 0)
+                lh.profile:setStored("score", 2)
                 """);
-        assertThrows(LuaError.class, () -> original.execute("lh.storage.get('score')", "standalone"));
+        assertThrows(LuaError.class, () -> original.execute("lh.profile:getStored('score')", "standalone"));
         original.stop();
 
         CobaltRuntime reloaded = runtime();
         runProfile(reloaded, "Renamed", first, """
-                assert(lh.storage.get("score") == 12.5)
-                assert(lh.storage.get("visible") == false)
-                assert(lh.storage.get("name") == "İlk")
-                lh.storage.remove("score")
+                assert(lh.profile:getStored("score") == 12.5)
+                assert(lh.profile:getStored("visible") == false)
+                assert(lh.profile:getStored("name") == "İlk")
+                lh.profile:removeStored("score")
                 """);
-        runProfile(reloaded, "Second", second, "assert(lh.storage.get('score') == 2)");
+        runProfile(reloaded, "Second", second, "assert(lh.profile:getStored('score') == 2)");
         reloaded.unloadProfile("Renamed");
-        runProfile(reloaded, "Renamed", first, "assert(lh.storage.get('score') == nil)");
+        runProfile(reloaded, "Renamed", first, "assert(lh.profile:getStored('score') == nil)");
     }
 
     @Test
@@ -61,12 +61,13 @@ class ProfileStorageTest {
         Files.writeString(folder.resolve("pack.json"), "{\"packFormat\":1}");
         Files.writeString(folder.resolve("main.lua"), """
                 require("helper")
-                assert(lh.storage.get("key") == "value")
+                assert(lh.profile:getStored("key") == "value")
                 """);
-        Files.writeString(folder.resolve("helper.lua"), "lh.storage.set('key', 'value')");
+        Files.writeString(folder.resolve("helper.lua"), "lh.profile:setStored('key', 'value')");
         CobaltRuntime runtime = runtime();
         Path file = directory.resolve("storage/pack.json");
-        runtime.loadProfile(new ProfileSource(ProfileId.parse("pack/Example"), folder, file, new JsonObject(), null));
+        runtime.loadProfile(new ProfileSource(ProfileId.parse("pack/Example"), folder, file, new JsonObject(),
+                new Profile("Example", true, false, "key.keyboard.unknown")));
         assertEquals("value", new ProfileStorage(file).get("key", null));
     }
 

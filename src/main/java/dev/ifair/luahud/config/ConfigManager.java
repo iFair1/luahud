@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.io.AtomicFileWriter;
 import net.fabricmc.loader.api.FabricLoader;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -290,6 +292,14 @@ public class ConfigManager {
         ConfigData candidate = copyConfig();
         candidate.profiles.get(index).setSettings(overrides);
         return commit(candidate, Change.RELOAD);
+    }
+
+    public static synchronized boolean saveHudPackSetting(String id, Path expectedStorage, String key, JsonPrimitive value) {
+        ConfigData.ProfileData profile = findProfile(id);
+        if (profile == null || !isHudPack(id) || !Objects.equals(storagePath(profile), expectedStorage)) return false;
+        JsonObject overrides = profile.getSettings();
+        overrides.add(key, value);
+        return saveHudPackSettings(id, overrides);
     }
 
     private static void updateProfile(String name, Predicate<ConfigData.ProfileData> needsChange,

@@ -4,9 +4,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.core.CoreApi;
 import dev.ifair.luahud.api.models.ErrorModel;
 import dev.ifair.luahud.api.models.ProfileModel;
 import dev.ifair.luahud.core.Engine;
+import dev.ifair.luahud.core.EventDispatcher;
 import dev.ifair.luahud.core.RuntimeTestSupport;
 import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.loader.api.FabricLoader;
@@ -582,6 +584,69 @@ class ConfigManagerTest {
             await(() -> !ConfigManager.hasProfile(id));
         } finally {
             watcher.stop();
+        }
+    }
+
+    @Test void profileMethodsShareSettingsAndStorageAcrossScripts() throws Exception {
+        String packId = "pack/Target";
+        Path folder = Files.createDirectory(ConfigManager.getProfilePath(packId));
+        Files.writeString(folder.resolve("pack.json"), """
+                {"packFormat":1,"settings":[
+                  {"key":"enabled","label":"Enabled","type":"boolean","default":true},
+                  {"key":"accent","label":"Accent","type":"color","default":"ffff0000"}
+                ]}
+                """);
+        Files.writeString(folder.resolve("main.lua"), """
+                lh.on('tick', function()
+                    assert(lh.profile.name == 'Target' and lh.profile.loaded and lh.profile.isHudPack)
+                    assert(lh.profile:getStored('score') == 7)
+                    assert(lh.profile:getSetting('enabled') == false)
+                    assert(lh.profile:getSetting('accent') == 0xFF010203)
+                    lh.profile:removeStored('score')
+                end)
+                """);
+        Files.writeString(ConfigManager.getProfilePath("First"), """
+                lh.on('tick', function()
+                    assert(lh.profile.name == 'First' and lh.profile.loaded and lh.profile.isHudPack == false)
+                    local target = lh.luahud.profiles[3]
+                    assert(target.name == 'Target' and target.isHudPack)
+                    assert(not pcall(target.setSetting, target, 'enabled', 'false'))
+                    assert(not pcall(target.setSetting, target, 'unknown', true))
+                    assert(not pcall(target.setSetting, target, 'accent', 0x100000000))
+                    target:setSetting('enabled', false)
+                    target:setSetting('accent', 0xFF010203)
+                    target:setStored('score', 7)
+                end)
+                """);
+        Files.writeString(ConfigManager.getProfilePath("Second"), "");
+        ConfigManager.addDiscoveredProfile(packId);
+        ConfigManager.setProfileActive(packId, false);
+
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        CoreApi.register(registry);
+        registry.freeze();
+        Engine engine = RuntimeTestSupport.inWorldEngine(registry);
+        EventDispatcher.attach(engine);
+        Path storage = ConfigManager.getProfileStoragePath(packId);
+        try {
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertFalse(ConfigManager.getHudPackSettings(packId).get("enabled").getAsBoolean());
+            assertEquals("ff010203", ConfigManager.getHudPackSettings(packId).get("accent").getAsString());
+            assertTrue(Files.readString(storage).contains("\"score\": 7"));
+
+            ConfigManager.setProfileActive(packId, true);
+            engine.checkForUpdates();
+            engine.fireEvent("tick");
+            assertEquals("{}", Files.readString(storage).trim());
+
+            ConfigManager.load();
+            assertFalse(ConfigManager.getHudPackSettings(packId).get("enabled").getAsBoolean());
+            assertEquals("ff010203", ConfigManager.getHudPackSettings(packId).get("accent").getAsString());
+        } finally {
+            engine.shutdown();
+            EventDispatcher.attach(null);
+            ErrorManager.beginProfileReload();
         }
     }
 

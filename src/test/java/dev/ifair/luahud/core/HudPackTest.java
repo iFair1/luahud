@@ -28,7 +28,8 @@ class HudPackTest {
     @TempDir Path directory;
 
     private static ProfileSource pack(Path path, String name, JsonObject overrides) {
-        return new ProfileSource(ProfileId.parse(name), path, null, overrides, null);
+        ProfileId id = ProfileId.parse(name);
+        return new ProfileSource(id, path, null, overrides, new Profile(id.name(), true, false, "key.keyboard.unknown"));
     }
 
     @Test void folderAndZipUseIndependentModuleCachesFromMainAndCallbacks() throws Exception {
@@ -121,7 +122,8 @@ class HudPackTest {
         Path folder = Files.createDirectory(directory.resolve("Folder"));
         Path zip = directory.resolve("Archive.zip");
         writeFolder(folder, Map.of("pack.json", manifest, "main.lua", """
-                local get = lh.settings.get
+                local profile = assert(lh.profile)
+                local function get(key) return profile:getSetting(key) end
                 assert(get("enabled") == false and get("scale") == 1.25 and get("title") == "Folder")
                 assert(get("shortcut") == "key.mouse.left" and get("unbound") == "key.keyboard.unknown")
                 assert(type(get("alignment")) == "string" and get("alignment") == "right")
@@ -133,7 +135,8 @@ class HudPackTest {
                 end)
                 """));
         writeZip(zip, Map.of("pack.json", manifest, "main.lua", """
-                local get = lh.settings.get
+                local profile = assert(lh.profile)
+                local function get(key) return profile:getSetting(key) end
                 assert(get("enabled") == true and get("scale") == 2.75 and get("title") == "Status")
                 assert(get("shortcut") == "key.keyboard.k" and get("unbound") == "key.keyboard.unknown")
                 assert(get("alignment") == "center")
@@ -168,9 +171,7 @@ class HudPackTest {
         zipOverrides.addProperty("accent", "FF0000");
         runtime.loadProfile(pack(folder, "pack/Folder", folderOverrides));
         runtime.loadProfile(pack(zip, "pack/Archive.zip", zipOverrides));
-        runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
-        assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get()", "missing key"));
-        assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
+        runtime.execute("assert(lh.profile == nil and lh.settings == nil and lh.storage == nil)", "standalone");
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
     }

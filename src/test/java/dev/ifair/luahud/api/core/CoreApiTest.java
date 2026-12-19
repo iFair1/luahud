@@ -73,8 +73,17 @@ class CoreApiTest {
     }
 
     @Test
-    void hudPackSettingLookupExposesItsKeyInStubs() {
-        assertTrue(StubGenerator.generate(registry).contains("function lh.settings.get(key) end"));
+    void currentProfileAndItsMethodsAppearInStubs() {
+        String stub = StubGenerator.generate(registry);
+        assertTrue(stub.contains("---@field profile Profile?"));
+        assertTrue(stub.contains("---@field isHudPack boolean"));
+        assertTrue(stub.contains("---@field getSetting fun(self: Profile, key: string)"));
+        assertTrue(stub.contains("---@field setSetting fun(self: Profile, key: string, value:"));
+        assertTrue(stub.contains("---@field getStored fun(self: Profile, key: string, default?:"));
+        assertTrue(stub.contains("---@field setStored fun(self: Profile, key: string, value:"));
+        assertTrue(stub.contains("---@field removeStored fun(self: Profile, key: string)"));
+        assertFalse(registry.rootNode().children().containsKey("settings"));
+        assertFalse(registry.rootNode().children().containsKey("storage"));
     }
 
     @Test

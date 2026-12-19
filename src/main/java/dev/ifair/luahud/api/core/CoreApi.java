@@ -50,6 +50,7 @@ public final class CoreApi {
         KeysModule.register(api);
         OptionsModule.register(api, client == null ? () -> null : () -> client.options);
         var profile = ProfileModel.register(api);
+        registry.addCurrentProfile(profile.type());
         api.event("reload", LuaType.list(profile.type()),
                 "Runs when a profile or profiles are loaded or reloaded.");
         api.event("tick", "Runs at the end of each client tick.");
@@ -79,8 +80,6 @@ public final class CoreApi {
         registry.addEventFunctions();
         registry.addKeyFunctions();
         registry.addHudFunctions();
-        registry.addSettingsFunctions();
-        registry.addStorageFunctions();
         // LuaType exposes model metadata, so freeze definitions before sharing them with addons.
         registry.models().forEach(ModelBuilder::freeze);
         registry.builtinModels(new ModelTypes(models.text().type(), models.block().type(), models.entity().type(), models.vehicle().type(), models.itemStack().type(),

@@ -1,5 +1,6 @@
 package dev.ifair.luahud.core;
 
+import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
@@ -49,6 +50,7 @@ public final class CobaltRuntime {
     // Chat text and any rendered sections own the click handle.
     private final Map<ChatClick, Callback> chatCallbacks = new WeakHashMap<>();
     private final Map<ProfileId, ProfileRuntime> profiles = new LinkedHashMap<>();
+    private final Map<Path, ProfileStorage> stores = new HashMap<>();
     private final Map<ProfileId, ProfileRuntime> snippets = new HashMap<>();
     private final Map<ProfileId, Integer> profileOrder = new HashMap<>();
     private boolean orderDirty;
@@ -86,13 +88,12 @@ public final class CobaltRuntime {
         stop();
         RenderBuffer.clear();
         RenderModule.resetSection();
-        standalone = createEnvironment(null, null);
+        standalone = createEnvironment(null);
     }
 
-    private Environment createEnvironment(HudPack pack, Path storageFile) throws LuaError {
+    private Environment createEnvironment(HudPack pack) throws LuaError {
         LuaState state = new LuaState();
-        Environment environment = new Environment(state, new LuaValueConverter(state),
-                storageFile == null ? null : new ProfileStorage(storageFile));
+        Environment environment = new Environment(state, new LuaValueConverter(state));
         CoreLibraries.standardGlobals(state);
         if (pack == null) LuaModules.install(state, scriptsDirectory);
         else LuaModules.installPack(state, pack);
@@ -112,7 +113,7 @@ public final class CobaltRuntime {
         ready();
         ProfileId id = ProfileId.parse(name);
         ProfileRuntime profile = snippets.computeIfAbsent(id,
-                key -> new ProfileRuntime(key, standalone, null, null, this::unregister));
+                key -> new ProfileRuntime(key, standalone, null, null, null, this::unregister));
         return executeInEnvironment(source, name, profile);
     }
 
@@ -121,7 +122,10 @@ public final class CobaltRuntime {
         ProfileId id = ProfileId.parse(profile);
         ProfileRuntime owner = profiles.get(id);
         if (owner == null) {
-            owner = new ProfileRuntime(id, createEnvironment(null, storageFile), null, null, this::unregister);
+            ProfileSource sourceProfile = storageFile == null ? null : new ProfileSource(id, null, storageFile,
+                    new JsonObject(), new Profile(id.name(), true, false, "key.keyboard.unknown"));
+            owner = new ProfileRuntime(id, createEnvironment(null), sourceProfile,
+                    sourceProfile == null ? null : profileAccess(sourceProfile), null, this::unregister);
             profiles.put(id, owner);
         }
         return executeInEnvironment(source, name, owner);
@@ -136,8 +140,8 @@ public final class CobaltRuntime {
         ProfileRuntime profile;
         try (InputStream stream = pack == null ? Files.newInputStream(source.file()) : pack.open(entry)) {
             if (stream == null) throw new IOException("Hudpack is missing " + entry);
-            profile = new ProfileRuntime(id, createEnvironment(pack, source.storage()),
-                    pack, source.settings(), this::unregister);
+            profile = new ProfileRuntime(id, createEnvironment(pack), source, profileAccess(source),
+                    pack, this::unregister);
             profiles.put(id, profile);
             executeInEnvironment(pack == null ? stream : LuaModules.skipBom(stream), "@" + entry, profile);
         } catch (IOException | LuaError | CompileException | RuntimeException error) {
@@ -147,9 +151,20 @@ public final class CobaltRuntime {
         profile.loaded = true;
     }
 
-    boolean isProfileLoaded(ProfileId id) {
-        ProfileRuntime profile = profiles.get(id);
-        return profile != null && profile.loaded;
+    Profile profileView(ProfileSource source) {
+        ProfileRuntime loaded = profiles.get(source.id());
+        return source.profileView(loaded != null && loaded.loaded,
+                loaded != null ? loaded.access : profileAccess(source));
+    }
+
+    private ProfileAccess profileAccess(ProfileSource source) {
+        Path file = source.storage();
+        ProfileStorage storage = file == null ? null : stores.computeIfAbsent(file, ProfileStorage::new);
+        return new ProfileAccess(source, storage, () -> {
+            ProfileRuntime loaded = profiles.get(source.id());
+            return loaded != null && loaded.source != null && Objects.equals(loaded.source.file(), source.file())
+                    ? loaded.pack : null;
+        });
     }
 
     /** Restores the outer profile, rendering state and time budget after a nested Lua call. */
@@ -227,9 +242,13 @@ public final class CobaltRuntime {
         }
     }
 
-    void setProfileOrder(Set<ProfileId> names) {
+    void syncProfiles(Collection<ProfileSource> sources) {
         profileOrder.clear();
-        for (ProfileId name : names) profileOrder.put(name, profileOrder.size());
+        for (ProfileSource source : sources) {
+            profileOrder.put(source.id(), profileOrder.size());
+            ProfileRuntime loaded = profiles.get(source.id());
+            if (loaded != null) loaded.source = source;
+        }
         orderDirty = true;
     }
 
@@ -342,6 +361,7 @@ public final class CobaltRuntime {
         standalone = null;
         profiles.values().forEach(ProfileRuntime::close);
         profiles.clear();
+        stores.clear();
         snippets.values().forEach(ProfileRuntime::close);
         snippets.clear();
         profileOrder.clear();
@@ -375,8 +395,9 @@ public final class CobaltRuntime {
         }
     }
 
-    Object packSetting(String key) {
-        return currentProfile.settings.get(key);
+    Profile currentProfile() {
+        if (currentProfile == null || currentProfile.source == null || currentProfile.source.metadata() == null) return null;
+        return currentProfile.source.profileView(currentProfile.loaded, currentProfile.access);
     }
 
     void registerKeyCallback(String event, LuaFunction function, String key) {
