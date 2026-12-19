@@ -353,7 +353,7 @@ class CoreApiTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"reload, Profile[]", "tick, nil", "render, nil", "item-pickup, ItemStack", "item-drop, ItemStack", "fishing-bite, nil",
+    @CsvSource({"reload, nil", "profile-enable, Profile", "profile-disable, Profile", "profile-reload, Profile", "tick, nil", "render, nil", "item-pickup, ItemStack", "item-drop, ItemStack", "fishing-bite, nil",
             "damage, Damage", "attack, Damage", "death, Death", "kill, Death", "error, Error"})
     void builtInEventsHaveMatchingRegistryAndLuaOverloads(String name, String payload) {
         var event = registry.event(name);
@@ -361,9 +361,9 @@ class CoreApiTest {
 
         assertEquals("luahud", event.providerId());
         assertEquals(hasPayload, event.hasPayload());
-        assertEquals(name.equals("reload") ? "list" : payload, event.payloadType().displayName());
+        assertEquals(payload, event.payloadType().displayName());
         if (hasPayload) {
-            var modelType = name.equals("reload") ? event.payloadType().elementType() : event.payloadType();
+            var modelType = event.payloadType();
             assertEquals(LuaType.Kind.MODEL, modelType.kind());
             assertTrue(registry.models().contains(modelType.model()));
         }

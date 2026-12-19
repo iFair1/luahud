@@ -650,7 +650,7 @@ class ConfigManagerTest {
         }
     }
 
-    @Test void partialReloadReportsOnlySuccessesAndPreservesCallbackOrderAndState() throws Exception {
+    @Test void profileTogglesPublishAfterLoadAndDisposalAndPreserveCallbackOrder() throws Exception {
         Files.createDirectories(ConfigManager.SYSTEM_DIR);
         Files.writeString(ConfigManager.getProfilePath("First"), """
                 lh.on('tick', function() lh.capture('first') end)
@@ -660,16 +660,18 @@ class ConfigManagerTest {
         Files.writeString(ConfigManager.getProfilePath("Second"), """
                 local ticks = 0
                 lh.on('tick', function() ticks = ticks + 1; lh.capture('second' .. ticks) end)
-                lh.on('reload', function(profiles)
-                    lh.capture('reload:' .. #profiles .. ':' .. (profiles[1] and profiles[1].name or ''))
-                end)
+                lh.on('profile-enable', function(p) lh.capture('enable:' .. p.name .. ':' .. tostring(p.loaded)) end)
+                lh.on('profile-disable', function(p) lh.capture('disable:' .. p.name .. ':' .. tostring(p.loaded)) end)
                 """);
         List<String> calls = new ArrayList<>();
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
         api.event("tick", "");
         api.event("error", ErrorModel.register(api).type(), "");
-        api.event("reload", LuaType.list(ProfileModel.register(api).type()), "");
+        var profile = ProfileModel.register(api).type();
+        api.event("profile-enable", profile, "");
+        api.event("profile-disable", profile, "");
+        api.event("profile-reload", profile, "");
         var capture = api.root().function("capture", LuaType.nil(), "");
         var value = capture.parameter("value", LuaType.string(), "");
         capture.call(args -> { calls.add(args.get(value)); return null; });
@@ -679,22 +681,30 @@ class ConfigManagerTest {
         try {
             engine.checkForUpdates();
             engine.fireEvent("tick");
-            assertEquals(List.of("reload:1:Second", "second1"), calls);
+            assertEquals(List.of("second1"), calls);
             calls.clear();
             ConfigManager.setProfileActive("First", false);
             engine.checkForUpdates();
-            assertEquals(List.of("reload:0:"), calls);
+            assertEquals(List.of("disable:First:false"), calls);
             calls.clear();
-            Files.writeString(ConfigManager.getProfilePath("First"), "lh.on('tick', function() lh.capture('first') end)");
+            Files.writeString(ConfigManager.getProfilePath("First"), """
+                    lh.on('tick', function() lh.capture('first') end)
+                    lh.on('profile-enable', function(p) lh.capture('self-enable:' .. tostring(p.loaded)) end)
+                    lh.on('profile-disable', function() lh.capture('self-disable') end)
+                    """);
             ConfigManager.setProfileActive("First", true);
             engine.checkForUpdates();
             engine.fireEvent("tick");
-            assertEquals(List.of("reload:1:First", "first", "second2"), calls);
+            assertEquals(List.of("self-enable:true", "enable:First:true", "first", "second2"), calls);
             calls.clear();
             ConfigManager.moveProfile("First", 1);
             engine.checkForUpdates();
             engine.fireEvent("tick");
             assertEquals(List.of("second3", "first"), calls);
+            calls.clear();
+            ConfigManager.setProfileActive("First", false);
+            engine.checkForUpdates();
+            assertEquals(List.of("disable:First:false"), calls);
         } finally {
             engine.shutdown();
             ErrorManager.beginProfileReload();

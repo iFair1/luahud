@@ -7,11 +7,7 @@ import dev.ifair.luahud.api.core.DocumentationGenerator;
 import com.google.gson.JsonParser;
 import dev.ifair.luahud.compat.ChatText;
 import dev.ifair.luahud.core.CobaltRuntime;
-import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.TextModel;
-import dev.ifair.luahud.render.pipeline.RenderBuffer;
-import dev.ifair.luahud.render.pipeline.RenderTestAssertions;
-import org.junit.jupiter.api.AfterEach;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.junit.jupiter.api.Test;
@@ -30,8 +26,6 @@ class ChatModuleTest {
         net.minecraft.Bootstrap.initialize();
     }
 
-    @AfterEach void clearRenderBuffer() { RenderBuffer.clear(); RenderModule.resetSection(); }
-
     private final List<Text> messages = new ArrayList<>();
 
     private ApiRegistry registry() {
@@ -48,15 +42,11 @@ class ChatModuleTest {
         return runtime;
     }
 
-    @Test void bundledNotificationsUseNormalEventsAndClickableChat() throws Exception {
+    @Test void bundledErrorNotificationsUseClickableChat() throws Exception {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        var models = CoreModels.register(api);
-        ChatModule.register(api, messages::add, () -> null, models.text().type());
-        RenderModule.register(registry, models);
+        ChatModule.register(api, messages::add, () -> null, TextModel.register(api).type());
         api.event("error", dev.ifair.luahud.api.models.ErrorModel.register(api).type(), "");
-        api.event("reload", dev.ifair.luahud.api.LuaType.list(
-                dev.ifair.luahud.api.models.ProfileModel.register(api).type()), "");
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0);
@@ -65,11 +55,9 @@ class ChatModuleTest {
             assertNotNull(script);
             runtime.execute(script, "notifications.lua");
         }
-        runtime.fireEvent("reload", List.of(new dev.ifair.luahud.profile.Profile("example", true, false, "")));
         runtime.fireEvent("error", new dev.ifair.luahud.error.ErrorEntry(42, "example", false, "tick", "oops", 1, 0, 0));
         runtime.fireEvent("error", new dev.ifair.luahud.error.ErrorEntry(42, "example", false, "tick", "oops", 2, 0, 0));
         assertEquals(1, messages.size());
-        RenderTestAssertions.assertFirstText("example reloaded successfully!");
         Text view = messages.getFirst().getSiblings().get(1);
         assertNotNull(view.getStyle().getClickEvent());
         assertNotNull(view.getStyle().getHoverEvent());

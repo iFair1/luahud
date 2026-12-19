@@ -42,23 +42,23 @@ class EngineTest {
             }
         };
         try {
-            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("reload", "invalid"));
+            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("profile-list-test", "invalid"));
             engine.checkForUpdates();
-            engine.fireEvent("reload", payload);
+            engine.fireEvent("profile-list-test", payload);
             assertEquals(1, reads.get());
-            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("reload", List.of(123)));
+            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("profile-list-test", List.of(123)));
             assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("unknown"));
         } finally {
             engine.shutdown();
         }
     }
 
-    @Test void profilesAndReloadWaitForWorldEntryAndRestartOnReentry() throws Exception {
+    @Test void profilesStartWithoutReloadEventsOnWorldEntryAndReentry() throws Exception {
         Path profile = directory.resolve("Profile.lua");
         Files.writeString(profile, "loads=1; initialized=0; ticks=0; timers=0; "
                 + "lh.on('reload', function() initialized=initialized+1 end); "
-                + "lh.on('tick', function() assert(initialized==1); ticks=ticks+1 end); "
-                + "lh.on(1,'tick',function() assert(initialized==1); timers=timers+1 end)");
+                + "lh.on('tick', function() assert(initialized==0); ticks=ticks+1 end); "
+                + "lh.on(1,'tick',function() assert(initialized==0); timers=timers+1 end)");
         AtomicBoolean inWorld = new AtomicBoolean();
         AtomicBoolean reloadRequested = new AtomicBoolean(true);
         AtomicInteger creations = new AtomicInteger();
@@ -68,7 +68,7 @@ class EngineTest {
         engine.checkForUpdates();
         engine.reloadAll();
         engine.runScript(profile);
-        engine.fireEvent("reload", List.of());
+        engine.fireEvent("reload");
         assertFalse(engine.isReady());
         assertEquals(0, creations.get());
         assertTrue(reloadRequested.get());
@@ -79,7 +79,7 @@ class EngineTest {
         assertTrue(engine.isReady());
         assertEquals(1, creations.get());
         assertEquals(1, first.global("Profile", "loads").checkInteger());
-        assertEquals(1, first.global("Profile", "initialized").checkInteger());
+        assertEquals(0, first.global("Profile", "initialized").checkInteger());
         engine.fireEvent("tick");
         engine.checkForUpdates();
         assertEquals(1, creations.get());
@@ -99,12 +99,12 @@ class EngineTest {
         engine.checkForUpdates();
         assertEquals(2, creations.get());
         assertNotSame(first, current.get());
-        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
+        assertEquals(0, current.get().global("Profile", "initialized").checkInteger());
         assertEquals(0, current.get().global("Profile", "ticks").checkInteger());
         assertEquals(0, current.get().global("Profile", "timers").checkInteger());
     }
 
-    @Test void menuChangesAreLoadedOnEntryAndInWorldReloadRunsReloadOnce() throws Exception {
+    @Test void fileChangesEmitProfileReloadAndMenuChangesLoadSilently() throws Exception {
         Path profile = directory.resolve("Profile.lua");
         Files.writeString(profile, "version=1");
         AtomicBoolean inWorld = new AtomicBoolean(true);
@@ -114,7 +114,8 @@ class EngineTest {
         Engine engine = engine(inWorld, reloadRequested, creations, current, profile);
         engine.checkForUpdates();
 
-        Files.writeString(profile, "version=2; initialized=0; lh.on('reload', function() initialized=initialized+1 end)");
+        Files.writeString(profile, "version=2; initialized=0; lh.on('reload', function() initialized=-10 end); "
+                + "lh.on('profile-reload', function(p) assert(p.name=='Profile' and p.loaded); initialized=initialized+1 end)");
         reloadRequested.set(true);
         engine.checkForUpdates();
         engine.checkForUpdates();
@@ -124,7 +125,8 @@ class EngineTest {
 
         inWorld.set(false);
         engine.checkForUpdates();
-        Files.writeString(profile, "version=3; initialized=0; lh.on('reload', function() initialized=initialized+1 end)");
+        Files.writeString(profile, "version=3; initialized=0; lh.on('reload', function() initialized=initialized+1 end); "
+                + "lh.on('profile-reload', function() initialized=initialized+1 end)");
         reloadRequested.set(true);
         engine.reloadAll();
         engine.checkForUpdates();
@@ -133,7 +135,7 @@ class EngineTest {
         engine.checkForUpdates();
         assertEquals(2, creations.get());
         assertEquals(3, current.get().global("Profile", "version").checkInteger());
-        assertEquals(1, current.get().global("Profile", "initialized").checkInteger());
+        assertEquals(0, current.get().global("Profile", "initialized").checkInteger());
     }
 
     @Test void partialReloadReplacesOnlyEditedProfileAndDisposesDeletedOnes() throws Exception {
@@ -170,9 +172,7 @@ class EngineTest {
     }
 
     @Test void profileSnapshotDistinguishesEnabledFromSuccessfullyLoaded() throws Exception {
-        Path first = Files.writeString(directory.resolve("First.lua"), """
-                lh.on('reload', function(profiles) assert(profiles[1].loaded); reloaded = true end)
-                """);
+        Path first = Files.writeString(directory.resolve("First.lua"), "");
         Path broken = Files.writeString(directory.resolve("Broken.lua"), "error('failed to load')");
         var disabledId = ProfileId.parse("Disabled");
         var disabled = new ProfileSource(disabledId, directory.resolve("Disabled.lua"), null, new JsonObject(),
@@ -194,7 +194,6 @@ class EngineTest {
             assertFalse(profiles.get(1).active());
             assertFalse(profiles.getLast().loaded());
             assertTrue(profiles.getLast().active());
-            assertTrue(runtime.global("First", "reloaded").toBoolean());
 
             var rebound = new ProfileSource(disabledId, disabled.file(), null, new JsonObject(),
                     new Profile(disabledId.name(), false, true, "key.keyboard.j"));
@@ -225,7 +224,7 @@ class EngineTest {
         engine.checkForUpdates();
         CobaltRuntime first = current.get();
 
-        Files.writeString(profile, "version=2; initialized=0; lh.on('reload', function() initialized=initialized+1 end)");
+        Files.writeString(profile, "version=2; initialized=0; lh.on('reload', function(...) assert(select('#', ...)==0); initialized=initialized+1 end)");
         engine.reloadAll();
         engine.checkForUpdates();
 
@@ -266,10 +265,7 @@ class EngineTest {
         Files.writeString(broken, "error('load failed')");
         Files.writeString(observer, """
                 errors = {}
-                reloaded = false
-                lh.on('reload', function() reloaded = true end)
                 lh.on('error', function(err)
-                    assert(reloaded)
                     errors[#errors + 1] = err
                     error('observer failed')
                 end)
@@ -302,7 +298,7 @@ class EngineTest {
                     assert(errors[3].count == 2 and not errors[3].isNew)
                     assert(errors[2].group == 'Observer' and not errors[2].system)
                     assert(errors[2].phase == 'tick')
-                    assert(errors[2].line == 9)
+                    assert(errors[2].line == 6)
                     assert(errors[2].message == 'tick failed')
                     assert(errors[4].phase == 'timer')
                     """);
@@ -355,7 +351,12 @@ class EngineTest {
     private static ApiRegistry registry() {
         ApiRegistry registry = new ApiRegistry(ignored -> {});
         var api = registry.registrar("luahud");
-        api.event("reload", LuaType.list(ProfileModel.register(api).type()), "");
+        var profile = ProfileModel.register(api).type();
+        api.event("profile-list-test", LuaType.list(profile), "");
+        api.event("reload", "");
+        api.event("profile-enable", profile, "");
+        api.event("profile-disable", profile, "");
+        api.event("profile-reload", profile, "");
         registry.registrar("luahud").event("tick", "");
         registry.registrar("luahud").event("render", "");
         api.event("error", ErrorModel.register(api).type(), "");

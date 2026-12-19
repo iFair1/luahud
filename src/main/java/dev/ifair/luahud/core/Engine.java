@@ -84,6 +84,8 @@ public final class Engine {
         reloadPending = true;
         if (!inWorld.getAsBoolean()) return;
         reloadPending = false;
+        worldActive = true;
+        boolean replacingRuntime = runtime != null;
         RenderBuffer.clear();
         if (runtime != null) runtime.stop();
         ErrorManager.beginProfileReload();
@@ -97,7 +99,8 @@ public final class Engine {
             return;
         }
         knownProfiles.clear();
-        loadProfiles(Set.of(), true);
+        loadProfiles(Set.of());
+        if (replacingRuntime) fireEvent("reload");
     }
 
     public void runScript(Path file) {
@@ -105,7 +108,8 @@ public final class Engine {
         ProfileId id = ProfileId.script(file);
         ProfileSource source = knownProfiles.get(id);
         if (source != null && source.file().toAbsolutePath().normalize().equals(file.toAbsolutePath().normalize())) {
-            load(source);
+            boolean reloading = source.metadata() != null && runtime.profileView(source).loaded();
+            if (load(source) && reloading) fireEvent("profile-reload", runtime.profileView(source));
         } else {
             load(new ProfileSource(id, file, null, new JsonObject(), null));
         }
@@ -123,31 +127,37 @@ public final class Engine {
         }
     }
 
-    private void loadProfiles(Set<ProfileId> edited, boolean fullReload) {
+    private void loadProfiles(Set<ProfileId> edited) {
         List<ProfileSource> current = sources.get();
+        Map<ProfileId, ProfileSource> previous = new LinkedHashMap<>(knownProfiles);
         Set<ProfileId> changed = new LinkedHashSet<>(edited);
         for (ProfileSource source : current) {
-            if (source.needsReload(knownProfiles.remove(source.id()))) changed.add(source.id());
+            if (source.needsReload(previous.get(source.id()))) changed.add(source.id());
         }
-        // Only deleted profiles remain in the previous snapshot.
-        changed.addAll(knownProfiles.keySet());
         knownProfiles.clear();
         for (ProfileSource source : current) knownProfiles.put(source.id(), source);
-        if (!fullReload) {
-            for (ProfileId id : changed) {
-                runtime.unloadProfile(id);
-                ErrorManager.beginProfileReload(id.key());
-            }
+        for (ProfileId id : previous.keySet()) {
+            if (!knownProfiles.containsKey(id)) changed.add(id);
+        }
+        for (ProfileId id : changed) {
+            runtime.unloadProfile(id);
+            if (previous.containsKey(id)) ErrorManager.beginProfileReload(id.key());
         }
         runtime.syncProfiles(current);
-        if (!fullReload && changed.isEmpty()) return;
 
-        List<Profile> loaded = new ArrayList<>();
+        Map<ProfileSource, String> events = new LinkedHashMap<>();
         for (ProfileSource source : current) {
-            if (!source.active() || !changed.contains(source.id())) continue;
-            if (load(source) && source.metadata() != null) loaded.add(runtime.profileView(source));
+            if (!changed.contains(source.id())) continue;
+            boolean loaded = source.active() && load(source);
+            ProfileSource before = previous.get(source.id());
+            if (source.metadata() == null || before == null) continue;
+            if (before.active() != source.active()) {
+                events.put(source, source.active() ? "profile-enable" : "profile-disable");
+            } else if (loaded) {
+                events.put(source, "profile-reload");
+            }
         }
-        fireEvent("reload", loaded);
+        events.forEach((source, event) -> fireEvent(event, runtime.profileView(source)));
     }
 
     List<Profile> profileSnapshot() {
@@ -176,7 +186,7 @@ public final class Engine {
         }
         Optional<Set<ProfileId>> edited = changes.apply(fileWatcher);
         if (reloadPending || (edited.isPresent() && !isReady())) reloadAll();
-        else edited.ifPresent(ids -> loadProfiles(ids, false));
+        else edited.ifPresent(this::loadProfiles);
         // Deliver after Lua execution has unwound and every active profile has registered listeners.
         for (ErrorEntry error : ErrorManager.drainEvents()) {
             if (isReady()) runtime.fireEvent("error", error);

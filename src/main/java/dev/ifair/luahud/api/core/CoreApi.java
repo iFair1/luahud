@@ -51,8 +51,13 @@ public final class CoreApi {
         OptionsModule.register(api, client == null ? () -> null : () -> client.options);
         var profile = ProfileModel.register(api);
         registry.addCurrentProfile(profile.type());
-        api.event("reload", LuaType.list(profile.type()),
-                "Runs when a profile or profiles are loaded or reloaded.");
+        api.event("reload", "Runs after the Lua runtime is rebuilt during a world session.");
+        api.event("profile-enable", profile.type(),
+                "Runs after a configured profile is enabled and its load is attempted.");
+        api.event("profile-disable", profile.type(),
+                "Runs after a configured profile is disabled and its callbacks are removed.");
+        api.event("profile-reload", profile.type(),
+                "Runs after an already enabled profile is successfully reloaded on its own.");
         api.event("world-join", "Runs when the client joins a world or server.");
         api.event("world-leave", "Runs when the client disconnects from a world or server.");
         api.event("dimension-change", LuaType.string(), "Runs after a dimension change, with the new namespaced dimension ID.");
