@@ -49,6 +49,12 @@ public final class LuaHUDCommands {
                                                 getLong(context, "entry")))))
                         .then(literal("reload")
                                 .executes(context -> reload(context.getSource(), engine)))
+                        .then(literal("trigger")
+                                .then(argument("payload", greedyString())
+                                        .executes(context -> {
+                                            engine.fireEvent("trigger", getString(context, "payload"));
+                                            return 1;
+                                        })))
                         .then(literal("regenerate")
                                 .then(regenerateTarget("stubs", force -> ConfigInstaller.generateStub(api, force) ? 1 : 0))
                                 .then(regenerateTarget("examples", ConfigInstaller::generateExamples))

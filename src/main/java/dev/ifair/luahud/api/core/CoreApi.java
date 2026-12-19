@@ -58,6 +58,8 @@ public final class CoreApi {
         api.event("dimension-change", LuaType.string(), "Runs after a dimension change, with the new namespaced dimension ID.");
         api.event("respawn", "Runs when the local player respawns after death.");
         api.event("chat-receive", models.text().type(), "Runs for received player and game chat messages, excluding action bar messages.");
+        api.event("trigger", LuaType.string(),
+                "Runs when `/luahud trigger <payload>` is used, with the remaining command text as one string.");
         api.event("tick", "Runs at the end of each client tick.");
         api.event("render", "Runs before each HUD frame is drawn.");
         api.event("key-press", RegistryIds.KEY,

@@ -6,6 +6,9 @@ import org.squiddev.cobalt.compiler.CompileException;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.LongSupplier;
 
 /** Shared fixtures for running scripts with a controlled world and clock. */
@@ -14,6 +17,10 @@ public final class RuntimeTestSupport {
 
     public static Engine inWorldEngine(ApiRegistry registry) {
         return new Engine(registry, () -> true);
+    }
+
+    public static Engine inWorldEngine(ApiRegistry registry, CobaltRuntime runtime, Path scriptsDirectory) {
+        return new Engine(registry, () -> true, () -> runtime, scriptsDirectory, List::of, watcher -> Optional.empty());
     }
 
     public static void unload(CobaltRuntime runtime, String name) {
