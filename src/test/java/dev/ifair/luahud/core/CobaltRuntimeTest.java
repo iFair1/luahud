@@ -570,8 +570,12 @@ class CobaltRuntimeTest {
             assertThrows(LuaError.class, () -> runtime.execute(
                     "lh.on(" + interval + ", 'millisecond', function() end)", "invalid-interval"), interval);
         }
-        assertThrows(LuaError.class,
-                () -> runtime.execute("lh.on('millisecond', function() end)", "invalid-event"));
+        runtime.execute("defaultCalls=0; lh.on('millisecond', function() defaultCalls=defaultCalls+1 end)", "default-timer");
+        runtime.runDueTimers();
+        assertEquals(0, runtime.global("defaultCalls").checkInteger());
+        clock.set(51);
+        runtime.runDueTimers();
+        assertEquals(1, runtime.global("defaultCalls").checkInteger());
     }
 
     @Test void watchdogStopsLoopsAndCannotBeHiddenByPcall() throws Exception {

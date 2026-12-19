@@ -114,7 +114,7 @@ public final class ApiRegistry {
         FunctionNode on = special("on",
                 "Register a callback with `lh.on(event, callback)`. "
                         + "Use `lh.on(number, event, callback)` to run it every N occurrences of the event. "
-                        + "Use `lh.on(milliseconds, \"millisecond\", callback)` for elapsed real time. "
+                        + "Use `lh.on(milliseconds, \"millisecond\", callback)` for elapsed real time, or `lh.on(\"millisecond\", callback)` for every millisecond. "
                         + "Millisecond timers run on the next client tick or HUD frame once due and skip missed runs.",
                 SpecialFunction.EVENT);
         param(on, "event", LuaType.string(), "Registered event name");

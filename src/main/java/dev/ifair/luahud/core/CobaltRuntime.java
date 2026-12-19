@@ -381,7 +381,7 @@ public final class CobaltRuntime {
         boolean repeated = args.first().type() == Constants.TNUMBER;
         int eventIndex = repeated ? 2 : 1;
         String event = args.arg(eventIndex).checkString();
-        boolean usesMilliseconds = repeated && registry.isMillisecondInterval(event);
+        boolean usesMilliseconds = registry.isMillisecondInterval(event);
         if (!usesMilliseconds) {
             try { registry.event(event); }
             catch (IllegalArgumentException error) { throw new LuaError(error.getMessage()); }
@@ -390,7 +390,7 @@ public final class CobaltRuntime {
         orderDirty = true;
         Callback callback = new Callback(currentProfile, args.arg(eventIndex + 1).checkFunction(), null);
         if (usesMilliseconds) {
-            double milliseconds = args.first().checkDouble();
+            double milliseconds = repeated ? args.first().checkDouble() : 1;
             if (!(milliseconds >= 1 && milliseconds <= Integer.MAX_VALUE && milliseconds == Math.floor(milliseconds))) {
                 throw new LuaError("Timer interval must be an integer from 1 to " + Integer.MAX_VALUE + " milliseconds");
             }

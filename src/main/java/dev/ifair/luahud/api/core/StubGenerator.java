@@ -157,9 +157,11 @@ public final class StubGenerator {
                 intervals.add(new Signature(List.of(number, name, callback), List.of("nil"), "number"));
             });
             if (registry.isMillisecondInterval(ApiRegistry.MILLISECOND_INTERVAL)) {
+                ParameterInfo millisecond = parameter(LuaType.literal(ApiRegistry.MILLISECOND_INTERVAL), function.providerId(), context);
+                signatures.add(new Signature(List.of(millisecond, new ParameterInfo("fun()", false)), List.of("nil")));
                 intervals.add(new Signature(List.of(
                         number,
-                        parameter(LuaType.literal(ApiRegistry.MILLISECOND_INTERVAL), function.providerId(), context),
+                        millisecond,
                         new ParameterInfo("fun()", false)), List.of("nil"), "number"));
             }
             if (signatures.isEmpty()) {

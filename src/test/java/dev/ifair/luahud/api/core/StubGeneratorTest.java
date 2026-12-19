@@ -120,7 +120,7 @@ class StubGeneratorTest {
         assertTrue(stub.contains("---@overload fun(number: integer, event: \"damage\", callback: fun(event: example_addon_Damage)): nil"));
         assertTrue(stub.contains("---@overload fun(number: integer, event: \"reload\", callback: fun()): nil"));
         assertTrue(stub.contains("---@overload fun(number: integer, event: \"millisecond\", callback: fun()): nil"));
-        assertFalse(stub.contains("---@overload fun(event: \"millisecond\""));
+        assertTrue(stub.contains("---@overload fun(event: \"millisecond\""));
         assertFalse(stub.contains("lh.setInterval"));
     }
 
