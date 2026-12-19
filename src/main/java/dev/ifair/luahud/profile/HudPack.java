@@ -1,4 +1,4 @@
-package dev.ifair.luahud.core;
+package dev.ifair.luahud.profile;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -108,7 +108,7 @@ public final class HudPack {
         if (Files.isSymbolicLink(path)) throw new IOException("Hudpack cannot be a symbolic link: " + path);
         this.path = path.toRealPath();
         directory = Files.isDirectory(this.path);
-        try (InputStream stream = open(MANIFEST)) {
+        try (InputStream stream = open("", MANIFEST)) {
             if (stream == null) throw new IOException("Hudpack is missing " + MANIFEST);
             JsonElement document = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
             JsonElement format = document.isJsonObject() ? document.getAsJsonObject().get("packFormat") : null;
@@ -276,7 +276,7 @@ public final class HudPack {
         return open("assets", requested);
     }
 
-    InputStream open(String requested) throws IOException {
+    public InputStream openScript(String requested) throws IOException {
         return open("", requested);
     }
 

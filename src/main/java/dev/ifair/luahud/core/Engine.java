@@ -10,8 +10,10 @@ import dev.ifair.luahud.config.FileWatcher;
 import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
-import dev.ifair.luahud.render.pipeline.RenderBuffer;
+import dev.ifair.luahud.profile.Profile;
+import dev.ifair.luahud.profile.ProfileSource;
 import dev.ifair.luahud.render.VanillaHudElement;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import net.minecraft.client.MinecraftClient;
 
 import java.nio.file.Path;

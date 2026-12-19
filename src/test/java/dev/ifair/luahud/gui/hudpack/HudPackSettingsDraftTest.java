@@ -2,8 +2,8 @@ package dev.ifair.luahud.gui.hudpack;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import dev.ifair.luahud.core.HudPack.Setting;
-import dev.ifair.luahud.core.HudPack.SettingType;
+import dev.ifair.luahud.profile.HudPack.Setting;
+import dev.ifair.luahud.profile.HudPack.SettingType;
 import dev.ifair.luahud.gui.hudpack.HudPackSettingsDraft.*;
 import org.junit.jupiter.api.Test;
 

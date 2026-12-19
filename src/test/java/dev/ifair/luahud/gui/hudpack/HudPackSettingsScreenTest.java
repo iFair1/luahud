@@ -1,6 +1,6 @@
 package dev.ifair.luahud.gui.hudpack;
 
-import dev.ifair.luahud.core.HudPack.SettingType;
+import dev.ifair.luahud.profile.HudPack.SettingType;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.text.Text;

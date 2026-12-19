@@ -8,6 +8,8 @@ import dev.ifair.luahud.api.models.ProfileModel;
 import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.profile.Profile;
+import dev.ifair.luahud.profile.ProfileSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

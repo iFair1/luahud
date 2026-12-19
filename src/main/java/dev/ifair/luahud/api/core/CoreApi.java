@@ -104,6 +104,6 @@ public final class CoreApi {
             LuaType<DamageEvent> damage,
             LuaType<DeathEvent> death,
             LuaType<ErrorEntry> error,
-            LuaType<dev.ifair.luahud.core.Profile> profile
+            LuaType<dev.ifair.luahud.profile.Profile> profile
     ) implements BuiltinModels {}
 }

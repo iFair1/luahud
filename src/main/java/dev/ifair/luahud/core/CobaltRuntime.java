@@ -7,8 +7,13 @@ import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.core.ProfileRuntime.Environment;
 import dev.ifair.luahud.error.ErrorManager;
-import dev.ifair.luahud.render.pipeline.RenderBuffer;
+import dev.ifair.luahud.profile.HudPack;
+import dev.ifair.luahud.profile.Profile;
+import dev.ifair.luahud.profile.ProfileAccess;
+import dev.ifair.luahud.profile.ProfileSource;
+import dev.ifair.luahud.profile.ProfileStorage;
 import dev.ifair.luahud.render.VanillaHudElement;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import org.squiddev.cobalt.*;
 import org.squiddev.cobalt.compiler.CompileException;
 import org.squiddev.cobalt.compiler.LoadState;
@@ -138,7 +143,7 @@ public final class CobaltRuntime {
         HudPack pack = id.kind() == ProfileId.Kind.PACK ? new HudPack(source.file()) : null;
         String entry = pack == null ? source.file().getFileName().toString() : HudPack.ENTRYPOINT;
         ProfileRuntime profile;
-        try (InputStream stream = pack == null ? Files.newInputStream(source.file()) : pack.open(entry)) {
+        try (InputStream stream = pack == null ? Files.newInputStream(source.file()) : pack.openScript(entry)) {
             if (stream == null) throw new IOException("Hudpack is missing " + entry);
             profile = new ProfileRuntime(id, createEnvironment(pack), source, profileAccess(source),
                     pack, this::unregister);

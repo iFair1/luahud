@@ -6,7 +6,7 @@ import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.ModelBuilder;
 import dev.ifair.luahud.core.EventDispatcher;
-import dev.ifair.luahud.core.Profile;
+import dev.ifair.luahud.profile.Profile;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.loader.api.FabricLoader;

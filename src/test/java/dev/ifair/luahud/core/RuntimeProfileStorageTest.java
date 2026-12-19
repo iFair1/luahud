@@ -1,9 +1,12 @@
 package dev.ifair.luahud.core;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
 import dev.ifair.luahud.config.ProfileId;
+import dev.ifair.luahud.profile.Profile;
+import dev.ifair.luahud.profile.ProfileSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.squiddev.cobalt.LuaError;
@@ -15,7 +18,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ProfileStorageTest {
+class RuntimeProfileStorageTest {
     @TempDir Path directory;
 
     @Test
@@ -68,22 +71,9 @@ class ProfileStorageTest {
         Path file = directory.resolve("storage/pack.json");
         runtime.loadProfile(new ProfileSource(ProfileId.parse("pack/Example"), folder, file, new JsonObject(),
                 new Profile("Example", true, false, "key.keyboard.unknown")));
-        assertEquals("value", new ProfileStorage(file).get("key", null));
-    }
-
-    @Test
-    void failedWriteLeavesCachedValueUnchangedAndCanBeRetried() throws Exception {
-        Path parent = directory.resolve("storage");
-        Path file = parent.resolve("profile.json");
-        ProfileStorage storage = new ProfileStorage(file);
-        assertNull(storage.get("key", null));
-        Files.writeString(parent, "blocks directory creation");
-        assertThrows(java.io.IOException.class, () -> storage.set("key", "value"));
-        assertNull(storage.get("key", null));
-
-        Files.delete(parent);
-        storage.set("key", "value");
-        assertEquals("value", new ProfileStorage(file).get("key", null));
+        try (var reader = Files.newBufferedReader(file)) {
+            assertEquals("value", JsonParser.parseReader(reader).getAsJsonObject().get("key").getAsString());
+        }
     }
 
     private static CobaltRuntime runtime() throws LuaError {

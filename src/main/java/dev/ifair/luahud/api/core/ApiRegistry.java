@@ -3,7 +3,7 @@ package dev.ifair.luahud.api.core;
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.RegistryIds;
-import dev.ifair.luahud.core.Profile;
+import dev.ifair.luahud.profile.Profile;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.render.VanillaHudElement;
 import net.fabricmc.loader.api.FabricLoader;

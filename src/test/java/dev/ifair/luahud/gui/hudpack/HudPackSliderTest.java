@@ -1,7 +1,7 @@
 package dev.ifair.luahud.gui.hudpack;
 
 import com.google.gson.JsonPrimitive;
-import dev.ifair.luahud.core.HudPack;
+import dev.ifair.luahud.profile.HudPack;
 import net.minecraft.client.gui.widget.SliderWidget;
 import org.junit.jupiter.api.Test;
 

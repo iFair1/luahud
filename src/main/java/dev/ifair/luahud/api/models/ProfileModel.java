@@ -3,7 +3,7 @@ package dev.ifair.luahud.api.models;
 import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.ModelBuilder;
-import dev.ifair.luahud.core.Profile;
+import dev.ifair.luahud.profile.Profile;
 
 public final class ProfileModel {
     private ProfileModel() {}

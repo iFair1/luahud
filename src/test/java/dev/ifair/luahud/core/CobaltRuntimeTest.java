@@ -4,6 +4,7 @@ import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.profile.Profile;
 import org.junit.jupiter.api.Test;
 import org.squiddev.cobalt.LuaError;
 

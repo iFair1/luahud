@@ -8,7 +8,7 @@ import dev.ifair.luahud.config.ConfigInstaller;
 import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.core.Engine;
 import dev.ifair.luahud.core.EventDispatcher;
-import dev.ifair.luahud.core.ProfileKeybindManager;
+import dev.ifair.luahud.profile.ProfileKeybindManager;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.gui.LuaHUDErrorsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;

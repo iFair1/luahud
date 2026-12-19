@@ -1,7 +1,7 @@
 package dev.ifair.luahud.render.resource;
 
 import dev.ifair.luahud.LuaHUD;
-import dev.ifair.luahud.core.HudPack;
+import dev.ifair.luahud.profile.HudPack;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
 

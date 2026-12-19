@@ -1,6 +1,7 @@
 package dev.ifair.luahud.core;
 
 import dev.ifair.luahud.api.EventType;
+import dev.ifair.luahud.profile.Profile;
 import dev.ifair.luahud.render.VanillaHudElement;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;

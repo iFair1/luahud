@@ -1,4 +1,4 @@
-package dev.ifair.luahud.core;
+package dev.ifair.luahud.profile;
 
 import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.config.ConfigManager;
@@ -10,12 +10,12 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /** Resolves settings and storage for the profile used as a Lua method receiver. */
-final class ProfileAccess {
+public final class ProfileAccess {
     private final ProfileSource source;
     private final ProfileStorage storage;
     private final Supplier<HudPack> loadedPack;
 
-    ProfileAccess(ProfileSource source, ProfileStorage storage, Supplier<HudPack> loadedPack) {
+    public ProfileAccess(ProfileSource source, ProfileStorage storage, Supplier<HudPack> loadedPack) {
         this.source = source;
         this.storage = storage;
         this.loadedPack = loadedPack;

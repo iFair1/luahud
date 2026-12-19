@@ -1,4 +1,4 @@
-package dev.ifair.luahud.core;
+package dev.ifair.luahud.profile;
 
 import dev.ifair.luahud.compat.InputKeys;
 import dev.ifair.luahud.config.ConfigManager;

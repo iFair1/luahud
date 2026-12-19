@@ -2,7 +2,7 @@ package dev.ifair.luahud.gui.hudpack;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import dev.ifair.luahud.core.HudPack;
+import dev.ifair.luahud.profile.HudPack;
 
 import java.math.BigDecimal;
 import java.util.HashMap;

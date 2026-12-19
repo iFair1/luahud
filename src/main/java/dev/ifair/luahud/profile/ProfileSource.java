@@ -1,4 +1,4 @@
-package dev.ifair.luahud.core;
+package dev.ifair.luahud.profile;
 
 import com.google.gson.JsonObject;
 import dev.ifair.luahud.config.ConfigData;
@@ -11,12 +11,12 @@ import java.util.List;
 import java.util.Objects;
 
 /** One snapshot of the inputs needed to load a profile and describe it to Lua. */
-record ProfileSource(ProfileId id, Path file, Path storage, JsonObject settings, Profile metadata, boolean configBacked) {
-    ProfileSource(ProfileId id, Path file, Path storage, JsonObject settings, Profile metadata) {
+public record ProfileSource(ProfileId id, Path file, Path storage, JsonObject settings, Profile metadata, boolean configBacked) {
+    public ProfileSource(ProfileId id, Path file, Path storage, JsonObject settings, Profile metadata) {
         this(id, file, storage, settings, metadata, false);
     }
 
-    static List<ProfileSource> configured() {
+    public static List<ProfileSource> configured() {
         List<ProfileSource> sources = new ArrayList<>();
         for (String name : ConfigManager.getSystemScripts()) {
             sources.add(new ProfileSource(ProfileId.parse(name), ConfigManager.getProfilePath(name), null,
@@ -31,16 +31,16 @@ record ProfileSource(ProfileId id, Path file, Path storage, JsonObject settings,
         return sources;
     }
 
-    boolean active() {
+    public boolean active() {
         return metadata == null || metadata.active();
     }
 
-    Profile profileView(boolean loaded, ProfileAccess access) {
+    public Profile profileView(boolean loaded, ProfileAccess access) {
         return new Profile(metadata.name(), metadata.active(), metadata.hidden(), metadata.keybind(), loaded,
                 id.kind() == ProfileId.Kind.PACK, access);
     }
 
-    boolean needsReload(ProfileSource previous) {
+    public boolean needsReload(ProfileSource previous) {
         return previous == null || active() != previous.active() || !settings.equals(previous.settings)
                 || !file.equals(previous.file) || !Objects.equals(storage, previous.storage);
     }

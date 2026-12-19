@@ -1,8 +1,11 @@
 package dev.ifair.luahud.core;
 
 import dev.ifair.luahud.config.ProfileId;
-import dev.ifair.luahud.render.pipeline.RenderBuffer;
+import dev.ifair.luahud.profile.HudPack;
+import dev.ifair.luahud.profile.ProfileAccess;
+import dev.ifair.luahud.profile.ProfileSource;
 import dev.ifair.luahud.render.VanillaHudElement;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import dev.ifair.luahud.render.resource.HudPackTextures;
 import org.squiddev.cobalt.LuaState;
 

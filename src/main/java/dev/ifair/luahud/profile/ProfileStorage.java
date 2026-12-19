@@ -1,4 +1,4 @@
-package dev.ifair.luahud.core;
+package dev.ifair.luahud.profile;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -18,13 +18,13 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Lazily loads a profile's data and commits each changed value before exposing it to Lua. */
-final class ProfileStorage {
+public final class ProfileStorage {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private final Path file;
     private JsonObject values;
 
-    ProfileStorage(Path file) {
+    public ProfileStorage(Path file) {
         this.file = file;
     }
 

@@ -1,5 +1,6 @@
 package dev.ifair.luahud.core;
 
+import dev.ifair.luahud.profile.HudPack;
 import org.squiddev.cobalt.*;
 import org.squiddev.cobalt.compiler.CompileException;
 import org.squiddev.cobalt.compiler.LoadState;
@@ -33,7 +34,7 @@ final class LuaModules {
     }
 
     static void installPack(LuaState state, HudPack pack) throws LuaError {
-        install(state, "/", pack::open);
+        install(state, "/", pack::openScript);
     }
 
     private static void install(LuaState state, String separator, OpenModule modules) throws LuaError {

@@ -65,7 +65,7 @@ class ChatModuleTest {
             assertNotNull(script);
             runtime.execute(script, "notifications.lua");
         }
-        runtime.fireEvent("reload", List.of(new dev.ifair.luahud.core.Profile("example", true, false, "")));
+        runtime.fireEvent("reload", List.of(new dev.ifair.luahud.profile.Profile("example", true, false, "")));
         runtime.fireEvent("error", new dev.ifair.luahud.error.ErrorEntry(42, "example", false, "tick", "oops", 1, 0, 0));
         runtime.fireEvent("error", new dev.ifair.luahud.error.ErrorEntry(42, "example", false, "tick", "oops", 2, 0, 0));
         assertEquals(1, messages.size());

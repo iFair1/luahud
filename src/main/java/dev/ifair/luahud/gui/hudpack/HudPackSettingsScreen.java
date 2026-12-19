@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.compat.GuiCompat;
 import dev.ifair.luahud.config.ConfigManager;
-import dev.ifair.luahud.core.HudPack;
+import dev.ifair.luahud.profile.HudPack;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.gui.GuiTextures;
 import dev.ifair.luahud.gui.LuaHUDScreen;

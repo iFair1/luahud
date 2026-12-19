@@ -1,6 +1,6 @@
 package dev.ifair.luahud.config;
 
-import dev.ifair.luahud.core.HudPack;
+import dev.ifair.luahud.profile.HudPack;
 import dev.ifair.luahud.error.ErrorManager;
 
 import java.io.IOException;
