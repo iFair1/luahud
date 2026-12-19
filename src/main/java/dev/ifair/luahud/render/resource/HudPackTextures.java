@@ -1,4 +1,4 @@
-package dev.ifair.luahud.render;
+package dev.ifair.luahud.render.resource;
 
 import dev.ifair.luahud.LuaHUD;
 import dev.ifair.luahud.core.HudPack;

@@ -3,7 +3,7 @@ package dev.ifair.luahud.api.models;
 import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.ModelBuilder;
-import dev.ifair.luahud.render.TextureImage;
+import dev.ifair.luahud.render.resource.TextureImage;
 
 public final class ImageModel {
     private ImageModel() {}

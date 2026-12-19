@@ -1,11 +1,11 @@
 package dev.ifair.luahud.core;
 
 import com.google.gson.JsonObject;
-import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.LuaType;
+import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.api.models.ErrorModel;
 import dev.ifair.luahud.api.models.ProfileModel;
 import dev.ifair.luahud.config.ProfileId;
-import dev.ifair.luahud.api.models.ErrorModel;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
 import org.junit.jupiter.api.Test;
@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.AbstractList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -25,6 +26,30 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
     @TempDir Path directory;
+
+    @Test void engineValidatesEachPublicationOnceBeforeDispatch() {
+        ApiRegistry registry = registry();
+        Engine engine = new Engine(registry, () -> true, () -> new CobaltRuntime(registry),
+                directory, List::of, watcher -> Optional.empty());
+        AtomicInteger reads = new AtomicInteger();
+        List<Profile> payload = new AbstractList<>() {
+            @Override public int size() { return 1; }
+            @Override public Profile get(int index) {
+                reads.incrementAndGet();
+                return new Profile("test", true, false, "key.keyboard.unknown");
+            }
+        };
+        try {
+            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("reload", "invalid"));
+            engine.checkForUpdates();
+            engine.fireEvent("reload", payload);
+            assertEquals(1, reads.get());
+            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("reload", List.of(123)));
+            assertThrows(IllegalArgumentException.class, () -> engine.fireEvent("unknown"));
+        } finally {
+            engine.shutdown();
+        }
+    }
 
     @Test void profilesAndReloadWaitForWorldEntryAndRestartOnReentry() throws Exception {
         Path profile = directory.resolve("Profile.lua");

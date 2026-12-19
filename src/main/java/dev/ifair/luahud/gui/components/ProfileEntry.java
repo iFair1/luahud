@@ -3,7 +3,6 @@ package dev.ifair.luahud.gui.components;
 import dev.ifair.luahud.config.ConfigData;
 import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.gui.GuiTextures;
-import dev.ifair.luahud.gui.IconButtonWidget;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;

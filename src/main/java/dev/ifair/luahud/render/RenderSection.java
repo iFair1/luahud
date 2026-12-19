@@ -1,5 +1,8 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.render.layout.CanvasTransform;
+import dev.ifair.luahud.render.layout.SectionLayout;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

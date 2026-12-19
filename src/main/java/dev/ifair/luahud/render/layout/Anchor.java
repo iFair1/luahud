@@ -1,4 +1,4 @@
-package dev.ifair.luahud.render;
+package dev.ifair.luahud.render.layout;
 
 public enum Anchor {
     TOP_LEFT(Horizontal.LEFT, Vertical.TOP),
@@ -50,7 +50,7 @@ public enum Anchor {
         return 0;
     }
 
-    int resolveX(int screenWidth, int contentWidth, int offsetX) {
+    public int resolveX(int screenWidth, int contentWidth, int offsetX) {
         return switch (horizontal) {
             case LEFT -> offsetX;
             case CENTER -> (screenWidth - contentWidth) / 2 + offsetX;
@@ -58,7 +58,7 @@ public enum Anchor {
         };
     }
 
-    int resolveY(int screenHeight, int contentHeight, int offsetY) {
+    public int resolveY(int screenHeight, int contentHeight, int offsetY) {
         return switch (vertical) {
             case TOP -> offsetY;
             case CENTER -> (screenHeight - contentHeight) / 2 + offsetY;

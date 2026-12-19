@@ -1,7 +1,7 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.LuaHUD;
-import dev.ifair.luahud.render.TextureImage;
+import dev.ifair.luahud.render.resource.TextureImage;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;

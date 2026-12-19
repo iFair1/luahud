@@ -1,9 +1,10 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.render.resource.TextureImage;
 import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 
 public sealed interface RenderElement permits RenderElement.Text, RenderElement.Stack, RenderElement.Item, RenderElement.Entity, RenderElement.Block, RenderElement.Texture, RenderElement.Canvas {
     default float opacity() { return 1; }

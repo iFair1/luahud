@@ -1,4 +1,4 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.hudpack;
 
 import dev.ifair.luahud.core.HudPack.SettingType;
 import net.minecraft.client.gui.tooltip.Tooltip;

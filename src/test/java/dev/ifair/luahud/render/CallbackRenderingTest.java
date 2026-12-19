@@ -1,11 +1,12 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.core.CobaltRuntime;
 import dev.ifair.luahud.core.RuntimeTestSupport;
-import dev.ifair.luahud.api.LuaType;
+import dev.ifair.luahud.render.layout.SectionState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

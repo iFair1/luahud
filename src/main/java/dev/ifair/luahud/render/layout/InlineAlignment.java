@@ -1,4 +1,4 @@
-package dev.ifair.luahud.render;
+package dev.ifair.luahud.render.layout;
 
 public enum InlineAlignment {
     TOP,

@@ -4,7 +4,6 @@ import dev.ifair.luahud.gui.components.FooterWidget;
 import dev.ifair.luahud.gui.components.HeaderWidget;
 import dev.ifair.luahud.gui.components.ProfileEntry;
 import dev.ifair.luahud.gui.components.ProfileListWidget;
-import dev.ifair.luahud.gui.components.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
@@ -17,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 public class LuaHUDScreen extends Screen {
-    static final int TITLE_Y = 14;
+    public static final int TITLE_Y = 14;
     private final Screen parent;
     private HeaderWidget header;
     private ProfileListWidget profileList;

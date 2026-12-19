@@ -1,5 +1,7 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.render.layout.CanvasTransform;
+
 import java.util.List;
 
 record RenderLayout(List<PositionedElement> elements) {

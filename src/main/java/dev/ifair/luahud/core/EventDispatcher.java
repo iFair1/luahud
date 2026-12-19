@@ -35,27 +35,34 @@ public final class EventDispatcher {
         return target != null && target.isHudElementHidden(element);
     }
 
-    public static void fireEvent(String eventName) { fireEvent(eventName, null); }
-
-    public static void fireEvent(String eventName, Object payload) {
-        Engine target = engine;
-        if (target == null) throw new IllegalStateException("LuaHUD event dispatcher is not initialized");
-        target.validateEvent(eventName, payload);
-        dispatch(() -> target.fireEvent(eventName, payload));
+    public static void fireEvent(String name) {
+        fireEvent(name, null);
     }
 
-    public static void fireEvent(EventType<Void> event) { fireEvent(event, null); }
+    public static void fireEvent(String name, Object payload) {
+        Engine target = requireEngine();
+        dispatch(target, target.validateEvent(name, payload), payload);
+    }
+
+    public static void fireEvent(EventType<Void> event) {
+        fireEvent(event, null);
+    }
 
     public static <T> void fireEvent(EventType<T> event, T payload) {
-        Engine target = engine;
-        if (target == null) throw new IllegalStateException("LuaHUD event dispatcher is not initialized");
-        target.validateEvent(event, payload);
-        dispatch(() -> target.fireEvent(event, payload));
+        Engine target = requireEngine();
+        dispatch(target, target.validateEvent(event, payload), payload);
     }
 
-    private static void dispatch(Runnable publication) {
+    private static Engine requireEngine() {
+        Engine target = engine;
+        if (target == null) throw new IllegalStateException("LuaHUD event dispatcher is not initialized");
+        return target;
+    }
+
+    // Validate on the caller's thread so addons receive argument errors synchronously.
+    private static void dispatch(Engine target, EventType<?> event, Object payload) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.isOnThread()) publication.run();
-        else client.execute(publication);
+        if (client.isOnThread()) target.dispatchValidated(event, payload);
+        else client.execute(() -> target.dispatchValidated(event, payload));
     }
 }

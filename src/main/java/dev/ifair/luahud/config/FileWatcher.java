@@ -23,7 +23,7 @@ public class FileWatcher {
     private volatile boolean running = false;
 
     public void start() {
-        stop(); // stop if already running
+        stop();
 
         try {
             if (Files.notExists(ConfigManager.PROFILES_DIR)) {
@@ -168,7 +168,7 @@ public class FileWatcher {
                 if (!key.reset()) directories.remove(key);
             }
         } catch (ClosedWatchServiceException e) {
-            // Here will trigger when the watcher is closed. No problem, just skip
+            // stop() closes the service to wake the watcher.
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
@@ -188,7 +188,6 @@ public class FileWatcher {
         return id;
     }
 
-    // This should be called by main thread to see if needsReload
     public boolean consumeReloadSignal() {
         return reloadNeeded.compareAndSet(true, false);
     }

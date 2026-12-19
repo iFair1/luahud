@@ -1,9 +1,9 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.components;
 
 import dev.ifair.luahud.compat.GuiCompat;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.util.Identifier;
 
 public class IconButtonWidget extends ButtonWidget {

@@ -5,6 +5,7 @@ import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
+import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.error.ErrorEntry;
 import dev.ifair.luahud.error.ErrorManager;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class HudPackTest {
     @TempDir Path directory;
 
+    private static ProfileSource pack(Path path, String name, JsonObject overrides) {
+        return new ProfileSource(ProfileId.parse(name), path, null, overrides, null);
+    }
+
     @Test void folderAndZipUseIndependentModuleCachesFromMainAndCallbacks() throws Exception {
         Path folder = Files.createDirectory(directory.resolve("Folder"));
         Path zip = directory.resolve("Archive.zip");
@@ -45,15 +50,15 @@ class HudPackTest {
         var calls = new ArrayList<String>();
         CobaltRuntime runtime = runtime(calls);
         runtime.execute("assert(require('widgets') == 'legacy')", "legacy");
-        runtime.executePack(folder, "pack/Folder", new JsonObject());
-        runtime.executePack(zip, "pack/Archive.zip", new JsonObject());
+        runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject()));
+        runtime.loadProfile(pack(zip, "pack/Archive.zip", new JsonObject()));
         runtime.fireEvent("tick");
         assertEquals(List.of("folder", "zip"), calls);
 
         runtime.unloadProfile("pack/Folder");
         Files.writeString(folder.resolve("widgets/health.lua"), "return {owner='reloaded'}");
         Files.writeString(folder.resolve("late.lua"), "return require('widgets.health')");
-        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject()));
         calls.clear();
         runtime.fireEvent("tick");
         assertEquals(List.of("zip", "reloaded"), calls);
@@ -64,14 +69,14 @@ class HudPackTest {
         writeFolder(folder, files("lh.on('tick', function() lh.record('old') end)", "folder"));
         var calls = new ArrayList<String>();
         CobaltRuntime runtime = runtime(calls);
-        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject()));
         Files.writeString(folder.resolve("main.lua"),
                 "lh.on('tick', function() lh.record('broken') end); error('failed')");
-        assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
+        assertThrows(LuaError.class, () -> runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject())));
         runtime.fireEvent("tick");
         assertTrue(calls.isEmpty());
         Files.writeString(folder.resolve("main.lua"), "lh.on('tick', function() lh.record('new') end)");
-        runtime.executePack(folder, "pack/Folder", new JsonObject());
+        runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject()));
         runtime.fireEvent("tick");
         assertEquals(List.of("new"), calls);
     }
@@ -161,8 +166,8 @@ class HudPackTest {
         zipOverrides.addProperty("alignment", "removed option");
         zipOverrides.addProperty("opacity", 0.9);
         zipOverrides.addProperty("accent", "FF0000");
-        runtime.executePack(folder, "pack/Folder", folderOverrides);
-        runtime.executePack(zip, "pack/Archive.zip", zipOverrides);
+        runtime.loadProfile(pack(folder, "pack/Folder", folderOverrides));
+        runtime.loadProfile(pack(zip, "pack/Archive.zip", zipOverrides));
         runtime.execute("assert(lh.settings.get('title') == nil)", "legacy");
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get()", "missing key"));
         assertThrows(LuaError.class, () -> runtime.execute("lh.settings.get({})", "invalid key"));
@@ -360,10 +365,10 @@ class HudPackTest {
         CobaltRuntime runtime = runtime(new ArrayList<>());
         ErrorManager.beginProfileReload();
         try {
-            LuaError load = assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Example", new JsonObject()));
+            LuaError load = assertThrows(LuaError.class, () -> runtime.loadProfile(pack(folder, "pack/Example", new JsonObject())));
             ErrorManager.reportProfile("pack/Example", "load", load);
             ErrorManager.reportProfile("Example", "load", "Example.lua:1: broken main");
-            runtime.executePack(zip, "pack/Example.zip", new JsonObject());
+            runtime.loadProfile(pack(zip, "pack/Example.zip", new JsonObject()));
             runtime.fireEvent("tick");
 
             List<ErrorEntry> errors = ErrorManager.snapshot().stream().filter(error -> !error.system()).toList();
@@ -376,7 +381,7 @@ class HudPackTest {
 
             writeFolder(folder, Map.of("main.lua", "require('utils')", "utils.lua", "\nreturn {"));
             LuaError compile = assertThrows(LuaError.class,
-                    () -> runtime.executePack(folder, "pack/Example", new JsonObject()));
+                    () -> runtime.loadProfile(pack(folder, "pack/Example", new JsonObject())));
             ErrorManager.reportProfile("pack/Example", "load", compile);
             ErrorEntry module = ErrorManager.snapshot().stream().filter(error -> error.group().equals("pack/Example"))
                     .findFirst().orElseThrow();
@@ -417,11 +422,11 @@ class HudPackTest {
         CobaltRuntime runtime = runtime(new ArrayList<>());
         for (String json : new String[]{"{}", "{\"packFormat\":2}", "{\"packFormat\":\"1\"}", "{\"packFormat\":1.9}"}) {
             Files.writeString(manifest, json);
-            IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
+            IOException error = assertThrows(IOException.class, () -> runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject())));
             assertTrue(error.getMessage().contains("packFormat"));
         }
         Files.writeString(manifest, "{\"packFormat\":1}");
-        IOException error = assertThrows(IOException.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
+        IOException error = assertThrows(IOException.class, () -> runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject())));
         assertTrue(error.getMessage().contains("main.lua"));
     }
 
@@ -435,7 +440,7 @@ class HudPackTest {
                 """));
         var calls = new ArrayList<String>();
         CobaltRuntime runtime = runtime(calls);
-        assertThrows(LuaError.class, () -> runtime.executePack(folder, "pack/Folder", new JsonObject()));
+        assertThrows(LuaError.class, () -> runtime.loadProfile(pack(folder, "pack/Folder", new JsonObject())));
         runtime.fireEvent("tick");
         assertTrue(calls.isEmpty());
     }

@@ -4,7 +4,6 @@ import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.gui.GuiTextures;
 import dev.ifair.luahud.gui.GuiUtils;
-import dev.ifair.luahud.gui.IconButtonWidget;
 import dev.ifair.luahud.gui.LuaHUDScreen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;

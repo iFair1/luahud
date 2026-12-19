@@ -1,4 +1,4 @@
-package dev.ifair.luahud.render;
+package dev.ifair.luahud.render.resource;
 
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.resource.ResourceFactory;

@@ -2,6 +2,8 @@ package dev.ifair.luahud.render;
 
 import dev.ifair.luahud.compat.CanvasCompat;
 import dev.ifair.luahud.compat.GuiCompat;
+import dev.ifair.luahud.render.layout.CanvasTransform;
+import dev.ifair.luahud.render.layout.RenderDimensions;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 

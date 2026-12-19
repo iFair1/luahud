@@ -1,4 +1,4 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.hudpack;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;

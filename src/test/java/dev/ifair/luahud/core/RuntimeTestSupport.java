@@ -8,7 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.function.LongSupplier;
 
-/** Allows tests in other packages to use the runtime's controlled-clock constructor. */
+/** Shared fixtures for running scripts with a controlled world and clock. */
 public final class RuntimeTestSupport {
     private RuntimeTestSupport() {}
 
@@ -25,6 +25,6 @@ public final class RuntimeTestSupport {
     }
 
     static void executeProfile(CobaltRuntime runtime, String profile, String source) throws LuaError, CompileException {
-        runtime.execute(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)), "@" + profile + ".lua", profile);
+        runtime.execute(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)), "@" + profile + ".lua", profile, null);
     }
 }

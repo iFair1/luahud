@@ -1,5 +1,6 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.render.layout.RenderDimensions;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.item.ItemStack;
 

@@ -614,12 +614,11 @@ class CobaltRuntimeTest {
                 () -> clock.get() * 1_000_000L);
         runtime.start();
 
-        assertThrows(LuaError.class, () -> runtime.execute(new java.io.ByteArrayInputStream((
+        assertThrows(LuaError.class, () -> executeProfile(runtime, "Broken",
                         "events=0; timers=0; "
                                 + "lh.on('tick', function() events=events+1 end); "
                                 + "lh.on(1,'tick',function() timers=timers+1 end); "
-                                + "lh.expire(); while true do end")
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)), "@Broken.lua", "Broken"));
+                                + "lh.expire(); while true do end"));
 
         clock.set(0);
         runtime.fireEvent("tick");
@@ -683,9 +682,7 @@ class CobaltRuntimeTest {
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
-        runtime.execute(new java.io.ByteArrayInputStream(
-                        "lh.on('tick', function() error('target is nil') end)".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                "@Example.lua", "Example");
+        executeProfile(runtime, "Example", "lh.on('tick', function() error('target is nil') end)");
 
         runtime.fireEvent("tick");
         runtime.fireEvent("tick");
@@ -709,10 +706,7 @@ class CobaltRuntimeTest {
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
-        runtime.execute(new java.io.ByteArrayInputStream(
-                        "lh.on('tick', function() lh.on('render', function() error('nested') end) end)"
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                "@Nested.lua", "Nested");
+        executeProfile(runtime, "Nested", "lh.on('tick', function() lh.on('render', function() error('nested') end) end)");
 
         runtime.fireEvent("tick");
         runtime.fireEvent("render");
@@ -730,14 +724,8 @@ class CobaltRuntimeTest {
         registry.addEventFunctions();
         registry.freeze();
         CobaltRuntime runtime = new CobaltRuntime(registry, () -> {}, 0); runtime.start();
-        runtime.execute(new java.io.ByteArrayInputStream(
-                        "lh.on('tick', function() error('target is nil') end)"
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                "@Broken.lua", "Broken");
-        runtime.execute(new java.io.ByteArrayInputStream(
-                        "healthy=0; lh.on('tick', function() healthy=healthy+1 end)"
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                "@Healthy.lua", "Healthy");
+        executeProfile(runtime, "Broken", "lh.on('tick', function() error('target is nil') end)");
+        executeProfile(runtime, "Healthy", "healthy=0; lh.on('tick', function() healthy=healthy+1 end)");
 
         for (int i = 0; i < 1000; i++) runtime.fireEvent("tick");
 

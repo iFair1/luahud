@@ -8,6 +8,8 @@ import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.core.CobaltRuntime;
 import dev.ifair.luahud.core.Engine;
 import dev.ifair.luahud.core.RuntimeTestSupport;
+import dev.ifair.luahud.render.layout.CanvasTransform;
+import dev.ifair.luahud.render.resource.EntityResolver;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.Blocks;

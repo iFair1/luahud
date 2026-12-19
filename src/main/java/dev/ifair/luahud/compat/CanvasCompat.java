@@ -1,9 +1,10 @@
 package dev.ifair.luahud.compat;
 
 import dev.ifair.luahud.render.CanvasGeometry;
-import dev.ifair.luahud.render.CanvasTransform;
+import dev.ifair.luahud.render.layout.CanvasTransform;
 import net.minecraft.client.gui.DrawContext;
 import org.joml.Vector2f;
+
 import java.util.List;
 
 /** Version-specific matrix and geometry operations for locally positioned HUD drawings. */

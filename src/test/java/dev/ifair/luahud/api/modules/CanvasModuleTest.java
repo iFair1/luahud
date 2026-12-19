@@ -2,10 +2,13 @@ package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.LuaTableValue;
 import dev.ifair.luahud.render.*;
+import dev.ifair.luahud.render.layout.CanvasTransform;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class CanvasModuleTest {

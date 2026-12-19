@@ -1,5 +1,6 @@
 package dev.ifair.luahud.core;
 
+import dev.ifair.luahud.compat.InputKeys;
 import dev.ifair.luahud.config.ConfigManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
@@ -46,7 +47,7 @@ public final class ProfileKeybindManager {
 
         Map<InputUtil.Key, List<String>> refreshed = new HashMap<>();
         ConfigManager.getProfiles().forEach(profile -> {
-            InputUtil.Key key = parseKey(profile.getKeybind());
+            InputUtil.Key key = InputKeys.parse(profile.getKeybind());
             if (key != null && !key.equals(InputUtil.UNKNOWN_KEY)) {
                 refreshed.computeIfAbsent(key, ignored -> new ArrayList<>()).add(profile.getName());
             }
@@ -54,14 +55,6 @@ public final class ProfileKeybindManager {
         profilesByKey = refreshed;
         pressedKeys.keySet().retainAll(refreshed.keySet());
         loadedRevision = revision;
-    }
-
-    private static InputUtil.Key parseKey(String translationKey) {
-        try {
-            return InputUtil.fromTranslationKey(translationKey);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
     }
 
     private static boolean isPressed(long window, InputUtil.Key key) {

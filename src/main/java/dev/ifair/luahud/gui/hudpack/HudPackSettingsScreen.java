@@ -1,4 +1,4 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.hudpack;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -6,7 +6,10 @@ import dev.ifair.luahud.compat.GuiCompat;
 import dev.ifair.luahud.config.ConfigManager;
 import dev.ifair.luahud.core.HudPack;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.gui.GuiTextures;
+import dev.ifair.luahud.gui.LuaHUDScreen;
 import dev.ifair.luahud.gui.components.FooterWidget;
+import dev.ifair.luahud.gui.components.IconButtonWidget;
 import dev.ifair.luahud.gui.components.ProfileEntry;
 import dev.ifair.luahud.gui.components.ProfileListWidget;
 import net.minecraft.client.MinecraftClient;

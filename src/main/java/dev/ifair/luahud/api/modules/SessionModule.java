@@ -4,7 +4,7 @@ import dev.ifair.luahud.api.LuaApiRegistrar;
 import dev.ifair.luahud.api.LuaDoc;
 import dev.ifair.luahud.api.LuaType;
 import dev.ifair.luahud.api.models.CoreModels;
-import dev.ifair.luahud.render.TextureImage;
+import dev.ifair.luahud.render.resource.TextureImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;

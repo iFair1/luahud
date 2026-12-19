@@ -1,17 +1,16 @@
 package dev.ifair.luahud.core;
 
-import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.core.ProfileRuntime.Environment;
+import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.render.RenderBuffer;
 import dev.ifair.luahud.render.VanillaHudElement;
-import dev.ifair.luahud.error.ErrorManager;
 import org.squiddev.cobalt.*;
-import org.squiddev.cobalt.compiler.LoadState;
 import org.squiddev.cobalt.compiler.CompileException;
+import org.squiddev.cobalt.compiler.LoadState;
 import org.squiddev.cobalt.debug.DebugState;
 import org.squiddev.cobalt.function.Dispatch;
 import org.squiddev.cobalt.function.LibFunction;
@@ -117,10 +116,6 @@ public final class CobaltRuntime {
         return executeInEnvironment(source, name, profile);
     }
 
-    Varargs execute(InputStream source, String name, String profile) throws LuaError, CompileException {
-        return execute(source, name, profile, null);
-    }
-
     Varargs execute(InputStream source, String name, String profile, Path storageFile) throws LuaError, CompileException {
         ready();
         ProfileId id = ProfileId.parse(profile);
@@ -130,15 +125,6 @@ public final class CobaltRuntime {
             profiles.put(id, owner);
         }
         return executeInEnvironment(source, name, owner);
-    }
-
-    void executePack(Path file, String profile, JsonObject overrides) throws IOException, LuaError, CompileException {
-        executePack(file, profile, overrides, null);
-    }
-
-    void executePack(Path file, String profile, JsonObject overrides, Path storageFile)
-            throws IOException, LuaError, CompileException {
-        loadProfile(new ProfileSource(ProfileId.parse(profile), file, storageFile, overrides, null));
     }
 
     void loadProfile(ProfileSource source) throws IOException, LuaError, CompileException {
@@ -223,6 +209,10 @@ public final class CobaltRuntime {
 
     private void dispatchEvent(EventType<?> event, Object payload) {
         registry.validateEvent(event, payload);
+        dispatchValidated(event, payload);
+    }
+
+    void dispatchValidated(EventType<?> event, Object payload) {
         if (event.name().equals("error") && event.providerId().equals("luahud")) {
             ErrorManager.withoutEvents(() -> dispatchCallbacks(event, payload));
         } else {

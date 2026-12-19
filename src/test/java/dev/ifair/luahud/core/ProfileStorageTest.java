@@ -3,6 +3,7 @@ package dev.ifair.luahud.core;
 import com.google.gson.JsonObject;
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
+import dev.ifair.luahud.config.ProfileId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.squiddev.cobalt.LuaError;
@@ -65,7 +66,7 @@ class ProfileStorageTest {
         Files.writeString(folder.resolve("helper.lua"), "lh.storage.set('key', 'value')");
         CobaltRuntime runtime = runtime();
         Path file = directory.resolve("storage/pack.json");
-        runtime.executePack(folder, "pack/Example", new JsonObject(), file);
+        runtime.loadProfile(new ProfileSource(ProfileId.parse("pack/Example"), folder, file, new JsonObject(), null));
         assertEquals("value", new ProfileStorage(file).get("key", null));
     }
 

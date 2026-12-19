@@ -1,4 +1,4 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.hudpack;
 
 import dev.ifair.luahud.core.HudPack;
 import net.minecraft.client.gui.widget.ButtonWidget;

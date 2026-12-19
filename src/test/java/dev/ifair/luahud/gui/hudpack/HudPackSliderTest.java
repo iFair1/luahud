@@ -1,4 +1,4 @@
-package dev.ifair.luahud.gui;
+package dev.ifair.luahud.gui.hudpack;
 
 import com.google.gson.JsonPrimitive;
 import dev.ifair.luahud.core.HudPack;

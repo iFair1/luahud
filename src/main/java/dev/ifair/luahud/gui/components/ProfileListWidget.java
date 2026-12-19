@@ -1,8 +1,8 @@
 package dev.ifair.luahud.gui.components;
 
 import dev.ifair.luahud.config.ConfigManager;
-import dev.ifair.luahud.gui.HudPackSettingsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;
+import dev.ifair.luahud.gui.hudpack.HudPackSettingsScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.ElementListWidget;
 

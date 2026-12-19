@@ -1,8 +1,10 @@
 package dev.ifair.luahud.render;
 
+import dev.ifair.luahud.render.layout.CanvasTransform;
+import net.minecraft.util.Identifier;
+
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.Identifier;
 
 /** A bounded, locally positioned display list. Published only after recording completes. */
 public final class CanvasDrawing {

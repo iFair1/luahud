@@ -1,4 +1,4 @@
-package dev.ifair.luahud.render;
+package dev.ifair.luahud.render.layout;
 
 /** Translation, uniform scale and clockwise rotation around a local pivot. */
 public record CanvasTransform(float x, float y, float scale, float rotation, float originX, float originY) {
@@ -10,7 +10,7 @@ public record CanvasTransform(float x, float y, float scale, float rotation, flo
         if (scale <= 0) throw new IllegalArgumentException("Scale must be greater than zero");
     }
 
-    CanvasTransform rotationAt(int x, int y, float scale) {
+    public CanvasTransform rotationAt(int x, int y, float scale) {
         if (rotation == 0) return IDENTITY;
         return new CanvasTransform(0, 0, 1, rotation, x + originX * scale, y + originY * scale);
     }

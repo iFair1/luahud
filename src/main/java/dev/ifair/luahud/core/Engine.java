@@ -90,12 +90,6 @@ public final class Engine {
         loadProfiles(Set.of(), true);
     }
 
-    public void runProfile(String name) {
-        ProfileId id = ProfileId.parse(name);
-        load(new ProfileSource(id, ConfigManager.getProfilePath(name), ConfigManager.getProfileStoragePath(name),
-                ConfigManager.getHudPackSettings(name), null));
-    }
-
     public void runScript(Path file) {
         if (!isReady()) return;
         ProfileId id = ProfileId.script(file);
@@ -176,22 +170,35 @@ public final class Engine {
         return isReady() && runtime.isHudElementHidden(element);
     }
 
-    public void fireEvent(String event) { fireEvent(event, null); }
-    public void fireEvent(String event, Object payload) {
-        registry.validateEvent(registry.event(event), payload);
-        if (isReady()) runtime.fireEvent(event, payload);
+    public void fireEvent(String name) {
+        fireEvent(name, null);
     }
-    public void fireEvent(EventType<Void> event) { fireEvent(event, null); }
+
+    public void fireEvent(String name, Object payload) {
+        dispatchValidated(validateEvent(name, payload), payload);
+    }
+
+    public void fireEvent(EventType<Void> event) {
+        fireEvent(event, null);
+    }
+
     public <T> void fireEvent(EventType<T> event, T payload) {
+        dispatchValidated(validateEvent(event, payload), payload);
+    }
+
+    EventType<?> validateEvent(String name, Object payload) {
+        return validateEvent(registry.event(name), payload);
+    }
+
+    EventType<?> validateEvent(EventType<?> event, Object payload) {
         registry.validateEvent(event, payload);
-        if (isReady()) runtime.fireEvent(event, payload);
+        return event;
     }
-    public void validateEvent(String event, Object payload) {
-        registry.validateEvent(registry.event(event), payload);
+
+    void dispatchValidated(EventType<?> event, Object payload) {
+        if (isReady()) runtime.dispatchValidated(event, payload);
     }
-    public void validateEvent(EventType<?> event, Object payload) {
-        registry.validateEvent(event, payload);
-    }
+
     public void shutdown() {
         fileWatcher.stop();
         keyInputEvents.clear();

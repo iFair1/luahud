@@ -7,14 +7,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import dev.ifair.luahud.error.ErrorManager;
+import dev.ifair.luahud.io.AtomicFileWriter;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.io.*;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,7 +35,8 @@ public class ConfigManager {
     static final Path API_DIR = MOD_CONFIG_DIR.resolve("api");
     static final Path JSON_CONFIG = CONFIG_DIR.resolve("luahud.json");
 
-    private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private static final Pattern PROFILE_SUFFIX = Pattern.compile("^(.*)\\((\\d+)\\)$");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final AtomicBoolean profileReloadNeeded = new AtomicBoolean(false);
     private static ConfigData config = new ConfigData();
     private static long profileRevision;
@@ -54,7 +57,7 @@ public class ConfigManager {
 
         try (BufferedReader reader = Files.newBufferedReader(JSON_CONFIG)) {
             JsonElement document = JsonParser.parseReader(reader);
-            ConfigData loaded = gson.fromJson(document, ConfigData.class);
+            ConfigData loaded = GSON.fromJson(document, ConfigData.class);
             config = (loaded != null) ? loaded : new ConfigData();
             if (config.profiles == null) config.profiles = new ConfigData().profiles;
             boolean removedProfiles = config.profiles.removeIf(profile -> profile == null
@@ -92,30 +95,13 @@ public class ConfigManager {
     }
 
     private static boolean persist(ConfigData candidate) {
-        Path temporaryFile = null;
         try {
-            temporaryFile = Files.createTempFile(CONFIG_DIR, "luahud-", ".json.tmp");
-            try (BufferedWriter writer = Files.newBufferedWriter(temporaryFile)) {
-                gson.toJson(candidate, writer);
-            }
-            try {
-                Files.move(temporaryFile, JSON_CONFIG,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temporaryFile, JSON_CONFIG, StandardCopyOption.REPLACE_EXISTING);
-            }
+            AtomicFileWriter.write(JSON_CONFIG, GSON.toJson(candidate).getBytes(StandardCharsets.UTF_8),
+                    AtomicFileWriter.Atomicity.PREFERRED);
             return true;
-        } catch (IOException e) {
-            ErrorManager.reportSystem("config write", e);
+        } catch (IOException error) {
+            ErrorManager.reportSystem("config write", error);
             return false;
-        } finally {
-            if (temporaryFile != null) {
-                try {
-                    Files.deleteIfExists(temporaryFile);
-                } catch (IOException e) {
-                    ErrorManager.reportSystem("config temporary file cleanup", e);
-                }
-            }
         }
     }
 
@@ -227,8 +213,7 @@ public class ConfigManager {
     }
 
     private static String incrementSuffix(String name) {
-        Pattern pattern = Pattern.compile("^(.*)\\((\\d+)\\)$");
-        Matcher matcher = pattern.matcher(name);
+        Matcher matcher = PROFILE_SUFFIX.matcher(name);
 
         if (matcher.matches()) {
             String prefix = matcher.group(1);
@@ -307,48 +292,41 @@ public class ConfigManager {
         return commit(candidate, Change.RELOAD);
     }
 
-    public static synchronized void setProfileActive(String name, boolean active) {
-        ConfigData.ProfileData profile = findProfile(name);
-        if (profile == null || profile.isActive() == active) return;
-
+    private static void updateProfile(String name, Predicate<ConfigData.ProfileData> needsChange,
+                                      Consumer<ConfigData.ProfileData> update, Change... changes) {
         int index = indexOfProfile(name);
-        updateConfig(candidate -> candidate.profiles.get(index).setActive(active),
+        if (index < 0 || !needsChange.test(config.profiles.get(index))) return;
+        updateConfig(candidate -> update.accept(candidate.profiles.get(index)), changes);
+    }
+
+    public static synchronized void setProfileActive(String name, boolean active) {
+        updateProfile(name, profile -> profile.isActive() != active, profile -> profile.setActive(active),
                 Change.RELOAD, Change.PROFILES);
     }
 
     public static synchronized void toggleProfileActive(String name) {
-        ConfigData.ProfileData profile = findProfile(name);
-        if (profile == null) return;
-        setProfileActive(name, !profile.isActive());
+        updateProfile(name, profile -> true, profile -> profile.setActive(!profile.isActive()),
+                Change.RELOAD, Change.PROFILES);
     }
 
     public static synchronized void setProfileHidden(String name, boolean hidden) {
-        ConfigData.ProfileData profile = findProfile(name);
-        if (profile == null || profile.isHidden() == hidden) return;
-
-        int index = indexOfProfile(name);
-        updateConfig(candidate -> candidate.profiles.get(index).setHidden(hidden), Change.PROFILES);
+        updateProfile(name, profile -> profile.isHidden() != hidden, profile -> profile.setHidden(hidden), Change.PROFILES);
     }
 
     public static synchronized void setProfileKeybind(String name, String keybind) {
         String normalized = ConfigData.ProfileData.normalizeKeybind(keybind);
-        ConfigData.ProfileData profile = findProfile(name);
-        if (profile == null) return;
-        if (profile.getKeybind().equals(normalized)) return;
-
-        int index = indexOfProfile(name);
-        updateConfig(candidate -> candidate.profiles.get(index).setKeybind(normalized),
+        updateProfile(name, profile -> !profile.getKeybind().equals(normalized), profile -> profile.setKeybind(normalized),
                 Change.PROFILES, Change.KEYBINDS);
     }
 
     public static synchronized void renameProfile(String oldName, String newName) {
         if (!validateProfileName(newName)) return;
-        if (findProfile(oldName) == null) return;
+        int index = indexOfProfile(oldName);
+        if (index < 0) return;
         Path oldFile = getProfilePath(oldName);
-        boolean pack = isHudPack(oldName);
-        boolean zip = pack && ProfileFiles.isArchive(oldFile);
-        if (zip && newName.endsWith(".zip")) newName = newName.substring(0, newName.length() - 4);
         ProfileId.Kind kind = ProfileId.parse(oldName).kind();
+        boolean zip = kind == ProfileId.Kind.PACK && ProfileFiles.isArchive(oldFile);
+        if (zip && newName.endsWith(".zip")) newName = newName.substring(0, newName.length() - 4);
         String extension = zip ? ".zip" : "";
         String newId = new ProfileId(kind, newName + extension).key();
         if (oldName.equals(newId)) return;
@@ -360,7 +338,7 @@ public class ConfigManager {
         Path newFile = getProfilePath(newId);
 
         ConfigData candidate = copyConfig();
-        candidate.profiles.get(indexOfProfile(oldName)).setName(newId);
+        candidate.profiles.get(index).setName(newId);
 
         ProfileFiles.rename(oldFile, newFile, () -> commitProfiles(candidate));
     }

@@ -7,12 +7,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import dev.ifair.luahud.io.AtomicFileWriter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Objects;
 
@@ -84,20 +85,8 @@ final class ProfileStorage {
     }
 
     private void write(JsonObject updated) throws IOException {
-        Path directory = file.getParent();
-        Files.createDirectories(directory);
-        Path temporary = Files.createTempFile(directory, "storage-", ".tmp");
-        try {
-            Files.writeString(temporary, GSON.toJson(updated));
-            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException | RuntimeException error) {
-            try {
-                Files.deleteIfExists(temporary);
-            } catch (IOException cleanup) {
-                error.addSuppressed(cleanup);
-            }
-            throw error;
-        }
+        AtomicFileWriter.write(file, GSON.toJson(updated).getBytes(StandardCharsets.UTF_8),
+                AtomicFileWriter.Atomicity.REQUIRED);
         values = updated;
     }
 }
