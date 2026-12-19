@@ -127,6 +127,67 @@ class ConfigManagerTest {
     }
 
     @Test
+    void explicitExampleGenerationRestoresFilesWithoutResettingProfileSettings() throws Exception {
+        ConfigManager.setGenerateExampleProfiles(false);
+        Path welcome = ConfigManager.getProfilePath("Welcome Profile");
+        Path fun = ConfigManager.getProfilePath("fun");
+
+        assertEquals(2, ConfigInstaller.generateExamples(false));
+        String bundledWelcome = Files.readString(welcome);
+        ConfigManager.setProfileActive("Welcome Profile", false);
+        ConfigManager.setProfileHidden("Welcome Profile", true);
+        ConfigManager.setProfileKeybind("Welcome Profile", "key.keyboard.k");
+        String configuredProfiles = Files.readString(ConfigManager.JSON_CONFIG);
+
+        Files.writeString(welcome, "custom welcome");
+        Files.delete(fun);
+        assertEquals(1, ConfigInstaller.generateExamples(false));
+        assertEquals("custom welcome", Files.readString(welcome));
+        assertTrue(Files.isRegularFile(fun));
+
+        assertEquals(2, ConfigInstaller.generateExamples(true));
+        assertEquals(bundledWelcome, Files.readString(welcome));
+        assertEquals(configuredProfiles, Files.readString(ConfigManager.JSON_CONFIG));
+        assertFalse(ConfigManager.isGenerateExampleProfilesEnabled());
+    }
+
+    @Test
+    void explicitGenerationHonorsForceForStubSystemAndEditorFiles() throws Exception {
+        ApiRegistry registry = new ApiRegistry(ignored -> {});
+        registry.freeze();
+        Path stub = ConfigManager.getApiDir().resolve("lh.lua");
+        Path system = ConfigManager.getProfilePath("system/notifications");
+        Path luarc = ConfigManager.getModConfigDir().resolve(".luarc.json");
+
+        assertTrue(ConfigInstaller.generateStub(registry, false));
+        assertTrue(ConfigInstaller.generateSystem(false));
+        assertTrue(ConfigInstaller.generateLuarc(false));
+        List<Path> targets = List.of(stub, system, luarc);
+        var originals = new ArrayList<String>();
+        for (Path target : targets) {
+            originals.add(Files.readString(target));
+            Files.writeString(target, "custom content");
+        }
+
+        assertFalse(ConfigInstaller.generateStub(registry, false));
+        assertFalse(ConfigInstaller.generateSystem(false));
+        assertFalse(ConfigInstaller.generateLuarc(false));
+        for (Path target : targets) assertEquals("custom content", Files.readString(target));
+
+        assertTrue(ConfigInstaller.generateStub(registry, true));
+        assertTrue(ConfigInstaller.generateSystem(true));
+        assertTrue(ConfigInstaller.generateLuarc(true));
+        for (int index = 0; index < targets.size(); index++) {
+            assertEquals(originals.get(index), Files.readString(targets.get(index)));
+        }
+
+        Files.writeString(stub, "outdated stub");
+        ConfigInstaller.updateStub(registry);
+        assertEquals(originals.getFirst(), Files.readString(stub));
+        assertEquals(originalJson, Files.readString(ConfigManager.JSON_CONFIG));
+    }
+
+    @Test
     void watcherOnlyDiscoversProfilesInsideProfilesDirectory() throws Exception {
         Files.writeString(ConfigManager.MOD_CONFIG_DIR.resolve("Root.lua"), "root script");
         Files.createDirectories(ConfigManager.getApiDir());

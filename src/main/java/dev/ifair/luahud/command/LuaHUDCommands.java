@@ -1,6 +1,9 @@
 package dev.ifair.luahud.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.ifair.luahud.api.core.ApiRegistry;
+import dev.ifair.luahud.config.ConfigInstaller;
 import dev.ifair.luahud.core.Engine;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.gui.GuiUtils;
@@ -11,7 +14,12 @@ import dev.ifair.luahud.render.RenderBuffer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.text.Text;
 
+import java.io.IOException;
+
+import static com.mojang.brigadier.arguments.BoolArgumentType.bool;
+import static com.mojang.brigadier.arguments.BoolArgumentType.getBool;
 import static com.mojang.brigadier.arguments.LongArgumentType.getLong;
 import static com.mojang.brigadier.arguments.LongArgumentType.longArg;
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
@@ -24,11 +32,11 @@ public final class LuaHUDCommands {
     private LuaHUDCommands() {
     }
 
-    public static void register(Engine engine) {
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> register(dispatcher, engine));
+    public static void register(Engine engine, ApiRegistry api) {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> register(dispatcher, engine, api));
     }
 
-    static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, Engine engine) {
+    static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, Engine engine, ApiRegistry api) {
         dispatcher.register(
                 literal("luahud")
                         .executes(context -> openMenu(context.getSource().getClient()))
@@ -41,6 +49,11 @@ public final class LuaHUDCommands {
                                                 getLong(context, "entry")))))
                         .then(literal("reload")
                                 .executes(context -> reload(context.getSource(), engine)))
+                        .then(literal("regenerate")
+                                .then(regenerateTarget("stubs", force -> ConfigInstaller.generateStub(api, force) ? 1 : 0))
+                                .then(regenerateTarget("examples", ConfigInstaller::generateExamples))
+                                .then(regenerateTarget("system", force -> ConfigInstaller.generateSystem(force) ? 1 : 0))
+                                .then(regenerateTarget("luarc", force -> ConfigInstaller.generateLuarc(force) ? 1 : 0)))
                         .then(literal("clear")
                                 .executes(context -> {
                                     RenderBuffer.clear();
@@ -64,6 +77,33 @@ public final class LuaHUDCommands {
                                                                         getString(context, "phase"),
                                                                         getString(context, "message"))))))))
         );
+    }
+
+    private static LiteralArgumentBuilder<FabricClientCommandSource> regenerateTarget(String target,
+                                                                                     Regenerator regenerator) {
+        return literal(target)
+                .executes(context -> regenerate(context.getSource(), target, regenerator, false))
+                .then(argument("force", bool())
+                        .executes(context -> regenerate(context.getSource(), target, regenerator, getBool(context, "force"))));
+    }
+
+    private static int regenerate(FabricClientCommandSource source, String target, Regenerator regenerator, boolean force) {
+        try {
+            int written = regenerator.generate(force);
+            source.sendFeedback(written == 0
+                    ? Text.translatable("command.luahud.regenerate.skipped", target)
+                    : Text.translatable("command.luahud.regenerate.written", target, written));
+            return 1;
+        } catch (IOException error) {
+            ErrorManager.reportSystem("regenerate " + target, error);
+            source.sendError(Text.translatable("command.luahud.regenerate.failed", target));
+            return 0;
+        }
+    }
+
+    @FunctionalInterface
+    private interface Regenerator {
+        int generate(boolean force) throws IOException;
     }
 
     private static int openMenu(MinecraftClient client) {

@@ -2,7 +2,6 @@ package dev.ifair.luahud;
 
 import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.CoreApi;
-import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.command.LuaHUDCommands;
 import dev.ifair.luahud.config.ConfigInstaller;
@@ -100,7 +99,7 @@ public class LuaHUD implements ClientModInitializer {
                     }
                 });
 
-        LuaHUDCommands.register(engine);
+        LuaHUDCommands.register(engine, api);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             handleKeybinds(client);
@@ -127,7 +126,7 @@ public class LuaHUD implements ClientModInitializer {
 
     private static void generateStub(ApiRegistry api) {
         try {
-            StubGenerator.writeIfChanged(ConfigManager.getApiDir().resolve("lh.lua"), StubGenerator.generate(api, true));
+            ConfigInstaller.updateStub(api);
         } catch (Exception error) {
             ErrorManager.reportSystem("stub generation", error);
         }

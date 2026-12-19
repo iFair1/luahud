@@ -7,6 +7,8 @@ import dev.ifair.luahud.error.ErrorManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,7 +19,25 @@ class LuaHUDCommandsTest {
     void setup() {
         ErrorManager.beginProfileReload();
         dispatcher = new CommandDispatcher<>();
-        LuaHUDCommands.register(dispatcher, null);
+        LuaHUDCommands.register(dispatcher, null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stubs", "examples", "system", "luarc"})
+    void regenerateAcceptsAnOptionalBooleanForEachTarget(String target) {
+        String command = "luahud regenerate " + target;
+        for (String suffix : new String[]{"", " false", " true"}) {
+            var parsed = dispatcher.parse(command + suffix, (FabricClientCommandSource) null);
+            assertFalse(parsed.getReader().canRead());
+            assertNotNull(parsed.getContext().getCommand());
+        }
+        assertThrows(CommandSyntaxException.class, () -> dispatcher.execute(command + " yes", null));
+    }
+
+    @Test
+    void regenerateRequiresAKnownTarget() {
+        assertThrows(CommandSyntaxException.class, () -> dispatcher.execute("luahud regenerate", null));
+        assertThrows(CommandSyntaxException.class, () -> dispatcher.execute("luahud regenerate config true", null));
     }
 
     @Test

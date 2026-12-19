@@ -19,7 +19,7 @@ class ConfigInstallerTest {
 
     @Test
     void resourceIsCopiedWhenTargetDoesNotExist() throws Exception {
-        ConfigInstaller.copyFromResourceIfAbsent(EXAMPLE_PROFILE, tempDir);
+        ConfigInstaller.copyFromResource(EXAMPLE_PROFILE, tempDir, false);
 
         try (var resource = ConfigInstaller.class.getResourceAsStream(EXAMPLE_PROFILE)) {
             assertNotNull(resource);
@@ -30,7 +30,7 @@ class ConfigInstallerTest {
     @Test
     void missingBundledResourceFailsWithoutCreatingAFile() throws Exception {
         assertThrows(IllegalStateException.class,
-                () -> ConfigInstaller.copyFromResourceIfAbsent("/assets/luahud/lua/missing.lua", tempDir));
+                () -> ConfigInstaller.copyFromResource("/assets/luahud/lua/missing.lua", tempDir, false));
 
         try (var files = Files.list(tempDir)) {
             assertEquals(0, files.count());
@@ -42,7 +42,7 @@ class ConfigInstallerTest {
         Path profile = tempDir.resolve("Welcome Profile.lua");
         Files.writeString(profile, "user changes");
 
-        ConfigInstaller.copyFromResourceIfAbsent(EXAMPLE_PROFILE, tempDir);
+        ConfigInstaller.copyFromResource(EXAMPLE_PROFILE, tempDir, false);
 
         assertEquals("user changes", Files.readString(profile));
     }

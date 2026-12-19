@@ -1,4 +1,7 @@
 {
+  "command.luahud.regenerate.skipped": "All files for %s already exist.",
+  "command.luahud.regenerate.written": "Regenerated %2$s file(s) for %1$s.",
+  "command.luahud.regenerate.failed": "Could not finish regenerating %s. See /luahud errors for details.",
   "gui.luahud.title": "LuaHUD",
   "gui.luahud.documentation": "Documentation",
   "gui.luahud.open_folder": "Open Folder",
