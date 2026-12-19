@@ -4,12 +4,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Defines a lazy Java view and the fields consumed from structurally compatible Lua tables. */
 public final class ModelBuilder<T> {
     public enum InputMode { OUTPUT_ONLY, REQUIRED, OPTIONAL, DEFAULT }
+
+    public record Concatenation<V, T>(LuaType<V> operandType, BiFunction<V, V, ? extends T> combine) {}
 
     @FunctionalInterface
     public interface MethodCallable<T, R> {
@@ -155,6 +158,7 @@ public final class ModelBuilder<T> {
     private final List<Field<? super T, ?>> fields = new ArrayList<>();
     private final List<Method<? super T, ?>> methods = new ArrayList<>();
     private Function<Fields<T>, ? extends T> decoder;
+    private Concatenation<?, T> concatenation;
     private boolean frozen;
     private boolean mutableTable;
     private boolean sourceOverrides;
@@ -191,6 +195,15 @@ public final class ModelBuilder<T> {
         methods.add(method);
         return method;
     }
+
+    /** Defines Lua's concatenation operator with operands in their original order. */
+    public <V> void concatenate(LuaType<V> operandType, BiFunction<V, V, ? extends T> combine) {
+        ensureMutable();
+        if (concatenation != null) throw new IllegalStateException("Model concatenation already implemented: " + name);
+        concatenation = new Concatenation<>(Objects.requireNonNull(operandType), Objects.requireNonNull(combine));
+    }
+
+    public Concatenation<?, T> concatenation() { return concatenation; }
 
     private void validateNewMember(String name) {
         validateName(name);

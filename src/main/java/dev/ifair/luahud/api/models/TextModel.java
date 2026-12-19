@@ -54,14 +54,21 @@ public final class TextModel {
         model.method("plain", LuaType.string(), "Return the text content as a plain string.")
                 .call((self, arguments) -> self.getString());
 
+        var operandType = LuaType.union(LuaType.string(), model.type());
         var append = model.method("append", model.type(),
                 "Return new text with another value appended, preserving each part's formatting.");
-        var value = append.parameter("value", LuaType.union(LuaType.string(), model.type()), "Text to append");
-        append.call((self, arguments) -> {
-            Object suffix = arguments.get(value);
-            return Text.empty().append(self).append(suffix instanceof Text text ? text : Text.literal((String) suffix));
-        });
+        var value = append.parameter("value", operandType, "Text to append");
+        append.call((self, arguments) -> concatenate(self, arguments.get(value)));
+        model.concatenate(operandType, TextModel::concatenate);
         return model;
+    }
+
+    private static Text concatenate(Object left, Object right) {
+        return Text.empty().append(asText(left)).append(asText(right));
+    }
+
+    private static Text asText(Object value) {
+        return value instanceof Text text ? text : Text.literal((String) value);
     }
 
     private static String color(Text text) {

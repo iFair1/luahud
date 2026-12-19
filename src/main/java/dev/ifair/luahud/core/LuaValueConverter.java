@@ -120,8 +120,28 @@ final class LuaValueConverter {
                 return toLua(value, field.type(), path + "." + field.name(), provider);
             } catch (Throwable error) { throw providerError(path + "." + field.name(), error); }
         }));
+        var concatenation = model.concatenation();
+        if (concatenation != null) {
+            metatable.rawset("__concat", modelConcatenation(model, concatenation));
+        }
         table.setMetatable(state, metatable);
         return table;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <V, T> LuaFunction modelConcatenation(ModelBuilder<T> model, ModelBuilder.Concatenation<V, T> concatenation) {
+        String path = model.name() + ".__concat";
+        return LibFunction.create((luaState, left, right) -> {
+            try {
+                V prefix = (V) fromLua(left, concatenation.operandType());
+                V suffix = (V) fromLua(right, concatenation.operandType());
+                return toLua(concatenation.combine().apply(prefix, suffix), model.type(), path, model.providerId());
+            } catch (LuaError error) {
+                throw error;
+            } catch (Throwable error) {
+                throw providerError(path, error);
+            }
+        });
     }
 
     private <T> LuaTable createModelMethods(ModelBuilder<T> model) {

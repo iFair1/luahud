@@ -21,6 +21,31 @@ class TextModelTest {
         Bootstrap.initialize();
     }
 
+    @Test void concatenatesStringsAndTextInEitherOrderWithFormatting() throws Exception {
+        var registry = new ApiRegistry(ignored -> {});
+        var api = registry.registrar("luahud");
+        var text = TextModel.register(api);
+        api.root().value("sample", text.type(), LuaDoc.NONE, () -> Text.literal("ready"));
+        registry.freeze();
+        var runtime = new CobaltRuntime(registry, () -> {}, 0);
+        runtime.start();
+        runtime.execute("""
+                local text = lh.sample
+                text.bold = true
+                local prefixed = 'Status: ' .. text
+                assert(prefixed:plain() == 'Status: ready')
+                assert(not prefixed.children[1].bold and prefixed.children[2].bold)
+
+                local suffixed = text .. '!'
+                assert(suffixed:plain() == 'ready!')
+                assert(suffixed.children[1].bold and not suffixed.children[2].bold)
+                assert((text .. text):plain() == 'readyready')
+                assert(('Status: ' .. text .. '!'):plain() == 'Status: ready!')
+                assert(text:plain() == 'ready' and #text.children == 0)
+                assert(not pcall(function() return false .. text end))
+                """, "text-concatenation");
+    }
+
     @Test void exposesComponentFormattingAndInheritsItInChildren() throws Exception {
         Text component = ChatText.decode(Map.of(
                 "translate", "luahud.test.missing", "fallback", "Status",
