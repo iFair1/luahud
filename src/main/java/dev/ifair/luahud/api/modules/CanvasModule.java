@@ -2,8 +2,10 @@ package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.*;
 import dev.ifair.luahud.api.models.ColorType;
-import dev.ifair.luahud.render.*;
 import dev.ifair.luahud.render.layout.CanvasTransform;
+import dev.ifair.luahud.render.pipeline.CanvasDrawing;
+import dev.ifair.luahud.render.pipeline.CanvasGeometry;
+import dev.ifair.luahud.render.pipeline.RenderText;
 import dev.ifair.luahud.render.resource.TextureImage;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;

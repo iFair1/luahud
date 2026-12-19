@@ -12,7 +12,7 @@ import dev.ifair.luahud.core.ProfileKeybindManager;
 import dev.ifair.luahud.error.ErrorManager;
 import dev.ifair.luahud.gui.LuaHUDErrorsScreen;
 import dev.ifair.luahud.gui.LuaHUDScreen;
-import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;

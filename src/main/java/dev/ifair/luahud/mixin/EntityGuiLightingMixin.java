@@ -1,7 +1,7 @@
 //? if >=1.21.6 && <1.21.9 {
 /*package dev.ifair.luahud.mixin;
 
-import dev.ifair.luahud.render.GuiEntityLight;
+import dev.ifair.luahud.render.preview.GuiEntityLight;
 import net.minecraft.client.gui.render.EntityGuiElementRenderer;
 import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
 import net.minecraft.client.util.math.MatrixStack;

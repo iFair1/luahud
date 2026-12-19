@@ -5,7 +5,7 @@ import dev.ifair.luahud.api.core.ApiRegistry;
 import dev.ifair.luahud.api.core.StubGenerator;
 import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.core.CobaltRuntime;
-import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import dev.ifair.luahud.render.layout.Anchor;
 import dev.ifair.luahud.render.layout.InlineAlignment;
 import dev.ifair.luahud.render.layout.InlineDirection;

@@ -1,8 +1,8 @@
 package dev.ifair.luahud.api.modules;
 
 import dev.ifair.luahud.api.LuaTableValue;
-import dev.ifair.luahud.render.*;
 import dev.ifair.luahud.render.layout.CanvasTransform;
+import dev.ifair.luahud.render.pipeline.CanvasDrawing;
 import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.Test;
 

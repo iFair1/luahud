@@ -17,4 +17,18 @@ public final class RenderDimensions {
     public static int scaleOffset(float offset, float scale) {
         return Math.round(offset * scale);
     }
+
+    public static int scaledIconSize(float iconScale, float sectionScale) {
+        return scaleLength(BASE_ICON_SIZE, effectiveScale(iconScale, sectionScale));
+    }
+
+    public static float effectiveScale(float elementScale, float sectionScale) {
+        if (!Float.isFinite(elementScale) || elementScale <= 0
+                || !Float.isFinite(sectionScale) || sectionScale <= 0) {
+            throw new IllegalArgumentException("Scale must be finite and greater than zero");
+        }
+        float effective = elementScale * sectionScale;
+        if (!Float.isFinite(effective)) throw new IllegalArgumentException("Combined scale is too large");
+        return effective;
+    }
 }

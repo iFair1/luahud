@@ -7,7 +7,7 @@ import dev.ifair.luahud.api.models.CoreModels;
 import dev.ifair.luahud.api.models.DeathModel;
 import dev.ifair.luahud.core.CobaltRuntime;
 import dev.ifair.luahud.core.DeathEvent;
-import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;

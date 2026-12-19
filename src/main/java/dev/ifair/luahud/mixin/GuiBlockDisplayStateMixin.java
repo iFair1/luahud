@@ -1,8 +1,8 @@
 //? if >=1.21.2 {
 /*package dev.ifair.luahud.mixin;
 
-import dev.ifair.luahud.render.GuiBlockBreaking;
-import dev.ifair.luahud.render.GuiBlockRenderData;
+import dev.ifair.luahud.render.preview.GuiBlockBreaking;
+import dev.ifair.luahud.render.preview.GuiBlockRenderData;
 import net.minecraft.client.render.entity.state.BlockDisplayEntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;

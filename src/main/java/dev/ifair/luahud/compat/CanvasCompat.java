@@ -1,6 +1,6 @@
 package dev.ifair.luahud.compat;
 
-import dev.ifair.luahud.render.CanvasGeometry;
+import dev.ifair.luahud.render.pipeline.CanvasGeometry;
 import dev.ifair.luahud.render.layout.CanvasTransform;
 import net.minecraft.client.gui.DrawContext;
 import org.joml.Vector2f;

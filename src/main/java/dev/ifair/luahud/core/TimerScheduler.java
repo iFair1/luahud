@@ -1,7 +1,7 @@
 package dev.ifair.luahud.core;
 
 import dev.ifair.luahud.core.CobaltRuntime.Callback;
-import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 
 import java.util.ArrayList;
 import java.util.Comparator;

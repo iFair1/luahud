@@ -1,9 +1,9 @@
 package dev.ifair.luahud.mixin;
 
-import dev.ifair.luahud.render.BlockBreakOverlay;
-import dev.ifair.luahud.render.GuiBlockDisplayEntity;
-import dev.ifair.luahud.render.GuiBlockBreaking;
-import dev.ifair.luahud.render.GuiBlockModels;
+import dev.ifair.luahud.render.preview.BlockBreakOverlay;
+import dev.ifair.luahud.render.preview.GuiBlockBreaking;
+import dev.ifair.luahud.render.preview.GuiBlockDisplayEntity;
+import dev.ifair.luahud.render.preview.GuiBlockModels;
 import net.minecraft.client.render.entity.DisplayEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.decoration.DisplayEntity.BlockDisplayEntity;

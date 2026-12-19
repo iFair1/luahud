@@ -7,7 +7,7 @@ import dev.ifair.luahud.api.modules.RenderModule;
 import dev.ifair.luahud.config.ProfileId;
 import dev.ifair.luahud.core.ProfileRuntime.Environment;
 import dev.ifair.luahud.error.ErrorManager;
-import dev.ifair.luahud.render.RenderBuffer;
+import dev.ifair.luahud.render.pipeline.RenderBuffer;
 import dev.ifair.luahud.render.VanillaHudElement;
 import org.squiddev.cobalt.*;
 import org.squiddev.cobalt.compiler.CompileException;

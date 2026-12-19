@@ -20,7 +20,7 @@ class SoundMixinTest {
         //? if >=1.21.6 && <1.21.9 {
         /*Class<?> renderState = Class.forName("net.minecraft.client.render.entity.state.EntityRenderState", false, loader);
         Class.forName("net.minecraft.client.gui.render.EntityGuiElementRenderer", false, loader);
-        assertTrue(dev.ifair.luahud.render.GuiEntityLight.class.isAssignableFrom(renderState));
+        assertTrue(dev.ifair.luahud.render.preview.GuiEntityLight.class.isAssignableFrom(renderState));
         *///?}
         assertTrue(SoundState.class.isAssignableFrom(world));
         assertTrue(SoundState.class.isAssignableFrom(owner));
